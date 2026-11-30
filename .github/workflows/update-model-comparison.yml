@@ -161,6 +161,9 @@ jobs:
 
       - name: Check for pending batches
         id: pending
+        # Also if the comparison did not succeed: it exits with an error code
+        # while annotation calls are still in batches
+        if: always() && steps.comparison.outcome != 'skipped'
         working-directory: hf-dataset
         run: |
           if [ -f ${{ env.VERSION_PATH }}/ff_cache/.router/batches.json ]; then
@@ -213,7 +216,9 @@ jobs:
   # (almost) certainly done (OpenRouter batches finish within 24h).
   follow-up-run:
     needs: update-hf-model-comparison-data
-    if: needs.update-hf-model-comparison-data.outputs.pending_batches == 'true'
+    # (always: also after a run that ended with batches pending, which counts
+    # as failed and saves its partial results to 'wip')
+    if: always() && needs.update-hf-model-comparison-data.outputs.pending_batches == 'true'
     runs-on: ubuntu-latest
     # Delay via environment wait timer (no runner minutes used while waiting).
     # One-time setup: Settings > Environments > 'annotation-batch-follow-up' >
