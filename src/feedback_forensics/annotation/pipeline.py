@@ -75,6 +75,10 @@ def annotate_dataset(
     batch: bool = False,
     batch_max_wait: float = 24 * 60,
     without_separate_prompt: bool = False,
+    router_store: str | Path | None = None,
+    router_strategy: str = "auto",
+    router_deadline: float | None = None,
+    router_group: str | None = None,
 ) -> Path:
     """Annotate a dataset with principle-following AI annotators.
 
@@ -111,6 +115,19 @@ def annotate_dataset(
             two prompts are not comparable (published data and data annotated
             with ICAI used the former prompt).
 
+        router_store: Send the requests through the model-call router
+            (`feedback_forensics.router`), which reuses stored answers, orders
+            requests so that the provider's prompt cache is hit, and uses
+            batches if there is time: directory of its call store, which takes
+            the place of the vote cache and of `batch` (`openrouter/` models
+            only). Default (None): not used.
+        router_strategy: Strategy of the router.
+        router_deadline: Minutes the router may take (None: results are needed
+            now, so no batches).
+        router_group: Name of the file of the answers in the call store,
+            `annotation/<annotator>/<group>.jsonl` (default: name of the data
+            file).
+
     Returns:
         Path to the AnnotatedPairs JSON file with the annotations.
 
@@ -140,7 +157,16 @@ def annotate_dataset(
         batch=batch,
         batch_max_wait=batch_max_wait,
         without_separate_prompt=without_separate_prompt,
+        router_store=router_store,
+        router_strategy=router_strategy,
+        router_deadline=router_deadline,
+        router_group=router_group or Path(datapath).stem,
     )
+    if router_store is not None and batch:
+        raise ValueError(
+            "Use either the batch API (batch) or the router (router_store): the "
+            "router sends batches itself if router_deadline leaves time for them."
+        )
     check_model_settings(model, reasoning_effort)
     data = None
     if not without_separate_prompt:
@@ -274,3 +300,53 @@ def _check_principles(principles) -> list[str]:
 def _save_json(obj, path: Path) -> None:
     with open(path, "w", encoding="utf-8") as f:
         json.dump(obj, f, indent=4, ensure_ascii=False)
+
+
+def queue_annotation(
+    router,
+    datapath: str | Path,
+    principles: list[str],
+    model: str,
+    position_debias: bool = False,
+    max_principles_per_prompt: int = 40,
+    max_output_tokens: int = 3000,
+    reasoning_effort: str | None = None,
+    without_separate_prompt: bool = False,
+    router_group: str | None = None,
+):
+    """Queue the requests that `annotate_dataset` makes (with the same
+    arguments) in a model-call router, without sending anything.
+
+    To annotate several datasets at the lowest cost: queue all of them, run the
+    router once, then call `annotate_dataset` for each with `router_store`: the
+    answers are then in the call store.
+
+    Returns:
+        (config, requests by call key), see
+        `feedback_forensics.annotation.router_voting`.
+    """
+    from feedback_forensics.annotation.router_voting import queue_requests
+    from feedback_forensics.annotation.voting import _build_requests
+
+    principles = list(dict.fromkeys(_check_principles(principles)))
+    config = VotingConfig(
+        model=model,
+        max_principles_per_prompt=max_principles_per_prompt,
+        max_output_tokens=max_output_tokens,
+        reasoning_effort=reasoning_effort,
+        position_debias=position_debias,
+        without_separate_prompt=without_separate_prompt,
+        router_store=router.store.path,
+        router_group=router_group or Path(datapath).stem,
+    )
+    if without_separate_prompt:
+        data = load_preference_data(datapath, merge_prompts=True)
+    else:
+        data = load_preference_data(
+            datapath, merge_prompts=False, use_metadata_prompts=True
+        )
+    if "preferred_text" not in data.columns:
+        data["preferred_text"] = "text_a"  # as `annotate_dataset`
+    _, _, requests_per_pass = _build_requests(data, dict(enumerate(principles)), config)
+    requests = [request for requests in requests_per_pass for request in requests]
+    return config, queue_requests(router, requests, config)

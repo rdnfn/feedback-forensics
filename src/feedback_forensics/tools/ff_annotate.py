@@ -181,6 +181,26 @@ def get_parser() -> argparse.ArgumentParser:
             "0: only submit the batch, or collect it if it has completed."
         ),
     )
+    parser.add_argument(
+        "--router-store",
+        default=None,
+        help=(
+            "Send the requests through the model-call router, which reuses stored "
+            "answers, orders requests so that the provider's prompt cache is hit, "
+            "and uses batches if --router-deadline leaves time: directory of its "
+            "call store (openrouter/ models only; instead of --batch)."
+        ),
+    )
+    parser.add_argument(
+        "--router-deadline",
+        type=non_negative_float,
+        default=None,
+        help=(
+            "Minutes the router may take (default: results are needed now, no "
+            "batches). If batches are still pending afterwards, re-run with the "
+            "same settings to collect them."
+        ),
+    )
     return parser
 
 
@@ -221,6 +241,8 @@ def run(argv: list[str] | None = None) -> int:
             batch=args.batch,
             batch_max_wait=args.batch_max_wait,
             without_separate_prompt=args.without_separate_prompt,
+            router_store=args.router_store,
+            router_deadline=args.router_deadline,
         )
     except (AnnotatorAccountError, PromptDataError) as e:
         # Message states the problem and how to continue: shown without traceback

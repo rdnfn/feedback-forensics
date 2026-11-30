@@ -199,3 +199,54 @@ def test_warm_then_batch(tmp_path, nonce):
     print(f"\nBatch requests that read the live-written prefix: {hit_rate} {cached}")
     # (not asserted to be high: whether batches read it is what is measured)
     assert hit_rate is not None or not report.sent_batch
+
+
+def test_generation_and_annotation_pipeline(tmp_path):
+    """The model comparison pipeline with every call going through the router:
+    two prompts, two models, generation then annotation."""
+    from feedback_forensics.data.operations import load_ap
+    from feedback_forensics.tools import ff_model_comparison, ff_modelgen
+
+    other = "openrouter/google/gemini-3.5-flash-lite"
+    prompts = [
+        "In one short sentence: what is a prompt cache?",
+        "In one short sentence: why sort before deduplicating?",
+    ]
+    kwargs = dict(
+        prompts=prompts,
+        model_names=[MODEL, other],
+        reference_models=[MODEL],
+        output_path=str(tmp_path),
+        annotator_model=MODEL,
+        router_store=str(tmp_path / "calls"),
+    )
+    assert ff_model_comparison.compare_models(**kwargs) == {"pending": [], "failed": []}
+    for model in (MODEL, other):
+        generations = ff_modelgen.load_generations(str(tmp_path), model)
+        assert list(generations["prompt"]) == prompts
+        assert generations["failure"].isna().all()
+        assert all(len(response) > 10 for response in generations["response"])
+    path = tmp_path / "annotations" / ff_model_comparison.COMBINED_AP_FILENAME
+    ap = load_ap(path)
+    assert len(ap["comparisons"]) == 2
+    votes = [
+        vote
+        for comparison in ap["comparisons"]
+        for annotation in comparison["annotations"].values()
+        for vote in annotation.values()
+    ]
+    assert len(votes) > 50 and sum(str(v) == "invalid" for v in votes) < len(votes) / 2
+    usage = ap["metadata"]["annotation_usage"]
+    assert usage["num_calls"] == 2 and usage["num_failed_calls"] == 0
+    assert 0 < usage["cost_usd"] < 0.02
+    lines = sum(
+        len(f.read_text().splitlines())
+        for f in (tmp_path / "calls").rglob("*.jsonl")
+        if f.relative_to(tmp_path / "calls").parts[0] in ("generation", "annotation")
+    )
+    assert lines == 6  # four generations, two annotation calls
+
+    # Running again makes no call
+    state = (tmp_path / "calls" / ".router" / "state.jsonl").read_text()
+    ff_model_comparison.compare_models(**kwargs)
+    assert (tmp_path / "calls" / ".router" / "state.jsonl").read_text() == state

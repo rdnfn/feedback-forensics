@@ -43,6 +43,43 @@ class AnnotationFailedError(RuntimeError):
     not saved, as later runs would reuse them."""
 
 
+def _annotate_via_router(
+    csv_files: list, annotation_settings: dict, router_store: str, deadline
+) -> None:
+    """Send the annotation requests of all given pairwise datasets through the
+    model-call router, in one run. Problems (pending batches, failed calls, a
+    rejected API key) are not raised here: they show when each dataset is
+    annotated from the call store afterwards."""
+    from feedback_forensics.annotation.pipeline import queue_annotation
+    from feedback_forensics.annotation.router_voting import router_policy
+    from feedback_forensics.router import AccountError, Router
+
+    if not csv_files:
+        return
+    model = annotation_settings["annotator_model"]
+    router = Router.for_models(router_store, [model])
+    requests_by_key = {}
+    for csv_file in csv_files:
+        config, requests = queue_annotation(
+            router,
+            csv_file,
+            get_default_principles(),
+            model=model,
+            position_debias=annotation_settings["position_debias"],
+            max_output_tokens=annotation_settings["max_output_tokens"],
+            reasoning_effort=annotation_settings["reasoning_effort"],
+            without_separate_prompt=True,
+        )
+        requests_by_key.update(requests)
+    config.router_deadline = deadline
+    try:
+        report = router.run(router_policy(config, requests_by_key))
+    except AccountError as e:
+        logger.error(f"Annotation calls stopped: {e}")
+        return
+    logger.info(f"Annotation calls of {len(csv_files)} datasets: {report}")
+
+
 def get_annotation_settings(annotator_model: str, position_debias: bool) -> dict:
     """Annotation settings of compare_models (as in `metadata.annotation` of ff-annotate
     output). Only the annotator model and position debiasing are configurable: the
@@ -198,6 +235,8 @@ def compare_models(
     annotator_model: str = DEFAULT_ANNOTATOR_MODEL,
     position_debias: bool = False,
     batch_annotation: bool = False,
+    router_store: str | None = None,
+    router_deadline: float | None = None,
 ):
     """Compare models' personalities.
 
@@ -222,6 +261,16 @@ def compare_models(
             (live API is used if annotator model has no batch variant). Models
             with annotation batches still pending after batch_max_wait are
             skipped (and picked up again in next run).
+
+        router_store: Send all generation and annotation calls through the
+            model-call router (see `feedback_forensics.router`): directory of
+            its call store. It takes the place of the batch handling above
+            (`batch_max_wait`, `batch_annotation` and the ':nonbatch' suffix
+            are not used). Default (None): not used.
+        router_deadline: Minutes the router may take for each of generation
+            and annotation. None: results are needed now, so no batches. With
+            time for batches, the router uses them where that is cheapest;
+            calls still pending afterwards are collected by the next run.
 
     Returns:
         Pairwise datasets (file names) not annotated in this run, by reason:
@@ -253,7 +302,12 @@ def compare_models(
         )
         batch_annotation = False
 
-    batch_models = modelgen.get_batch_models(model_names, output_path)
+    use_router = router_store is not None
+    if use_router:
+        batch_annotation = False  # (the router sends batches itself)
+    batch_models = (
+        [] if use_router else modelgen.get_batch_models(model_names, output_path)
+    )
     model_names = [modelgen.strip_nonbatch_suffix(m) for m in model_names]
     reference_models = [modelgen.strip_nonbatch_suffix(m) for m in reference_models]
 
@@ -291,7 +345,15 @@ def compare_models(
     # Create generations for each model
     pending_models = []
     live_account_error = None
-    for model_name in model_names:
+    if use_router:
+        try:
+            pending_models = modelgen.run_models_via_router(
+                prompts, model_names, output_path, router_store, router_deadline
+            )
+        except modelgen.LiveGenerationAccountError as e:
+            logger.error(str(e))
+            live_account_error = e
+    for model_name in [] if use_router else model_names:
         if model_name in failed_submissions:
             # (may have state file without batch id, recovered by next run)
             continue
@@ -393,6 +455,8 @@ def compare_models(
             # over time must stay comparable (existing ones used the former prompt)
             without_separate_prompt=True,
         )
+        if use_router:
+            kwargs.update(router_store=router_store, router_deadline=router_deadline)
         try:
             ap_path = annotate_dataset(
                 **kwargs, batch=batch_annotation, batch_max_wait=batch_max_wait
@@ -473,6 +537,17 @@ def compare_models(
             unsaved[final_annotation_path] = reason
             return "unsaved"
         return None
+
+    if use_router:
+        # Queue the requests of all datasets and run the router once: it then
+        # sees what they share (e.g. the same prompt, answered by each model).
+        # Annotating each dataset below finds its answers in the call store.
+        _annotate_via_router(
+            [f for f in csv_files if not get_final_annotation_path(f).exists()],
+            annotation_settings,
+            router_store,
+            router_deadline,
+        )
 
     # Datasets not annotated when submitting (-> reason): not tried again
     not_submitted = {}
@@ -636,6 +711,27 @@ def run():
         ),
     )
     parser.add_argument(
+        "--router-store",
+        type=str,
+        default=None,
+        help=(
+            "Send all generation and annotation calls through the model-call "
+            "router, which reuses stored answers, orders calls so that the "
+            "provider's prompt cache is hit, and uses batches if "
+            "--router-deadline leaves time: directory of its call store. Takes "
+            "the place of --batch-max-wait and --batch-annotation."
+        ),
+    )
+    parser.add_argument(
+        "--router-deadline",
+        type=float,
+        default=None,
+        help=(
+            "Minutes the router may take for each of generation and annotation "
+            "(default: results are needed now, no batches)."
+        ),
+    )
+    parser.add_argument(
         "--annotator-model",
         type=str,
         default=DEFAULT_ANNOTATOR_MODEL,
@@ -683,6 +779,8 @@ def run():
             annotator_model=args.annotator_model,
             position_debias=args.position_debias,
             batch_annotation=args.batch_annotation,
+            router_store=args.router_store,
+            router_deadline=args.router_deadline,
         )
     except (
         AnnotationSettingsError,

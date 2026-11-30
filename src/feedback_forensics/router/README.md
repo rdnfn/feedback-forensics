@@ -3,8 +3,7 @@
 Takes a set of LLM calls and gets them answered at the lowest cost: by reusing
 stored answers, by ordering calls so that the provider's prompt cache is hit,
 and by using batch prices when there is time. It knows nothing about what the
-calls are for. Annotation and generation can become callers of it; today they
-do not use it yet.
+calls are for: annotation and generation are callers of it (see below).
 
 ```python
 from datetime import timedelta
@@ -18,6 +17,27 @@ results = router.collect(keys)                             # key -> Result
 
 plan, layout = router.dry_run(Policy(), check_layout=True)  # no calls sent
 ```
+
+## Use in the pipeline
+
+Generation and annotation can send their calls through the router. It is opt-in:
+without the options below, both work as before.
+
+- `ff-model-comparison --router-store calls [--router-deadline MINUTES]`
+  (`compare_models(router_store=...)`): the generation calls of all models are
+  queued and run at once, then the annotation calls of all pairwise datasets.
+  Generations are saved in the usual generation files, annotations as usual.
+- `ff-annotate --router-store calls [--router-deadline MINUTES]`
+  (`annotate_dataset(router_store=...)`): the call store takes the place of the
+  vote cache and of `--batch`. Answers without a valid vote are asked again
+  (twice at most in a run, and again by later runs).
+- Without deadline, calls are sent live. With one, the router uses batches
+  where that is cheapest and there is time; calls still in batches afterwards
+  are collected by the next run with the same settings.
+
+`OPENROUTER_API_KEY` is needed, and only `openrouter/` models can be used.
+Profiles of models other than the built-in one are built from OpenRouter's
+model list (`Router.for_models`).
 
 ## Three phases
 

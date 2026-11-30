@@ -420,6 +420,152 @@ async def run_model_on_prompts_async(
         )
 
 
+def run_models_via_router(
+    prompts: List[str],
+    model_names: List[str],
+    output_path: str,
+    router_store: str,
+    deadline_minutes: float | None = None,
+    max_concurrent: int = 10,
+    max_tokens: int = 10000,
+    strategy: str = "auto",
+) -> List[str]:
+    """Generate the missing generations of all models through the model-call
+    router (see `feedback_forensics.router`), and save them to the generations
+    files, in the same format as live and batch generation.
+
+    The calls of all models are queued first and run at once: the router
+    reuses answers in its call store, and sends batches if `deadline_minutes`
+    leaves time for them (and the model has a batch variant). As with live
+    generation, prompts whose call failed are not saved (retried on next run),
+    and failed generations (e.g. cut off) are saved.
+
+    Args:
+        router_store: Directory of the call store of the router.
+        deadline_minutes: Minutes the router may take. None: results are
+            needed now (no batches).
+
+    Returns:
+        The models with calls in batches that are still pending (run again to
+        collect them).
+
+    Raises:
+        LiveGenerationAccountError: if the API rejected the API key or account.
+            Generations received before are in the call store, and saved by the
+            next run.
+    """
+    from datetime import timedelta
+
+    from feedback_forensics.router import (
+        AccountError,
+        Call,
+        Message,
+        Params,
+        Policy,
+        Router,
+    )
+
+    router = Router.for_models(router_store, model_names, strategy=strategy)
+    queued = {}  # model -> {call key -> prompt}
+    for model_name in model_names:
+        output_file, _ = _get_batch_paths(output_path, model_name)
+        processed_ids = _get_processed_ids(output_file)
+        calls = [
+            Call(
+                model_name,
+                (Message("user", prompt),),
+                Params(max_tokens=max_tokens, temperature=TEMPERATURE),
+                tag={"prompt_id": hash_string(prompt)},
+            )
+            for prompt in prompts
+            if hash_string(prompt) not in processed_ids
+        ]
+        router.add(calls, task="generation")
+        queued[model_name] = {call.key: call.messages[0].text for call in calls}
+
+    policy = Policy(
+        deadline=(
+            timedelta(minutes=deadline_minutes)
+            if deadline_minutes is not None
+            else None
+        ),
+        max_concurrency=max_concurrent,
+    )
+    account_error = None
+    try:
+        report = router.run(policy)
+        pending = set(report.pending)
+    except AccountError as e:
+        account_error, pending = e, set()
+
+    pending_models = []
+    for model_name, prompts_by_key in queued.items():
+        output_file, _ = _get_batch_paths(output_path, model_name)
+        records, num_failed = [], 0
+        for key, result in router.collect(prompts_by_key).items():
+            if result.text is None:
+                num_failed += key not in pending
+                continue
+            stored = router.store.record(key)
+            full_response = {
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": result.text},
+                        "finish_reason": result.finish_reason,
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": result.usage.input_tokens,
+                    "completion_tokens": result.usage.output_tokens,
+                    "completion_tokens_details": {
+                        "reasoning_tokens": result.usage.reasoning_tokens
+                    },
+                    "prompt_tokens_details": {
+                        "cached_tokens": result.usage.cached_tokens
+                    },
+                    "cost": result.usage.cost_usd,
+                },
+            }
+            record = {
+                "prompt_id": hash_string(prompts_by_key[key]),
+                "prompt": prompts_by_key[key],
+                "response": result.text,
+                "full_response": full_response,
+                "model": model_name,
+                "timestamp": stored["created"],
+                "batch_id": stored["batch_id"],
+                "failure": get_failure(result.text, full_response),
+                "usage": get_usage(full_response),
+                "generation_params": _generation_params(stored["route"], max_tokens),
+                "provider": stored["provider"],
+                "provider_model": None,
+                "router_key": key,
+            }
+            if record["failure"]:
+                _log_failure(record)
+            records.append(record)
+        if records:
+            output_file.parent.mkdir(parents=True, exist_ok=True)
+            _ensure_trailing_newline(output_file)
+            with open(output_file, "a") as f:
+                f.write("".join(json.dumps(r) + "\n" for r in records))
+                f.flush()
+                os.fsync(f.fileno())
+        if num_failed:
+            logger.error(
+                f"{num_failed} of {len(prompts)} prompts failed for {model_name} "
+                "(not saved, retried on next run)."
+            )
+        if pending & set(prompts_by_key):
+            pending_models.append(model_name)
+        logger.info(f"Saved {len(records)} generations for {model_name}.")
+    if account_error is not None:
+        raise LiveGenerationAccountError(
+            f"Generation stopped by an API key or account error: {account_error}"
+        ) from account_error
+    return pending_models
+
+
 def strip_nonbatch_suffix(model_name: str) -> str:
     """Remove suffix, e.g. 'openrouter/openai/gpt-6-sol:nonbatch' -> 'openrouter/openai/gpt-6-sol'."""
     return model_name.removesuffix(NONBATCH_SUFFIX)

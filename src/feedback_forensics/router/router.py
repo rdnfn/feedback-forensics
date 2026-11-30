@@ -115,6 +115,25 @@ class Router:
         self._routes: dict[str, str] = {}
         self._failures: dict[str, str] = {}
 
+    @classmethod
+    def for_models(cls, store, models: Iterable[str], **kwargs) -> "Router":
+        """A router with the profiles of the given models: the default
+        profiles, and for other models those built from OpenRouter's public
+        model list (see `feedback_forensics.router.profiles.fetch_profiles`).
+
+        Raises:
+            KeyError: A model is not in OpenRouter's model list.
+        """
+        from feedback_forensics.router import profiles as profiles_module
+
+        profiles = dict(profiles_module.DEFAULT_PROFILES)
+        missing = sorted({model_id(m) for m in models} - set(profiles))
+        if missing:
+            profiles.update(profiles_module.fetch_profiles(missing))
+            for model in missing:
+                get_profile(profiles, model)  # raises if not listed
+        return cls(store, profiles=profiles, **kwargs)
+
     def add(
         self, calls: Iterable[Call], task: str = DEFAULT_TASK, group: str | None = None
     ) -> list[str]:

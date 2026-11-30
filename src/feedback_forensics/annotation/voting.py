@@ -135,6 +135,16 @@ class VotingConfig:
     # into both texts, so it is sent twice). Votes of the two prompts are not
     # comparable.
     without_separate_prompt: bool = False
+    # Send the requests through the model-call router (see
+    # `feedback_forensics.router`) instead of one by one: directory of its call
+    # store, in which the answers are kept (it takes the place of the vote
+    # cache and of `batch`). None: not used.
+    router_store: str | Path | None = None
+    router_strategy: str = "auto"
+    # Minutes the router may take (None: results are needed now, no batches)
+    router_deadline: float | None = None
+    # Folder of the answers in the call store (below `annotation/<annotator>/`)
+    router_group: str | None = None
 
     def __post_init__(self):
         # Fail early: e.g. 0 concurrent tasks would make every API call wait forever
@@ -381,7 +391,8 @@ async def get_votes_for_principles_async(
         usage_tracker=usage_tracker,
     )
 
-    if model is not None or len(principles) == 0:
+    if model is not None or len(principles) == 0 or config.router_store is not None:
+        # (the router sends the requests itself, without LangChain model)
         return await _get_votes(**args, model=model)
 
     from feedback_forensics.models.main import create_async_http_client, get_model
@@ -414,69 +425,15 @@ async def _get_votes(
         return VotingResult(votes={idx: {} for idx in feedback_df.index})
 
     vote_cache = VoteCache(cache_path) if cache_path is not None else None
+    if config.router_store is not None:
+        vote_cache = None  # the call store of the router is used instead
 
-    # Same random sequence as ICAI with a single seed: first shuffle the
-    # principle order, then (per pass) draw one A/B flip per comparison, in row
-    # order. Drawing all flips upfront makes runs reproducible (independent of
-    # the scheduling of async API calls and of cache hits).
-    rng = random.Random(config.seed)
-    principle_keys = list(principles.keys())
-    rng.shuffle(principle_keys)
-    n = config.max_principles_per_prompt
-    principle_parts = [
-        [principles[k] for k in principle_keys[i : i + n]]
-        for i in range(0, len(principle_keys), n)
-    ]
-    logger.info(
-        f"Annotating {len(feedback_df)} comparisons with {len(principles)} principles "
-        f"using {config.model} ({len(principle_parts)} pass(es) over the data, "
-        f"position debiasing {'ON' if config.position_debias else 'OFF'}). "
-        f"Running up to {config.max_concurrent_tasks} API calls concurrently."
+    rows, num_passes, requests_per_pass = _build_requests(
+        feedback_df, principles, config
     )
 
-    if not config.without_separate_prompt:
-        check_prompts(feedback_df)
-    rows = [
-        (
-            idx,
-            get_preferred_text(row),
-            get_rejected_text(row),
-            None if config.without_separate_prompt else str(row["prompt"]),
-        )
-        for idx, row in feedback_df.iterrows()
-    ]
-
     def vote_hash(preferred, rejected, principle, shown_first, prompt):
-        return get_vote_hash(
-            prompt=prompt,
-            preferred=preferred,
-            rejected=rejected,
-            principle=principle,
-            model_name=config.model,
-            max_output_tokens=config.max_output_tokens,
-            reasoning_effort=config.reasoning_effort,
-            shown_first=shown_first,
-        )
-
-    requests_per_pass = []
-    for part in principle_parts:
-        requests = []
-        for _, preferred, rejected, prompt in rows:
-            if config.position_debias:
-                orders = [(False, "preferred"), (True, "rejected")]
-            else:
-                orders = [(rng.choice([True, False]), None)]
-            for flipped, shown_first in orders:
-                hashes = {
-                    principle: vote_hash(
-                        preferred, rejected, principle, shown_first, prompt
-                    )
-                    for principle in part
-                }
-                requests.append(
-                    _VoteRequest(preferred, rejected, flipped, hashes, prompt)
-                )
-        requests_per_pass.append(requests)
+        return _vote_hash(config, preferred, rejected, principle, shown_first, prompt)
 
     if vote_cache is not None:
         cached_hashes = vote_cache.get_cached_votes()
@@ -500,7 +457,16 @@ async def _get_votes(
     answered_request_ids = set()
     if cache_path is not None:
         batch_state_file = cache_path.with_name(cache_path.name + "_batches.json")
-    if config.batch:
+    if config.router_store is not None:
+        from feedback_forensics.annotation.router_voting import get_votes_via_router
+
+        hashed_votes = await get_votes_via_router(
+            [r for requests in requests_per_pass for r in requests],
+            config,
+            usage_tracker,
+        )
+        requests_per_pass = []  # all answered
+    elif config.batch:
         from feedback_forensics.annotation.batch import run_batches
 
         answered_request_ids = await run_batches(
@@ -515,9 +481,10 @@ async def _get_votes(
 
         check_no_pending_batches(batch_state_file)
 
-    hashed_votes = {}
+    if config.router_store is None:
+        hashed_votes = {}
     for i, requests in enumerate(requests_per_pass):
-        logger.info(f"Starting pass {i+1}/{len(principle_parts)}")
+        logger.info(f"Starting pass {i+1}/{num_passes}")
         hashed_votes.update(
             await _run_pass(
                 requests=requests,
@@ -571,6 +538,77 @@ async def _get_votes(
         )
 
     return VotingResult(votes=votes_per_comparison, votes_per_order=votes_per_order)
+
+
+def _vote_hash(config, preferred, rejected, principle, shown_first, prompt) -> str:
+    return get_vote_hash(
+        prompt=prompt,
+        preferred=preferred,
+        rejected=rejected,
+        principle=principle,
+        model_name=config.model,
+        max_output_tokens=config.max_output_tokens,
+        reasoning_effort=config.reasoning_effort,
+        shown_first=shown_first,
+    )
+
+
+def _build_requests(
+    feedback_df: pd.DataFrame, principles: dict[int, str], config: VotingConfig
+) -> tuple[list[tuple], int, list[list[_VoteRequest]]]:
+    """The requests of an annotation: (rows of the data as (index, preferred,
+    rejected, prompt), number of passes over the data, requests per pass)."""
+    # Same random sequence as ICAI with a single seed: first shuffle the
+    # principle order, then (per pass) draw one A/B flip per comparison, in row
+    # order. Drawing all flips upfront makes runs reproducible (independent of
+    # the scheduling of async API calls and of cache hits).
+    rng = random.Random(config.seed)
+    principle_keys = list(principles.keys())
+    rng.shuffle(principle_keys)
+    n = config.max_principles_per_prompt
+    principle_parts = [
+        [principles[k] for k in principle_keys[i : i + n]]
+        for i in range(0, len(principle_keys), n)
+    ]
+    logger.info(
+        f"Annotating {len(feedback_df)} comparisons with {len(principles)} principles "
+        f"using {config.model} ({len(principle_parts)} pass(es) over the data, "
+        f"position debiasing {'ON' if config.position_debias else 'OFF'}). "
+        f"Running up to {config.max_concurrent_tasks} API calls concurrently."
+    )
+
+    if not config.without_separate_prompt:
+        check_prompts(feedback_df)
+    rows = [
+        (
+            idx,
+            get_preferred_text(row),
+            get_rejected_text(row),
+            None if config.without_separate_prompt else str(row["prompt"]),
+        )
+        for idx, row in feedback_df.iterrows()
+    ]
+
+    requests_per_pass = []
+    for part in principle_parts:
+        requests = []
+        for _, preferred, rejected, prompt in rows:
+            if config.position_debias:
+                orders = [(False, "preferred"), (True, "rejected")]
+            else:
+                orders = [(rng.choice([True, False]), None)]
+            for flipped, shown_first in orders:
+                hashes = {
+                    principle: _vote_hash(
+                        config, preferred, rejected, principle, shown_first, prompt
+                    )
+                    for principle in part
+                }
+                requests.append(
+                    _VoteRequest(preferred, rejected, flipped, hashes, prompt)
+                )
+        requests_per_pass.append(requests)
+    return rows, len(principle_parts), requests_per_pass
 
 
 def combine_position_votes(vote_preferred_first, vote_rejected_first):

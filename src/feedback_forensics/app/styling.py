@@ -2,7 +2,6 @@
 
 import gradio as gr
 
-
 CUSTOM_CSS = """
 .title-row {
     margin-top: 0.5rem !important;
