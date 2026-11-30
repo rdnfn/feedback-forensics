@@ -1,6 +1,7 @@
 """Tests of the adapter from annotation requests to router calls."""
 
-from feedback_forensics.annotation.batch import _request_body
+from dataclasses import replace
+
 from feedback_forensics.annotation.voting import VotingConfig, _VoteRequest
 from feedback_forensics.router.adapters import call_from_vote_request
 from feedback_forensics.router.datatypes import Policy
@@ -38,14 +39,25 @@ def test_call_matches_the_request_annotation_sends_today():
         assert [(m.role, m.text) for m in call.messages] == [
             (m["role"], m["content"]) for m in request.messages
         ]
-        # Without breakpoints, the router sends what annotation sends in batches
-        assert build_body(call) == _request_body(request, config)
+        # The request as sent (without breakpoints): messages and settings
+        expected = {
+            "messages": request.messages,
+            "max_tokens": 2000,
+            "temperature": 0.0,
+            "usage": {"include": True},
+        }
+        if reasoning_effort is not None:
+            expected["reasoning"] = {"effort": reasoning_effort}
+        assert build_body(call) == expected
         assert call.tag == request.request_id
         assert call_from_vote_request(request, config, tag="mine").tag == "mine"
         assert call_from_vote_request(request, config).key == call.key
     other = call_from_vote_request(vote_request(flipped=True), config)
     assert other.key != call.key
     assert call_from_vote_request(request, VotingConfig(model=MODEL)).key != call.key
+    # Another cache seed: another call (the same request, asked again)
+    seeded = call_from_vote_request(request, replace(config, cache_seed=2))
+    assert seeded.key != call.key and build_body(seeded) == build_body(call)
 
 
 def test_annotation_calls_fit_the_planner():

@@ -1,12 +1,9 @@
 """Helpers for annotation tests: fixtures (mock LLM server, log messages), test
 data, expected votes."""
 
-import asyncio
 import contextlib
 import itertools
-from types import SimpleNamespace
 
-import backoff
 import pandas as pd
 import pytest
 from loguru import logger
@@ -24,43 +21,51 @@ from feedback_forensics.annotation.mock_api import (
 )
 from feedback_forensics.annotation.voting import combine_position_votes
 
-MOCK_MODEL = "openai/mock-annotator"
+MOCK_MODEL = "openrouter/mock/annotator"
+
+
+def mock_profile(model: str):
+    """Profile of a mock model: no prompt cache, no batch variant."""
+    from feedback_forensics.router import ModelProfile
+
+    return ModelProfile(model=model, input_price=0.1, output_price=0.4)
 
 
 @pytest.fixture
-def mock_llm_server(monkeypatch):
-    """Factory fixture: start a mock LLM server and point the OpenAI client to it."""
-    # Only openai/ models use the mock: without keys (e.g. loaded from secrets.toml),
-    # other models fail instead of calling the real (paid) API
-    for var in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"):
+def mock_llm_server(monkeypatch, tmp_path):
+    """Factory fixture: start a mock LLM server and send all calls of the
+    model-call router to it (as if it were OpenRouter). The current directory
+    is a temporary one, so that the default call store (`ff_cache`) is new."""
+    import feedback_forensics.models.main as models_main
+    from feedback_forensics.router import profiles as profiles_module
+    from feedback_forensics.router import router as router_module
+
+    for var in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(var, raising=False)
+    for var in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.delenv(var, raising=False)
+        monkeypatch.delenv(var.lower(), raising=False)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        profiles_module,
+        "fetch_profiles",
+        lambda models: {model: mock_profile(model) for model in models},
+    )
+    # No waiting before a failed call is sent again
+    monkeypatch.setattr(router_module, "MAX_RETRY_WAIT", 0)
+    monkeypatch.setattr(
+        "feedback_forensics.annotation.usage.get_openrouter_pricing", lambda model: None
+    )
 
     with contextlib.ExitStack() as stack:
 
         def start(**kwargs) -> MockLLMServer:
             server = stack.enter_context(MockLLMServer(**kwargs))
-            monkeypatch.setenv("OPENAI_BASE_URL", server.base_url)
-            monkeypatch.setenv("OPENAI_API_BASE", server.base_url)
-            monkeypatch.setenv("OPENAI_API_KEY", "mock-key")
+            monkeypatch.setattr(models_main, "OPENROUTER_API_BASE", server.base_url)
+            monkeypatch.setenv("OPENROUTER_API_KEY", "mock-key")
             return server
 
         yield start
-
-
-@pytest.fixture
-def retry_waits(monkeypatch) -> list[float]:
-    """Skip the waits between FF's retries (`backoff`), returns the waits."""
-    waits = []
-
-    async def sleep(delay, *args, **kwargs):
-        waits.append(delay)
-        await asyncio.sleep(0)
-
-    # Only for `backoff`: other libraries (e.g. anyio) may import `asyncio.sleep`
-    monkeypatch.setattr(
-        backoff._async, "asyncio", SimpleNamespace(**{**vars(asyncio), "sleep": sleep})
-    )
-    return waits
 
 
 @pytest.fixture

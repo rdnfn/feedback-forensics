@@ -93,7 +93,7 @@ def test_limits_passed_on(annotate_calls):
     [
         (
             ["-m", "anthropic/claude-x", "--reasoning-effort", "high"],
-            "reasoning_effort is not supported for 'anthropic/' models",
+            "only OpenRouter models are supported",
         ),
         (["-m", "gemini-2.5-flash"], "Unsupported model name 'gemini-2.5-flash'"),
     ],

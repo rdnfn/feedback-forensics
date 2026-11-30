@@ -1,20 +1,22 @@
 """Logging of LLM API calls: token usage, cost and failures.
 
-Every API call made during annotation is logged as JSON lines in `api_calls.jsonl`:
-a short entry when the call starts (time, model, `call_id` and `"started": true`),
-and an entry with its result (same `call_id`; token usage, cost, finish reason,
-duration; with `log_content=True` also the request messages, response text and
-full response metadata). At the end of a run, totals are summarised (see
-`summarise_usage`) for all calls in the log, i.e. for all runs with the same
-output directory (such as an interrupted run and its resumption), and for the
-calls of the run itself. Calls without a result (`num_unfinished_calls`) were in
-flight when a run was interrupted (e.g. with Ctrl-C or killed): the provider may
-still have billed them.
+The calls of an annotation are logged as JSON lines in `api_calls.jsonl`: one
+entry per call with its result (`call_id`, token usage, cost, finish reason;
+with `log_content=True` also the request messages, response text and full
+response metadata), also for calls that failed and for answers without valid
+vote. The calls are sent by the model-call router and logged once it is done
+(see `feedback_forensics.annotation.router_voting`): every answer and failed
+attempt behind the annotations of the output directory is logged once, also
+those that were already in the call store. At the end of a run, totals are
+summarised (see `summarise_usage`) for all calls in the log, i.e. for all runs
+with the same output directory, and for the calls logged by the run itself.
+Calls that an interrupted run had sent without recording an answer are logged
+as started only (`"started": true`) and counted as `num_unfinished_calls`: the
+provider may still have billed them.
 
 Cost:
 - `cost_usd`: cost as reported by the provider. OpenRouter reports it (requested
-  via `usage: {include: true}`, see `feedback_forensics.models.main`), other providers
-  do not (null). Note that providers sometimes report a cost of 0 (e.g. free
+  via `usage: {include: true}`, see `feedback_forensics.router.wire`). Note that providers sometimes report a cost of 0 (e.g. free
   promotions), hence also:
 - `list_price_cost_usd` (summary only): tokens x OpenRouter's public list price
   for the model (`openrouter/` models only, best effort).
@@ -36,41 +38,19 @@ from loguru import logger
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 
 
-def _extract_usage(response: Any) -> dict:
-    """Extract token usage and cost from a LangChain chat model response, or from
-    a chat completion of the OpenRouter batch API (dict)."""
-    if isinstance(response, dict):
-        raw_usage = response.get("usage") or {}
-        cost = raw_usage.get("cost")
-        return {
-            "input_tokens": raw_usage.get("prompt_tokens"),
-            "output_tokens": raw_usage.get("completion_tokens"),
-            "reasoning_tokens": (raw_usage.get("completion_tokens_details") or {}).get(
-                "reasoning_tokens"
-            ),
-            "cost_usd": float(cost) if cost is not None else None,
-            "finish_reason": (response.get("choices") or [{}])[0].get("finish_reason"),
-            "provider_model": response.get("model"),
-        }
-    usage_metadata = getattr(response, "usage_metadata", None) or {}
-    response_metadata = getattr(response, "response_metadata", None) or {}
-    # OpenAI-compatible APIs (incl. OpenRouter) use "token_usage",
-    # Anthropic uses "usage".
-    raw_usage = (
-        response_metadata.get("token_usage") or response_metadata.get("usage") or {}
-    )
-    output_details = usage_metadata.get("output_token_details") or {}
-
-    cost = raw_usage.get("cost") if isinstance(raw_usage, dict) else None
+def _extract_usage(response: dict) -> dict:
+    """Extract token usage and cost from a chat completion (as of OpenRouter)."""
+    raw_usage = response.get("usage") or {}
+    cost = raw_usage.get("cost")
     return {
-        "input_tokens": usage_metadata.get("input_tokens"),
-        "output_tokens": usage_metadata.get("output_tokens"),
-        "reasoning_tokens": output_details.get("reasoning"),
+        "input_tokens": raw_usage.get("prompt_tokens"),
+        "output_tokens": raw_usage.get("completion_tokens"),
+        "reasoning_tokens": (raw_usage.get("completion_tokens_details") or {}).get(
+            "reasoning_tokens"
+        ),
         "cost_usd": float(cost) if cost is not None else None,
-        "finish_reason": response_metadata.get("finish_reason")
-        or response_metadata.get("stop_reason"),
-        "provider_model": response_metadata.get("model_name")
-        or response_metadata.get("model"),
+        "finish_reason": (response.get("choices") or [{}])[0].get("finish_reason"),
+        "provider_model": response.get("model"),
     }
 
 
@@ -93,10 +73,11 @@ class UsageTracker:
         self._lock = threading.Lock()
         self.num_calls = 0
         self.num_failed_calls = 0
-        # Of the failed calls: requests that failed within a batch (see
-        # `feedback_forensics.annotation.batch`)
+        # Of the failed calls: requests that failed within a batch
         self.num_failed_batch_calls = 0
         self.num_truncated_calls = 0
+        # Requests that got no answer at all, after all retries
+        self.num_requests_without_answer: int | None = 0
         # None if unknown (not logged in api_calls.jsonl, see `from_log`)
         self.num_unparsable_responses: int | None = 0
         self.num_calls_with_cost = 0
@@ -118,6 +99,7 @@ class UsageTracker:
         """
         tracker = cls()
         tracker.num_unparsable_responses = None
+        tracker.num_requests_without_answer = None
         log_path = Path(log_path)
         if not log_path.exists():
             return tracker
@@ -173,7 +155,7 @@ class UsageTracker:
     ) -> dict:
         """Record the result of a single API call (successful if `response` given,
         else failed). `call_id`: from `record_start`, if the start was recorded.
-        `response`: LangChain message, or chat completion (dict) of a batch."""
+        `response`: chat completion (dict)."""
         entry = {
             "time": _now(),
             "model": model,
@@ -259,6 +241,10 @@ class UsageTracker:
         with self._lock:
             self.num_unparsable_responses += 1
 
+    def record_request_without_answer(self) -> None:
+        with self._lock:
+            self.num_requests_without_answer += 1
+
     def summary(self, list_prices: dict[str, dict] | None = None) -> dict:
         """Totals across all recorded calls.
 
@@ -277,6 +263,8 @@ class UsageTracker:
         }
         if self.num_unparsable_responses is not None:
             summary["num_unparsable_responses"] = self.num_unparsable_responses
+        if self.num_requests_without_answer is not None:
+            summary["num_requests_without_answer"] = self.num_requests_without_answer
         summary.update(
             {
                 "input_tokens": self.input_tokens,
@@ -407,7 +395,7 @@ def log_usage_summary(summary: dict) -> None:
         logger.info(
             "API usage of this run: no API calls"
             + (
-                " (all votes were loaded from the vote cache)."
+                " (all answers were in the call store)."
                 if summary["num_votes"]
                 else "."
             )

@@ -70,6 +70,27 @@ def test_key_depends_on_model_params_and_messages_only():
     assert len(keys) == len(different) + 1
 
 
+def test_seed_tells_answers_to_the_same_prompt_apart(tmp_path):
+    """The seed is part of the key, and not sent to the provider."""
+    first, second = make(), make(seed=2)
+    assert first.seed == 1 and make(seed=1).key == first.key
+    # The default seed is not part of the key (keys made before calls had a
+    # seed stay valid), any other is
+    assert call_key(first.model, first.params, first.messages) == first.key
+    assert call_key(first.model, first.params, first.messages, 2) == second.key
+    assert second.key != first.key
+    assert build_body(second) == build_body(first)
+    store = Store(tmp_path)
+    store.put(first, Result(first.key, text="one"))
+    store.put(second, Result(second.key, text="two"))
+    store = Store(tmp_path)
+    assert (store.result(first.key).text, store.result(second.key).text) == (
+        "one",
+        "two",
+    )
+    assert store.record(second.key)["seed"] == 2 and store.call(second.key) == second
+
+
 def test_key_does_not_depend_on_cut_points(tmp_path):
     """Cutting the prompt for caching changes the request and the stored
     pieces, but not the key or the prompt."""

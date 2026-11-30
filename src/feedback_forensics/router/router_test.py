@@ -8,6 +8,7 @@ from datetime import timedelta
 
 import pytest
 
+from feedback_forensics.router import router as router_module
 from feedback_forensics.router.datatypes import Policy, Result, Stage
 from feedback_forensics.router.fakes import SimulatedCrash, run_virtual
 from feedback_forensics.router.router import Router, RouterBusyError
@@ -38,7 +39,7 @@ def stored_lines(path) -> list[dict]:
     files = [
         f
         for f in path.rglob("*.jsonl")
-        if f.relative_to(path).parts[0] not in ("pieces", ".router")
+        if f.relative_to(path).parts[0] not in ("pieces", "failures", ".router")
     ]
     return [json.loads(line) for f in files for line in f.read_text().splitlines()]
 
@@ -310,7 +311,13 @@ def accept(result: Result) -> bool:
     return "bad" not in result.text
 
 
-def test_rejected_answers_are_retried(tmp_path):
+def failures(path) -> list[dict]:
+    """All lines of the files of failed attempts of a store."""
+    files = (path / "failures").rglob("*.jsonl")
+    return [json.loads(line) for f in files for line in f.read_text().splitlines()]
+
+
+def test_rejected_answers_are_asked_again_once(tmp_path):
     calls = make_calls(groups=1, per_group=3)
     flaky, hopeless, fine = (call.key for call in calls)
     attempts: dict[str, int] = {}
@@ -324,57 +331,91 @@ def test_rejected_answers_are_retried(tmp_path):
         return "good answer"
 
     router, fake = make_router(tmp_path, answer=answer)
-    keys = router.add(calls)
-    report = run(router, accept=accept, retries=2)
-    # The rejected answer is asked again, on the live lane; three attempts each
-    assert attempts == {flaky: 2, hopeless: 3, fine: 1}
-    assert report.sent_live == 6
+    keys = router.add(calls, task="check")
+    report = run(router, accept=accept)
+    # A rejected answer is asked again, once
+    assert attempts == {flaky: 2, hopeless: 2, fine: 1}
+    assert report.sent_live == 5 and report.failed_attempts == 3
     assert report.gave_up == ((hopeless, "answer rejected"),)
     assert not report.complete
     results = router.collect(keys)
     assert results[flaky].text == results[fine].text == "good answer"
-    # Still bad: reported, and its last answer is kept (it was paid for)
-    assert results[hopeless].text == "bad answer 3"
+    # Still bad: reported, with its last answer
+    assert not results[hopeless].ok and results[hopeless].text == "bad answer 2"
     assert report.cost_usd == pytest.approx(sum(c["usage"]["cost"] for c in fake.calls))
 
-    # Running again: the stored bad answer is not taken, the call is retried
+    # Only usable answers are answers of the calls. Every failed attempt is
+    # recorded, with the rejected answer (it was paid for)
+    assert sorted(line["key"] for line in stored_lines(tmp_path)) == sorted(
+        [flaky, fine]
+    )
+    recorded = failures(tmp_path)
+    assert sorted(
+        (f["key"], f["attempt"], f["reason"], f["text"]) for f in recorded
+    ) == sorted(
+        [
+            (flaky, 1, "rejected", "bad answer"),
+            (hopeless, 1, "rejected", "bad answer 1"),
+            (hopeless, 2, "rejected", "bad answer 2"),
+        ]
+    )
+    assert all(
+        f["usage"]["input_tokens"] > 0 and f["route"] == "live" for f in recorded
+    )
+    file = tmp_path / "failures" / "check" / (MODEL.replace("/", "_") + ".jsonl")
+    assert len(file.read_text().splitlines()) == 3
+
+    # Running again: the call without usable answer is asked again
     router, fake = make_router(tmp_path, answer=lambda request: "good at last")
-    router.add(calls)
+    router.add(calls, task="check")
     report = run(router, accept=accept)
     assert (report.reused, report.sent) == (2, 1) and report.complete
     assert fake.sent == [hopeless]
     assert router.collect([hopeless])[hopeless].text == "good at last"
-    # Without the caller's check, any stored answer is taken
+    # Without the caller's check, every answer is usable
     router, fake = make_router(tmp_path / "other", answer=lambda request: "bad")
     router.add(calls)
     assert len(run(router, accept=accept, retries=0).gave_up) == 3
-    assert run(router).reused == 3 and len(fake.sent) == 3
+    assert len(fake.sent) == 3 and len(failures(tmp_path / "other")) == 3
+    assert run(router).complete and len(fake.sent) == 6
 
 
-def test_failed_calls_are_retried(tmp_path):
+def test_failed_calls_are_sent_again(tmp_path):
     calls = make_calls(groups=1, per_group=3)
     flaky, broken, invalid = (call.key for call in calls)
     router, fake = make_router(tmp_path)
     fake.live_errors = {
-        flaky: [TransportError("overloaded", 529, retryable=True)] * 2,
-        broken: [TransportError("overloaded", 529, retryable=True)] * 5,
+        flaky: [TransportError("overloaded", 529, retryable=True)] * 5,
+        broken: [TransportError("overloaded", 529, retryable=True)] * 9,
         # Not worth repeating
         invalid: [TransportError("invalid request", 400)] * 5,
     }
     router.add(calls)
-    report = run(router, retries=2)
-    assert fake.sent.count(flaky) == 3
-    assert fake.sent.count(broken) == 3
+    report = run(router)
+    # Up to five further attempts after a failure without answer
+    assert fake.sent.count(flaky) == 6
+    assert fake.sent.count(broken) == 6
     assert fake.sent.count(invalid) == 1
     assert dict(report.gave_up) == {
         broken: "TransportError: overloaded",
         invalid: "TransportError: invalid request",
     }
     assert router.collect([flaky])[flaky].ok
-    assert report.sent_live == 7
+    assert report.sent_live == 13 and report.failed_attempts == 12
+    recorded = failures(tmp_path)
+    assert len(recorded) == 12
+    assert {(f["reason"], f["text"]) for f in recorded} == {("error", None)}
+    assert [f["attempt"] for f in recorded if f["key"] == broken] == [1, 2, 3, 4, 5, 6]
+    assert {f["error"] for f in recorded if f["key"] == invalid} == {
+        "TransportError: invalid request"
+    }
+    assert {f["error"] for f in recorded if f["key"] != invalid} == {
+        "TransportError: overloaded"
+    }
     # The next run tries the failed calls again
     fake.live_errors = {}
-    assert run(router).complete and len(fake.sent) == 9
+    assert run(router).complete and len(fake.sent) == 15
+    assert run(router, transport_retries=0).reused == 3
 
 
 def test_account_error_stops_the_run(tmp_path):
@@ -802,9 +843,11 @@ def test_no_retries(tmp_path):
     router, fake = make_router(tmp_path, strategy="batch", answer=lambda r: "bad")
     keys = router.add(calls)
     fake.failed_in_batch = {keys[0]}
-    report = run(router, accept=accept, retries=0, **LATER)
+    report = run(router, accept=accept, retries=0, transport_retries=0, **LATER)
     # Nothing is repeated on the live lane; the reasons are kept
     assert fake.sent == []
+    assert sorted(f["reason"] for f in failures(tmp_path)) == ["error", "rejected"]
+    assert {f["batch_id"] for f in failures(tmp_path)} == {"batch_1"}
     assert dict(report.gave_up) == {
         keys[0]: "request failed in batch batch_1",
         keys[1]: "answer rejected",
@@ -893,13 +936,13 @@ def test_resumed_plan_continues_past_a_call_that_keeps_failing(tmp_path):
         if key not in done
     }
     fake.live_errors[broken] = [TransportError("bad request", 400)] * 9
-    first = run(router, retries=0, max_concurrency=1)
+    first = run(router, transport_retries=0, max_concurrency=1)
     assert {key for key, _ in first.gave_up} == set(by_tag.values()) - done
 
     router, _ = make_router(tmp_path)
     router.transport = fake
     router.add(calls)
-    second = run(router, retries=0, max_concurrency=1)
+    second = run(router, transport_retries=0, max_concurrency=1)
     assert second.gave_up == ((broken, "TransportError: bad request"),)
     assert second.sent == 12
 
@@ -936,7 +979,7 @@ def test_breakpoints_only_for_prefixes_written_in_this_run(tmp_path):
     writers = [step.call.key for step in plan.stages[0].steps]
     assert len(writers) == 2
     fake.live_errors[writers[0]] = [TransportError("bad request", 400)]
-    report = run(router, retries=0, **LATER)
+    report = run(router, transport_retries=0, **LATER)
     assert report.gave_up == ((writers[0], "TransportError: bad request"),)
     assert sorted(cached(fake, "batch")) == [0] * 4 + [MIDDLE_END] * 4
     assert report.cache_write_tokens == MIDDLE_END  # by the other writer only
@@ -1037,3 +1080,144 @@ def test_custom_strategy_cannot_send_batches_without_deadline(tmp_path):
         assert fake.submissions == []
     finally:
         del STRATEGIES["all_batch"]
+
+
+def test_max_wait_is_separate_from_the_deadline(tmp_path):
+    """The deadline says when results are needed (so whether batches are an
+    option), `max_wait` how long this run waits for them."""
+    calls = make_calls(groups=1, per_group=3)
+    router, fake = make_router(tmp_path, strategy="batch", batch_delay=2 * HOUR)
+    keys = router.add(calls)
+    report = run(router, max_wait=timedelta(0), **LATER)
+    # Submitted, not waited for
+    assert len(report.pending) == 3 and fake.polls <= 1
+    report = run(router, start=HOUR, max_wait=timedelta(minutes=30), **LATER)
+    assert len(report.pending) == 3 and len(fake.submissions) == 1
+    report = run(router, start=3 * HOUR, max_wait=timedelta(0), **LATER)
+    assert report.complete and all(r.ok for r in router.collect(keys).values())
+
+
+# --- Found in the second review -----------------------------------------------
+
+
+def test_budget_is_not_held_while_a_failed_call_waits(tmp_path, monkeypatch):
+    """A call that failed releases its share of the budget before it waits to
+    be sent again: the other calls are not stopped for it."""
+    monkeypatch.setattr(router_module.random, "uniform", lambda a, b: 20.0)
+    calls = make_calls(groups=1, per_group=4)
+    router, fake = make_router(tmp_path)
+    router.add(calls)
+    plan, _ = router.dry_run(Policy(max_concurrency=2))
+    fake.live_errors[plan.steps[1].call.key] = [
+        TransportError("overloaded", 529, retryable=True)
+    ]
+    # Enough for all four calls, with little to spare
+    budget = sum(step.estimated_usd for step in plan.steps) * 1.01
+    report = run(router, budget_usd=budget, max_concurrency=2)
+    assert report.complete and report.sent_live == 5
+
+
+def test_collect_agrees_with_the_run_about_rejected_calls(tmp_path):
+    """The store has an answer that the check now rejects, and the call is
+    given up again: `collect` does not hand out the old answer as usable."""
+    calls = make_calls(groups=1, per_group=2)
+    router, fake = make_router(tmp_path, answer=lambda request: "bad old answer")
+    keys = router.add(calls)
+    assert run(router).complete
+    assert all(r.ok for r in router.collect(keys).values())
+
+    router, fake = make_router(tmp_path, answer=lambda request: "bad new answer")
+    router.add(calls)
+    report = run(router, accept=accept)
+    assert len(report.gave_up) == 2
+    results = router.collect(keys)
+    assert all(not r.ok and r.error == "answer rejected" for r in results.values())
+    assert {r.text for r in results.values()} == {"bad new answer"}
+
+
+def test_send_switched_off(tmp_path):
+    """With `send=False` nothing is sent and no batch is collected, whatever
+    the calls cost: only the answers in the store are taken."""
+    free = replace(PROFILE, input_price=0.0, output_price=0.0)
+    calls = make_calls(groups=1, per_group=3)
+    router, fake = make_router(
+        tmp_path, strategy="batch", profiles={free.model: free}, batch_delay=HOUR
+    )
+    keys = router.add(calls)
+    report = run(router, send=False)
+    assert report.sent == 0 and fake.sent == [] and fake.submissions == []
+    assert len(report.gave_up) == 3 and "switched off" in report.gave_up[0][1]
+
+    run(router, max_wait=timedelta(0), **LATER)  # submits the batch
+    polls = fake.polls
+    report = run(router, start=2 * HOUR, send=False, **LATER)
+    # The batch has ended, but is left for a run that sends (it would ask
+    # rejected answers again)
+    assert len(report.pending) == 3 and fake.polls == polls
+    assert (tmp_path / ".router" / "plan.json").exists()
+    assert run(router, start=3 * HOUR, **LATER).complete
+    assert run(router, start=4 * HOUR, send=False).reused == 3
+    assert all(r.ok for r in router.collect(keys).values())
+
+
+def test_resume_after_interruption_while_storing_failed_batch_results(
+    tmp_path, monkeypatch
+):
+    """A batch with a rejected answer, a failed request and a request without
+    result; storing its results is interrupted. The next run records nothing
+    twice and repeats these calls on the live lane, as without interruption."""
+    calls = make_calls(groups=1, per_group=4)
+    usable, rejected_key, failed_key, missing_key = (call.key for call in calls)
+
+    def answer(request):
+        first = request.key not in seen
+        seen.add(request.key)
+        return "bad" if first and request.key == rejected_key else "good"
+
+    seen: set = set()
+    router, fake = make_router(
+        tmp_path, strategy="batch", answer=answer, batch_delay=40 * HOUR
+    )
+    router.add(calls)
+    fake.failed_in_batch = {failed_key}
+    run(router, **LATER)
+    batch = fake.batches["batch_1"]
+    batch["results"] = [r for r in batch["results"] if r["custom_id"] != missing_key]
+
+    # Interrupted right before the batch is removed from the state
+    save = router_module._Run._save_batches
+
+    def interrupted(self):
+        if not any(e.get("batch_id") == "batch_1" for e in self.batches):
+            raise SimulatedCrash()
+        save(self)
+
+    monkeypatch.setattr(router_module._Run, "_save_batches", interrupted)
+    with pytest.raises(SimulatedCrash):
+        run(router, start=41 * HOUR, accept=accept, **LATER)
+    assert len(failures(tmp_path)) == 3
+    monkeypatch.setattr(router_module._Run, "_save_batches", save)
+
+    router = Router(tmp_path, strategy="batch", profiles=PROFILES, transport=fake)
+    keys = router.add(calls)
+    report = run(router, start=42 * HOUR, accept=accept, **LATER)
+    assert report.complete and len(fake.submissions) == 1
+    assert sorted(fake.sent) == sorted([rejected_key, failed_key, missing_key])
+    recorded = [(f["key"], f["reason"]) for f in failures(tmp_path)]
+    assert sorted(recorded) == sorted(
+        [(rejected_key, "rejected"), (failed_key, "error"), (missing_key, "error")]
+    )
+    assert {r.text for r in router.collect(keys).values()} == {"good"}
+
+
+def test_run_inside_a_running_event_loop(tmp_path):
+    """`run` also works where a loop is running (e.g. in a notebook)."""
+    import asyncio
+
+    router, fake = make_router(tmp_path, latency=0.0)
+    router.add(make_calls(1, 2))
+
+    async def in_a_loop():
+        return router.run(Policy())
+
+    assert asyncio.run(in_a_loop()).complete

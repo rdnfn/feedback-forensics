@@ -1,7 +1,4 @@
-"""Adapters from existing request types to router calls.
-
-Annotation and generation do not use the router yet: this shows the fit.
-"""
+"""Adapters from request types of callers to router calls."""
 
 from feedback_forensics.models.main import DEFAULT_TEMPERATURE
 from feedback_forensics.router.datatypes import Call, Message, Params
@@ -10,8 +7,8 @@ from feedback_forensics.router.datatypes import Call, Message, Params
 def call_from_vote_request(request, config, tag=None) -> Call:
     """The router call of an annotation request.
 
-    The call has the messages and generation settings that annotation sends
-    for the request today (live and in batches).
+    The call has the messages of the request and the generation settings and
+    cache seed of the annotation.
 
     Args:
         request: `feedback_forensics.annotation.voting._VoteRequest`.
@@ -27,4 +24,5 @@ def call_from_vote_request(request, config, tag=None) -> Call:
             temperature=DEFAULT_TEMPERATURE,
         ),
         tag=request.request_id if tag is None else tag,
+        seed=config.cache_seed,
     )

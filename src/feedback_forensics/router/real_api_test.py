@@ -75,7 +75,7 @@ def stored(store: Path) -> list[dict]:
     files = [
         f
         for f in store.rglob("*.jsonl")
-        if f.relative_to(store).parts[0] not in ("pieces", ".router")
+        if f.relative_to(store).parts[0] not in ("pieces", "failures", ".router")
     ]
     return [json.loads(line) for f in files for line in f.read_text().splitlines()]
 
@@ -86,7 +86,7 @@ def test_live_ordered(tmp_path, nonce):
     calls = make_calls(nonce)
     router = Router(tmp_path, strategy="live_ordered")
     keys = router.add(calls + calls[:2], task="check")  # (two of them twice)
-    report = router.run(Policy(max_concurrency=3, retries=1))
+    report = router.run(Policy(max_concurrency=3))
     assert report.complete and report.sent_live == 6 and len(stored(tmp_path)) == 6
     results = router.collect(keys)
     # (the model may spend its output tokens on reasoning: what it answers is
@@ -116,8 +116,8 @@ def test_rejected_answer_and_budget(tmp_path, nonce):
 
     def accept(result) -> bool:
         """Rejects the first answer of the first call (accepts its second)."""
-        answers = [r for r in stored(tmp_path) if r["key"] == calls[0].key]
-        return result.key != calls[0].key or len(answers) >= 2
+        files = (tmp_path / "failures").rglob("*.jsonl")
+        return result.key != calls[0].key or any(files)
 
     router = Router(tmp_path, strategy="live_ordered")
     router.add(calls, task="check")
@@ -130,10 +130,12 @@ def test_rejected_answer_and_budget(tmp_path, nonce):
 
     router = Router(tmp_path, strategy="live_ordered")
     router.add(calls, task="check")
-    report = router.run(Policy(accept=accept, retries=1))
+    report = router.run(Policy(accept=accept))
     assert report.complete
-    # The answer rejected once was asked again: one more line for its key
-    assert len(stored(tmp_path)) == 4
+    # The answer rejected once was asked again, and recorded as a failed attempt
+    assert len(stored(tmp_path)) == 3
+    rejected = list((tmp_path / "failures").rglob("*.jsonl"))
+    assert len(rejected) == 1 and len(rejected[0].read_text().splitlines()) == 1
 
 
 def test_killed_run_is_resumed(tmp_path, nonce):
@@ -183,7 +185,7 @@ def test_warm_then_batch(tmp_path, nonce):
     calls = make_calls(nonce, groups=1, per_group=4)
     router = Router(store, strategy="warm_then_batch")
     keys = router.add(calls, task="check")
-    report = router.run(Policy(deadline=BATCH_WAIT, retries=0))
+    report = router.run(Policy(deadline=BATCH_WAIT))
     assert report.gave_up == () and report.problems == ()
     if report.pending:
         assert len(report.pending) == 3
@@ -218,9 +220,9 @@ def test_generation_and_annotation_pipeline(tmp_path):
         reference_models=[MODEL],
         output_path=str(tmp_path),
         annotator_model=MODEL,
-        router_store=str(tmp_path / "calls"),
     )
-    assert ff_model_comparison.compare_models(**kwargs) == {"pending": [], "failed": []}
+    done = {"pending": [], "failed": [], "pending_models": []}
+    assert ff_model_comparison.compare_models(**kwargs) == done
     for model in (MODEL, other):
         generations = ff_modelgen.load_generations(str(tmp_path), model)
         assert list(generations["prompt"]) == prompts
@@ -241,12 +243,12 @@ def test_generation_and_annotation_pipeline(tmp_path):
     assert 0 < usage["cost_usd"] < 0.02
     lines = sum(
         len(f.read_text().splitlines())
-        for f in (tmp_path / "calls").rglob("*.jsonl")
-        if f.relative_to(tmp_path / "calls").parts[0] in ("generation", "annotation")
+        for f in (tmp_path / "ff_cache").rglob("*.jsonl")
+        if f.relative_to(tmp_path / "ff_cache").parts[0] in ("generation", "annotation")
     )
     assert lines == 6  # four generations, two annotation calls
 
     # Running again makes no call
-    state = (tmp_path / "calls" / ".router" / "state.jsonl").read_text()
+    state = (tmp_path / "ff_cache" / ".router" / "state.jsonl").read_text()
     ff_model_comparison.compare_models(**kwargs)
-    assert (tmp_path / "calls" / ".router" / "state.jsonl").read_text() == state
+    assert (tmp_path / "ff_cache" / ".router" / "state.jsonl").read_text() == state

@@ -22,21 +22,19 @@ pip install -e .
 
 ## API Configuration (secrets.toml)
 
-To use Feedback Forensics for annotating your own datasets, you need to configure API keys for the AI models used in the annotation process. This can either be done through a `secrets.toml` file or by setting environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `OPENROUTER_API_KEY`) whenever running annotations.
+To use Feedback Forensics for annotating your own datasets, you need to configure an API key for the AI models used in the annotation process. This can either be done through a `secrets.toml` file or by setting the environment variable `OPENROUTER_API_KEY` whenever running annotations.
 
 ### Setting up secrets.toml
 
 1. Create a `secrets.toml` file (a UTF-8 encoded text file) in your working directory (or wherever you plan to run the `ff-annotate` command)
 
-2. Add your API keys to the file in the following format:
+2. Add your API key to the file in the following format:
 
 ```toml
-OPENAI_API_KEY="your-openai-api-key-here"
-ANTHROPIC_API_KEY="your-anthropic-api-key-here"
 OPENROUTER_API_KEY="your-openrouter-api-key-here"
 ```
 
-Feedback Forensics currently only supports three API providers: `OpenAI`, `Anthropic`, and `OpenRouter`. You only need to include keys for the APIs you plan to use.
+Feedback Forensics sends all model calls through [OpenRouter](https://openrouter.ai), which gives access to the models of most providers: use model names of the form `openrouter/<provider>/<model>`.
 
 
 ```{warning}

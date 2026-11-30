@@ -123,12 +123,14 @@ def test_migration(generations, tmp_path):
         if f.is_file()
     )
     assert store_files == [
+        ".gitattributes",
+        ".gitignore",
         "README.md",
         "generation/openrouter_anthropic_claude-haiku-5.5.jsonl",
         "generation/openrouter_openai_gpt-old.jsonl",
         "pieces/part-000.jsonl",
     ]
-    lines = (tmp_path / "calls" / store_files[1]).read_text().splitlines()
+    lines = (tmp_path / "calls" / store_files[3]).read_text().splitlines()
     haiku, novel, joke = (json.loads(line) for line in lines)
 
     assert {r["origin"] for r in (haiku, novel, joke)} == {"migrated"}
@@ -185,7 +187,7 @@ def test_migration(generations, tmp_path):
         "skipped": 4,
         "malformed": 1,
     }
-    assert len((tmp_path / "calls" / store_files[1]).read_text().splitlines()) == 3
+    assert len((tmp_path / "calls" / store_files[3]).read_text().splitlines()) == 3
 
 
 def test_router_reuses_migrated_generations(generations, tmp_path):

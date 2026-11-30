@@ -95,9 +95,18 @@ def mock_vote_value(
 MISSING = object()
 
 
+def content_text(content) -> str:
+    """Text of a message content (a string, or a list of text blocks)."""
+    if isinstance(content, str):
+        return content
+    return "".join(block.get("text", "") for block in content)
+
+
 def mock_response(messages: list[dict], position_bias: bool = False) -> tuple[str, str]:
     """Return (response text, finish_reason) for a voting request."""
-    user_content = next(m["content"] for m in messages if m["role"] == "user")
+    user_content = content_text(
+        next(m["content"] for m in messages if m["role"] == "user")
+    )
     match = VOTING_PROMPT_REGEX.search(user_content)
     if match is None:
         return "I only answer voting prompts.", "stop"
@@ -229,7 +238,12 @@ class MockLLMServer:
                 self.end_headers()
                 self.wfile.write(data)
 
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        class Server(ThreadingHTTPServer):
+            # Many connections at once (the default backlog of 5 refuses some
+            # of them, which the caller then records as failed attempts)
+            request_queue_size = 1024
+
+        self._server = Server(("127.0.0.1", 0), Handler)
         self._server.daemon_threads = True
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
@@ -240,6 +254,14 @@ class MockLLMServer:
     @property
     def anthropic_base_url(self) -> str:
         return f"http://127.0.0.1:{self._server.server_address[1]}"
+
+    @property
+    def distinct_requests(self) -> list[dict]:
+        """The answered requests, each once (a request whose answer has no
+        valid vote is asked again)."""
+        with self._lock:
+            distinct = {json.dumps(r, sort_keys=True): r for r in self.requests}
+        return list(distinct.values())
 
     @property
     def num_attempts(self) -> int:
@@ -303,8 +325,8 @@ class MockLLMServer:
             attempt = self._attempts[request_key]
 
         if self.fail_first_attempts and attempt == 1:
-            user_content = next(
-                (m["content"] for m in messages if m["role"] == "user"), ""
+            user_content = content_text(
+                next((m["content"] for m in messages if m["role"] == "user"), "")
             )
             match = VOTING_PROMPT_REGEX.search(user_content)
             if match and _h(pair_key(match["a"], match["b"])) % 100 in FAIL_ONCE_RANGE:
@@ -325,7 +347,9 @@ class MockLLMServer:
             self.requests.append(body)
 
         text, finish_reason = mock_response(messages, self.position_bias)
-        prompt_tokens = sum(len(m.get("content", "")) for m in messages) // 4
+        prompt_tokens = (
+            sum(len(content_text(m.get("content", ""))) for m in messages) // 4
+        )
         completion_tokens = len(text) // 4 + 7
         return 200, {
             "id": "chatcmpl-mock",

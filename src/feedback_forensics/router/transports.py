@@ -2,7 +2,7 @@
 lanes, so that tests can substitute a fake (`feedback_forensics.router.fakes`).
 
 - Live: direct HTTP to OpenRouter's chat completions, because cache breakpoints
-  have to be sent as written (LangChain does not pass them on).
+  have to be sent as written.
 - Batch: the functions of `feedback_forensics.models.openrouter`, which give the
   guarantees of the batch path (a batch is tracked before it is submitted, never
   submitted twice, and found again if the response to its submission is lost).
@@ -17,8 +17,8 @@ from feedback_forensics.models import main as models_main
 from feedback_forensics.models import openrouter
 from feedback_forensics.router.profiles import OPENROUTER_PREFIX, model_id
 
-# HTTP status codes of failed requests worth repeating, as for annotation
-# (`feedback_forensics.annotation.voting.RETRYABLE_HTTP_CODES`), and 5xx
+# HTTP status codes of failed requests worth repeating (403: e.g. moderation,
+# 409: conflict, e.g. lock timeouts), and 5xx
 RETRYABLE_HTTP_CODES = (403, 408, 409, 420, 429, 444, 498, 499)
 # The API key or account is rejected: all further requests would be too
 ACCOUNT_ERROR_HTTP_CODES = (401, 402)
@@ -108,11 +108,12 @@ class OpenRouterTransport:
         # Created on first use: bound to the running event loop, with the
         # repository's timeouts, TCP keepalive and proxy handling
         if self._client is None:
+            import httpx
+
             self._client = models_main.create_async_http_client(
-                "openrouter/", max_connections=self.max_connections
+                max_connections=self.max_connections
             )
-            http = models_main._get_http_library(type(self._client))
-            self._http_errors = (http.TransportError, asyncio.TimeoutError)
+            self._http_errors = (httpx.TransportError, asyncio.TimeoutError)
         return self._client
 
     async def aclose(self) -> None:
