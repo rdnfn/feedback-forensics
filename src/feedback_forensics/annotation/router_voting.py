@@ -19,6 +19,7 @@ from loguru import logger
 from feedback_forensics.annotation.usage import UsageTracker
 from feedback_forensics.annotation.voting import (
     INVALID_VOTE,
+    AnnotationBatchError,
     AnnotationPendingError,
     AnnotatorAccountError,
     VotingConfig,
@@ -53,11 +54,13 @@ def router_policy(config: VotingConfig, requests_by_key: dict) -> Policy:
     Others are asked again, once in a run (and again by later runs)."""
 
     def accept(result: Result) -> bool:
-        request = requests_by_key.get(result.key)
-        if request is None:
+        requests = requests_by_key.get(result.key)
+        if not requests:
             return True
+        # (requests with the same call have the same messages: whether the
+        # answer has a valid vote is the same for all of them)
         vote = parse_vote_response(
-            result.text, request.principles, request.flipped, _NoCount()
+            result.text, requests[0].principles, requests[0].flipped, _NoCount()
         )
         return any(v != INVALID_VOTE for v in vote.values())
 
@@ -67,21 +70,22 @@ def router_policy(config: VotingConfig, requests_by_key: dict) -> Policy:
         max_wait=timedelta(minutes=max_wait) if max_wait is not None else None,
         max_concurrency=config.max_concurrent_tasks,
         accept=accept,
-        # (a budget of nothing: no call is sent)
-        budget_usd=None if config.send else 0.0,
+        send=config.send,
     )
 
 
 def queue_requests(
     router: Router, requests: list[_VoteRequest], config: VotingConfig
-) -> dict[str, _VoteRequest]:
+) -> dict[str, list[_VoteRequest]]:
     """Queue the requests of an annotation in a router. Returns them by the key
-    of their call. Answers are stored under
+    of their call: requests with the same messages (e.g. the two orders of a
+    comparison of two equal texts, or the same comparison with the other text
+    preferred) are one call. Answers are stored under
     `annotation/<annotator>/<config.cache_group>.jsonl`."""
-    by_key = {}
+    by_key: dict[str, list[_VoteRequest]] = {}
     for request in requests:
         call = call_from_vote_request(request, config)
-        by_key[call.key] = request
+        by_key.setdefault(call.key, []).append(request)
         router.add([call], task=TASK, group=config.cache_group)
     return by_key
 
@@ -95,86 +99,117 @@ async def get_votes_via_router(
         AnnotatorAccountError: The API rejected the API key or account.
         AnnotationPendingError: Requests are in batches that are still pending
             after `config.deadline`: run again to collect them.
+        AnnotationBatchError: Requests got no answer because a batch did not
+            complete or could not be submitted.
     """
     router = open_router(config)
     by_key = queue_requests(router, requests, config)
+    account_error = report = None
     try:
         report = await router.arun(router_policy(config, by_key))
     except AccountError as e:
+        account_error = e
+    finally:
+        # Also if the run did not complete: what was paid for is logged
+        results = router.collect(by_key)
+        _log_usage(router, by_key, results, config, usage_tracker)
+    if account_error is not None:
         raise AnnotatorAccountError(
             f"The API of annotator {config.model} rejected the API key or account "
             f"(e.g. no credits left, spending limit of the key reached, or invalid "
-            f"key): {e}. Annotation stopped. Answers received so far are kept in "
-            f"the call store ({router.store.path}): fix the API key or account "
-            "(e.g. add credits), then re-run to continue.",
-            status_code=e.status_code or 401,
-        ) from e
+            f"key): {account_error}. Annotation stopped. Answers received so far "
+            f"are kept in the call store ({router.store.path}): fix the API key or "
+            "account (e.g. add credits), then re-run to continue.",
+            status_code=account_error.status_code or 401,
+        ) from account_error
     logger.info(f"Router: {report}")
+    for _ in range(report.interrupted):
+        # Calls an interrupted run had sent without recording an answer: they
+        # may have been billed (counted as unfinished calls)
+        usage_tracker.record_start(config.model, interrupted=True)
+    problems = " ".join(report.problems)
     if report.pending:
         raise AnnotationPendingError(
             f"{len(report.pending)} annotation requests for {config.model} are in "
             "batches that are still pending. Re-run later with the same settings "
             "to collect the results (nothing is submitted again)."
+            + (f" {problems}" if problems else "")
+        )
+    lost_in_batch = [
+        key
+        for key in by_key
+        if results[key].text is None and "batch" in (results[key].error or "")
+    ]
+    if lost_in_batch:
+        # Not written as (invalid) votes of a completed annotation
+        raise AnnotationBatchError(
+            f"{len(lost_in_batch)} annotation requests for {config.model} got no "
+            f"answer, as their batch did not complete or could not be submitted "
+            f"({results[lost_in_batch[0]].error}). {problems} Answers received are "
+            "kept in the call store: re-run to send the remaining requests."
         )
 
     hashed_votes = {}
-    results = router.collect(by_key)
-    # The usage of every answer and failed attempt is logged once per output
-    # directory, also of those already in the call store (e.g. obtained by a
-    # run of the router for several datasets at once): it is the usage of
-    # these annotations
-    logged = _logged_call_ids(usage_tracker)
-    for key, request in by_key.items():
+    for key, key_requests in by_key.items():
         result = results[key]
+        if result.text is None:
+            usage_tracker.record_request_without_answer()
+            logger.error(f"No answer for an annotation request: {result.error}")
+        for request in key_requests:
+            vote = {}
+            if result.ok:
+                vote = parse_vote_response(
+                    result.text, request.principles, request.flipped, usage_tracker
+                )
+            for principle, hash_str in request.hashes.items():
+                hashed_votes[hash_str] = vote.get(principle, INVALID_VOTE)
+    return hashed_votes
+
+
+def _log_usage(router, by_key, results, config, usage_tracker) -> None:
+    """Log the usage of every answer and failed attempt of the requests, once
+    per output directory: also of those already in the call store (e.g. obtained
+    by a run of the router for several datasets at once), as it is the usage of
+    these annotations. Requests that were not sent are not logged."""
+    logged = _logged_call_ids(usage_tracker)
+    with_content = usage_tracker.log_content
+    for key, key_requests in by_key.items():
+        request = key_requests[0]
+        messages = request.messages if with_content else None
         for failure in router.store.failures(key):
             call_id = f"{key}:{failure['created']}"
             if call_id in logged:
                 continue
+            common = dict(
+                call_id=call_id, route=failure["route"], batch_id=failure["batch_id"]
+            )
             if failure["reason"] == "rejected":
                 # An answer without valid vote: a call that succeeded
                 usage_tracker.record(
                     config.model,
                     response=_as_completion(failure),
-                    messages=request.messages if usage_tracker.log_content else None,
-                    call_id=call_id,
-                    route=failure["route"],
+                    messages=messages,
                     rejected=True,
+                    **common,
                 )
                 usage_tracker.record_unparsable_response()
             else:
                 usage_tracker.record(
-                    config.model,
-                    error=RuntimeError(failure["error"]),
-                    call_id=call_id,
-                    route=failure["route"],
+                    config.model, error=RuntimeError(failure["error"]), **common
                 )
-        if not result.ok:
-            # No usable answer (failed or rejected after retries, or not sent)
-            if not router.store.failures(key):
-                usage_tracker.record(config.model, error=RuntimeError(result.error))
-            if result.text is None:
-                usage_tracker.record_request_without_answer()
-                logger.error(f"No answer for an annotation request: {result.error}")
-            vote = {}
-        else:
-            if key not in logged:
-                record = router.store.record(key)
-                usage_tracker.record(
-                    config.model,
-                    response=_as_completion(record),
-                    messages=request.messages if usage_tracker.log_content else None,
-                    call_id=key,
-                    num_principles=len(request.principles),
-                    flipped=request.flipped,
-                    route=record["route"],
-                )
-                warn_if_incomplete(result.finish_reason)
-            vote = parse_vote_response(
-                result.text, request.principles, request.flipped, usage_tracker
+        if results[key].ok and key not in logged:
+            record = router.store.record(key)
+            usage_tracker.record(
+                config.model,
+                response=_as_completion(record),
+                messages=messages,
+                call_id=key,
+                num_principles=len(request.principles),
+                flipped=request.flipped,
+                route=record["route"],
+                batch_id=record["batch_id"],
             )
-        for principle, hash_str in request.hashes.items():
-            hashed_votes[hash_str] = vote.get(principle, INVALID_VOTE)
-    return hashed_votes
+            warn_if_incomplete(results[key].finish_reason)
 
 
 def _logged_call_ids(usage_tracker: UsageTracker) -> set:

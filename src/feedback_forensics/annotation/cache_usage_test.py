@@ -1,4 +1,5 @@
-"""Tests of the vote cache (resuming runs) and of API usage/cost accounting."""
+"""Tests of resuming annotation runs (answers kept in the call store) and of
+API usage/cost accounting."""
 
 import ast
 import itertools
@@ -438,8 +439,8 @@ def test_usage_summary_of_rerun_without_api_calls(
     assert this_run["num_calls"] == 0 and this_run["cost_usd"] is None
     messages = [m for _, m in log_messages]
     assert (
-        "API usage of this run: no API calls (all votes were loaded from the vote "
-        "cache)." in messages
+        "API usage of this run: no API calls (all answers were in the call "
+        "store)." in messages
     )
     assert any(
         m.startswith(
@@ -528,7 +529,7 @@ def test_usage_summary_of_run_without_votes(tmp_path, mock_llm_server, log_messa
     )
 
     assert server.requests == []
-    # Not: "(all votes were loaded from the vote cache)"
+    # Not: "(all answers were in the call store)"
     assert "API usage of this run: no API calls." in [m for _, m in log_messages]
 
 

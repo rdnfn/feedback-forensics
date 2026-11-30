@@ -63,8 +63,8 @@ from feedback_forensics.router.datatypes import (
 )
 from feedback_forensics.router.wire import build_body, parse_completion
 
-# Requests per batch (more are split into several batches), as for annotation
-# (`feedback_forensics.annotation.batch`): not a limit verified with OpenRouter.
+# Requests per batch (more are split into several batches): not a limit
+# verified with OpenRouter, chosen to keep the size of submissions manageable.
 MAX_REQUESTS_PER_BATCH = 10_000
 POLL_INTERVAL = 60  # Seconds between status checks of pending batches
 MAX_RETRY_WAIT = 60  # Seconds, upper bound of the wait before a retry
@@ -115,12 +115,30 @@ class Router:
         # Of the last run: how answers were obtained, and calls without answer
         self._routes: dict[str, str] = {}
         self._failures: dict[str, str] = {}
+        self.unlisted_models: list[str] = []  # see `for_models`
+
+    @staticmethod
+    def batches_under_way(store: str | Path) -> list[dict]:
+        """The batches under way on a call store (model and keys of their calls)."""
+        path = Path(store) / ".router" / "batches.json"
+        batches = _read_json(path).get("batches", [])
+        return [
+            {"model": entry["model"], "keys": list(entry["custom_ids"])}
+            for entry in batches
+        ]
 
     @classmethod
-    def for_models(cls, store, models: Iterable[str], **kwargs) -> "Router":
+    def for_models(
+        cls, store, models: Iterable[str], skip_unlisted: bool = False, **kwargs
+    ) -> "Router":
         """A router with the profiles of the given models: the default
         profiles, and for other models those built from OpenRouter's public
         model list (see `feedback_forensics.router.profiles.fetch_profiles`).
+
+        Args:
+            skip_unlisted: Do not raise for models that are not in the list:
+                their names are in `unlisted_models` of the router (calls of
+                these models cannot be planned).
 
         Raises:
             KeyError: A model is not in OpenRouter's model list.
@@ -129,11 +147,15 @@ class Router:
 
         profiles = dict(profiles_module.DEFAULT_PROFILES)
         missing = sorted({model_id(m) for m in models} - set(profiles))
+        unlisted = []
         if missing:
             profiles.update(profiles_module.fetch_profiles(missing))
-            for model in missing:
-                get_profile(profiles, model)  # raises if not listed
-        return cls(store, profiles=profiles, **kwargs)
+            unlisted = [model for model in missing if model not in profiles]
+            if unlisted and not skip_unlisted:
+                get_profile(profiles, unlisted[0])  # raises
+        router = cls(store, profiles=profiles, **kwargs)
+        router.unlisted_models = unlisted
+        return router
 
     def add(
         self, calls: Iterable[Call], task: str = DEFAULT_TASK, group: str | None = None

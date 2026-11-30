@@ -90,6 +90,12 @@ class AnnotationPendingError(RuntimeError):
     re-run later with the same settings to collect their results."""
 
 
+class AnnotationBatchError(RuntimeError):
+    """Requests got no answer because a batch did not complete (failed, expired
+    or cancelled) or could not be submitted. No results are written; answers
+    received are kept in the call store, re-run to send the remaining requests."""
+
+
 VALID_VOTE_VALUES = {
     "A": True,
     "B": False,
@@ -151,8 +157,15 @@ class VotingConfig:
             if value < 1:
                 raise ValueError(f"{name} must be at least 1, got {value}")
         check_model_settings(self.model, self.reasoning_effort)
-        if self.deadline is not None and self.deadline < 0:
-            raise ValueError(f"deadline must not be negative, got {self.deadline}")
+        for name in ("deadline", "max_wait"):
+            value = getattr(self, name)
+            if value is not None and value < 0:
+                raise ValueError(f"{name} must not be negative, got {value}")
+        if self.max_wait is not None and self.deadline is None:
+            raise ValueError(
+                "max_wait (how long to wait for batches) needs a deadline: without "
+                "one, results are needed now and no batches are sent."
+            )
 
 
 @dataclass
@@ -185,7 +198,7 @@ class _VoteRequest:
     @property
     def request_id(self) -> str:
         """Hash identifying the request (comparison, principles, response order,
-        model and generation settings): its `custom_id` in a batch."""
+        model and generation settings)."""
         content = json.dumps([self.flipped, list(self.hashes.values())])
         return hashlib.md5(content.encode("utf-8")).hexdigest()
 
@@ -340,6 +353,8 @@ def get_votes_for_principles(
         AnnotatorAccountError: The API rejected the API key or account.
         AnnotationPendingError: Requests are in batches still pending after
             `config.deadline`.
+        AnnotationBatchError: Requests got no answer because a batch did not
+            complete or could not be submitted.
     """
     return asyncio.run(
         get_votes_for_principles_async(

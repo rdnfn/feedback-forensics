@@ -1,20 +1,22 @@
 """Logging of LLM API calls: token usage, cost and failures.
 
-Every API call made during annotation is logged as JSON lines in `api_calls.jsonl`:
-a short entry when the call starts (time, model, `call_id` and `"started": true`),
-and an entry with its result (same `call_id`; token usage, cost, finish reason,
-duration; with `log_content=True` also the request messages, response text and
-full response metadata). At the end of a run, totals are summarised (see
-`summarise_usage`) for all calls in the log, i.e. for all runs with the same
-output directory (such as an interrupted run and its resumption), and for the
-calls of the run itself. Calls without a result (`num_unfinished_calls`) were in
-flight when a run was interrupted (e.g. with Ctrl-C or killed): the provider may
-still have billed them.
+The calls of an annotation are logged as JSON lines in `api_calls.jsonl`: one
+entry per call with its result (`call_id`, token usage, cost, finish reason;
+with `log_content=True` also the request messages, response text and full
+response metadata), also for calls that failed and for answers without valid
+vote. The calls are sent by the model-call router and logged once it is done
+(see `feedback_forensics.annotation.router_voting`): every answer and failed
+attempt behind the annotations of the output directory is logged once, also
+those that were already in the call store. At the end of a run, totals are
+summarised (see `summarise_usage`) for all calls in the log, i.e. for all runs
+with the same output directory, and for the calls logged by the run itself.
+Calls that an interrupted run had sent without recording an answer are logged
+as started only (`"started": true`) and counted as `num_unfinished_calls`: the
+provider may still have billed them.
 
 Cost:
 - `cost_usd`: cost as reported by the provider. OpenRouter reports it (requested
-  via `usage: {include: true}`, see `feedback_forensics.models.main`), other providers
-  do not (null). Note that providers sometimes report a cost of 0 (e.g. free
+  via `usage: {include: true}`, see `feedback_forensics.router.wire`). Note that providers sometimes report a cost of 0 (e.g. free
   promotions), hence also:
 - `list_price_cost_usd` (summary only): tokens x OpenRouter's public list price
   for the model (`openrouter/` models only, best effort).
@@ -71,8 +73,7 @@ class UsageTracker:
         self._lock = threading.Lock()
         self.num_calls = 0
         self.num_failed_calls = 0
-        # Of the failed calls: requests that failed within a batch (see
-        # `feedback_forensics.annotation.batch`)
+        # Of the failed calls: requests that failed within a batch
         self.num_failed_batch_calls = 0
         self.num_truncated_calls = 0
         # Requests that got no answer at all, after all retries
@@ -154,7 +155,7 @@ class UsageTracker:
     ) -> dict:
         """Record the result of a single API call (successful if `response` given,
         else failed). `call_id`: from `record_start`, if the start was recorded.
-        `response`: LangChain message, or chat completion (dict) of a batch."""
+        `response`: chat completion (dict)."""
         entry = {
             "time": _now(),
             "model": model,
@@ -394,7 +395,7 @@ def log_usage_summary(summary: dict) -> None:
         logger.info(
             "API usage of this run: no API calls"
             + (
-                " (all votes were loaded from the vote cache)."
+                " (all answers were in the call store)."
                 if summary["num_votes"]
                 else "."
             )

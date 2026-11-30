@@ -21,16 +21,24 @@ from feedback_forensics.annotation.pipeline import (
 )
 from feedback_forensics.annotation.router_voting import router_policy
 from feedback_forensics.annotation.usage import combine_usage_summaries
-from feedback_forensics.annotation.voting import AnnotationPendingError
+from feedback_forensics.annotation.voting import (
+    AnnotationBatchError,
+    AnnotationPendingError,
+)
 from feedback_forensics.models.openrouter import OpenRouterError
 from feedback_forensics.router import AccountError, Router
 from feedback_forensics.tools.ff_annotate import (
     DEFAULT_ANNOTATOR_MODEL,
     EXIT_CODE_PENDING,
+    non_negative_float,
 )
 
 CACHE_DIRNAME = "ff_cache"  # call store, in the output path
 COMBINED_AP_FILENAME = "combined_ap.json"
+
+
+class GenerationMissingError(RuntimeError):
+    """A reference model has no generations."""
 
 
 class AnnotationFailedError(RuntimeError):
@@ -64,7 +72,8 @@ def _send_annotation_calls(
             reasoning_effort=annotation_settings["reasoning_effort"],
             without_separate_prompt=True,
         )
-        requests_by_key.update(requests)
+        for key, key_requests in requests.items():
+            requests_by_key.setdefault(key, []).extend(key_requests)
     config.deadline, config.max_wait = deadline, max_wait
     try:
         report = router.run(router_policy(config, requests_by_key))
@@ -144,6 +153,7 @@ def create_pairwise_datasets(
     reference_models: list[str],
     generations: dict[str, pd.DataFrame],
     output_path: str = "output/tmp/pairwise_datasets",
+    keep: set[str] | None = None,
 ):
     """Create pairwise dataset for each model against the reference models.
 
@@ -152,6 +162,9 @@ def create_pairwise_datasets(
         reference_models (list[str]): List of reference model names to compare against.
         generations (dict[str, pd.DataFrame]): Dictionary of generations for each model.
         output_path (str): Path to save the pairwise datasets.
+        keep: File names of existing datasets to keep as they are (default:
+            all). Others are created again, from the generations there are now
+            (e.g. after generations that failed before were completed).
     """
     save_path = pathlib.Path(output_path)
     save_path.mkdir(parents=True, exist_ok=True)
@@ -162,7 +175,7 @@ def create_pairwise_datasets(
             continue  # Skip self-comparison
 
         filename = f"{model_name.replace('/', '_')}.csv"
-        if (save_path / filename).exists():
+        if (save_path / filename).exists() and (keep is None or filename in keep):
             logger.info(
                 f"Pairwise dataset already exists for {model_name}. Skipping..."
             )
@@ -264,10 +277,14 @@ def compare_models(
             batches in this run (default: until the deadline).
 
     Returns:
-        Pairwise datasets (file names) not annotated in this run, by reason:
-        {"pending": [...], "failed": [...]}. 'pending': annotation calls are in
-        batches still pending ('failed' is kept for callers, and empty). They
-        are missing in the combined dataset until annotated by a later run.
+        What is not done yet: {"pending": [...], "failed": [...],
+        "pending_models": [...]}. 'pending': pairwise datasets (file names)
+        whose annotation calls are in batches still pending. 'failed': those
+        whose annotation batch did not complete or could not be submitted (see
+        log). 'pending_models': models whose generations are still under way
+        (in batches), which were skipped; if a reference model is among them,
+        nothing is compared yet. All of these are missing in the combined
+        dataset until a later run completes them.
 
     Raises:
         AnnotationSettingsError: if existing annotations in the output path were
@@ -313,25 +330,47 @@ def compare_models(
         max_wait=max_wait,
     )
 
+    not_annotated = {"pending": [], "failed": [], "pending_models": pending_models}
     if pending_models:
         logger.warning(
-            f"Batches still pending for {pending_models}. "
+            f"Generations still under way (in batches) for {pending_models}. "
             "Skipping these models until next run."
         )
-        assert not set(pending_models) & set(
-            reference_models
-        ), "Batches of a reference model are still pending, run again later."
+        if set(pending_models) & set(reference_models):
+            logger.warning(
+                "A reference model is among them: nothing can be compared yet, "
+                "run again later."
+            )
+            return not_annotated
         model_names = [m for m in model_names if m not in pending_models]
 
     # Load generations for each model
     generations = {}
-    for model_name in model_names:
-        generations[model_name] = modelgen.load_generations(output_path, model_name)
+    for model_name in list(model_names):
+        try:
+            generations[model_name] = modelgen.load_generations(output_path, model_name)
+        except FileNotFoundError:
+            # (e.g. all its calls failed, or OpenRouter no longer lists it)
+            if model_name in reference_models:
+                raise GenerationMissingError(
+                    f"There are no generations of reference model {model_name} "
+                    "(see the errors above): nothing can be compared."
+                ) from None
+            logger.error(f"No generations of {model_name}: skipping this model.")
+            model_names.remove(model_name)
 
     ### STAGE 2: pairwise dataset creation ###
     logger.info("Stage 2: Creating pairwise datasets")
     pairwise_path = pathlib.Path(output_path) / "tmp" / "pairwise_datasets"
-    create_pairwise_datasets(model_names, reference_models, generations, pairwise_path)
+    # Datasets that are already annotated are kept. The others are created
+    # again: generations that were missing in an earlier run may be there now.
+    annotated = {
+        path.name.removesuffix("_ap.json") + ".csv"
+        for path in final_annotations_dir.glob("*_ap.json")
+    }
+    create_pairwise_datasets(
+        model_names, reference_models, generations, pairwise_path, keep=annotated
+    )
 
     ### STAGE 3: annotation ###
     logger.info("Stage 3: Annotating pairwise datasets")
@@ -374,7 +413,6 @@ def compare_models(
             # only the answers in the call store are used
             send=False,
             deadline=deadline,
-            max_wait=0,
         )
 
         with open(ap_path.parent / USAGE_SUMMARY_FILENAME) as f:
@@ -406,11 +444,9 @@ def compare_models(
                 f"truncated and {unparsable} had an unparsable response (votes "
                 f"invalid). Later runs reuse its annotations: to repeat these "
                 f"calls, delete {final_annotation_path} and re-run (other calls "
-                f"are not repeated as long as {tmp_output_dir} is kept)."
+                f"are not repeated: their answers are in the call store)."
             )
         return None
-
-    not_annotated = {"pending": [], "failed": []}
 
     def try_annotate(csv_file: pathlib.Path) -> str | None:
         """Annotate dataset, returns reason if not annotated: "pending" or
@@ -429,6 +465,9 @@ def compare_models(
         except AnnotationPendingError as e:
             logger.warning(f"{e} Skipping {csv_file} until next run.")
             return "pending"
+        except AnnotationBatchError as e:
+            logger.error(f"Could not annotate {csv_file}, skipping it: {e}")
+            return "failed"
         except AnnotatorAccountError as e:
             logger.error(
                 f"Annotation of {csv_file} stopped, not annotating the remaining "
@@ -468,8 +507,8 @@ def compare_models(
             + "\n".join(f"  - {path}: {reason}" for path, reason in unsaved.items())
             + "\nComplete annotations and all generations were saved. Run again "
             "once the cause is fixed (e.g. credits added): only these are "
-            f"annotated then (calls that succeeded are not repeated as long as "
-            f"{annotation_tmp_dir} is kept)."
+            f"annotated then (calls that succeeded are not repeated: their "
+            f"answers are in the call store, {cache_dir})."
         )
 
     # Merge annotations
@@ -586,20 +625,20 @@ def run():
     )
     parser.add_argument(
         "--deadline",
-        type=float,
+        type=non_negative_float,
         default=None,
         help=(
             "Minutes each of generation and annotation may take (default: results "
             "are needed now). With time for it (about a day, e.g. 1500), "
             "OpenRouter's batch API is used, at reduced price, where that is "
-            "cheapest. Models with calls still in batches afterwards are picked "
-            f"up again in the next run: the command then exits with code "
-            f"{EXIT_CODE_PENDING}."
+            "cheapest. Models with calls still in batches afterwards (generation "
+            "or annotation) are picked up again in the next run: the command "
+            f"then exits with code {EXIT_CODE_PENDING}."
         ),
     )
     parser.add_argument(
         "--max-wait",
-        type=float,
+        type=non_negative_float,
         default=None,
         help=(
             "Minutes each of generation and annotation waits for its batches in "
@@ -644,6 +683,12 @@ def run():
         logger.error("No prompts provided")
         return 1
 
+    if args.max_wait is not None and args.deadline is None:
+        parser.error(
+            "--max-wait needs --deadline: without a deadline, results are needed "
+            "now and no batches are sent."
+        )
+
     try:
         not_annotated = compare_models(
             prompts=prompts,
@@ -661,14 +706,22 @@ def run():
         AnnotationFailedError,
         OpenRouterError,
         modelgen.GenerationAccountError,
+        GenerationMissingError,
     ) as e:
         # Messages state the problem (and fix, if known): shown without traceback
         logger.error(str(e))
         return 1
-    if not_annotated["pending"]:
+    if not_annotated["failed"]:
+        logger.error(
+            f"Annotation batches did not complete for {not_annotated['failed']} "
+            "(see above). Run this command again to send the remaining calls."
+        )
+        return 1
+    if not_annotated["pending"] or not_annotated["pending_models"]:
         logger.warning(
-            f"Annotation calls still pending for {not_annotated['pending']}. "
-            "Run this command again later to complete the comparison."
+            f"Still in batches: annotation calls for {not_annotated['pending']}, "
+            f"generations of {not_annotated['pending_models']}. Run this command "
+            "again later to complete the comparison."
         )
         return EXIT_CODE_PENDING
     logger.success(

@@ -192,3 +192,5 @@ tmp/
 docs/apidocs/
 data/paper
 anon_utils
+# Call store of the model-call router (default location)
+/ff_cache/

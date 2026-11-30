@@ -143,6 +143,10 @@ def annotate_dataset(
             texts. Raised before any API call or file is written.
         AnnotationPendingError: requests are in batches that are still pending
             after `deadline`. Re-run with the same settings to collect them.
+        AnnotationBatchError: requests got no answer because a batch did not
+            complete or could not be submitted. No results are written.
+        OldOutputDirError: the output directory has pending batches of an
+            annotation made before the call store existed.
         AnnotatorAccountError: if the annotator's API rejected the API key or
             account (HTTP 401 or 402, e.g. out of credits). Annotation stops
             without writing results: answers received so far stay in the call
@@ -175,6 +179,7 @@ def annotate_dataset(
         check_prompts(data)
     output_dir = Path(output_dir) if output_dir is not None else default_output_dir()
     results_path = output_dir / "results"
+    _check_no_former_cache(results_path / "cache")
     results_path.mkdir(parents=True, exist_ok=True)
     log_handler_id = logger.add(output_dir / "main.log")
     try:
@@ -281,6 +286,36 @@ def annotate_dataset(
         return ap_path
     finally:
         logger.remove(log_handler_id)
+
+
+class OldOutputDirError(RuntimeError):
+    """The output directory has pending batches of an annotation made before
+    answers were kept in the call store."""
+
+
+def _check_no_former_cache(cache_dir: Path) -> None:
+    """Output directories of annotations made before answers were kept in the
+    call store have a vote cache, which is not used anymore: all requests are
+    sent (and paid for) again. Warns about it, and refuses to do so while
+    batches of that annotation are pending (they would be paid for twice)."""
+    if not cache_dir.is_dir():
+        return
+    pending = sorted(cache_dir.glob("*_batches.json"))
+    if pending:
+        raise OldOutputDirError(
+            f"The output directory has pending annotation batches ({pending[0]}) "
+            "submitted by an earlier version, which this version cannot collect: "
+            "annotating would send (and pay for) their requests again. Collect "
+            "them with the version that submitted them, or delete the file to "
+            "abandon them (they may still be billed)."
+        )
+    if any(cache_dir.glob("*.jsonl")):
+        logger.warning(
+            f"The output directory has a vote cache of an earlier version "
+            f"({cache_dir}), which is not used anymore: answers are now kept in "
+            "the call store (cache_dir). All requests without an answer there are "
+            "sent (and billed) again."
+        )
 
 
 def _check_principles(principles) -> list[str]:

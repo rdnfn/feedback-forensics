@@ -179,23 +179,27 @@ def generate(
         cache_seed: To generate again for the same prompts and keep both
             generations in the call store, use another seed.
 
+    Batches under way of models that are not in `model_names` (anymore) are
+    collected too. A model that OpenRouter no longer lists is only a problem if
+    it has missing generations (logged; the other models are not affected).
+
+    A call whose answer reports an error of the provider (finish reason
+    "error") counts as failed: it is sent again (up to five times), and again
+    by the next run, instead of being saved as a failed generation.
+
     Returns:
-        The models with calls in batches that are still pending (run again to
-        collect them).
+        The models whose generations are still under way: with calls in
+        batches that are pending, or whose batch did not complete (run again
+        to collect or resend them).
 
     Raises:
         GenerationAccountError: if the API rejected the API key or account.
             Generations received before are in the call store, and saved by the
             next run.
     """
-    router = Router.for_models(
-        cache_dir or DEFAULT_STORE, model_names, strategy=strategy
-    )
-    queued = {}  # model -> {call key -> prompt}
-    for model_name in model_names:
-        output_file = get_generations_file(output_path, model_name)
-        processed_ids = _get_processed_ids(output_file)
-        calls = [
+
+    def make_calls(model_name: str, skip_ids=()) -> list[Call]:
+        return [
             Call(
                 model_name,
                 (Message("user", prompt),),
@@ -204,8 +208,49 @@ def generate(
                 seed=cache_seed,
             )
             for prompt in prompts
-            if hash_string(prompt) not in processed_ids
+            if hash_string(prompt) not in skip_ids
         ]
+
+    calls_by_model = {}
+    for model_name in model_names:
+        output_file = get_generations_file(output_path, model_name)
+        calls = make_calls(model_name, _get_processed_ids(output_file))
+        if calls:
+            calls_by_model[model_name] = calls
+    # Batches under way of models that are no longer in the list (or have all
+    # their generations): collected too, so that paid results are saved
+    cache_dir = cache_dir or DEFAULT_STORE
+    for batch in Router.batches_under_way(cache_dir):
+        model_name = batch["model"]
+        if model_name in calls_by_model:
+            continue
+        output_file = get_generations_file(output_path, model_name)
+        under_way = [
+            call
+            for call in make_calls(model_name, _get_processed_ids(output_file))
+            if call.key in batch["keys"]
+        ]
+        if under_way:
+            logger.warning(
+                f"Collecting a batch of {model_name}, which is not among the "
+                "models to generate for."
+            )
+            calls_by_model.setdefault(model_name, []).extend(under_way)
+    # Only models with calls need a profile: one that is no longer listed by
+    # OpenRouter does not stop the others
+    router = Router.for_models(
+        cache_dir, list(calls_by_model), skip_unlisted=True, strategy=strategy
+    )
+    for model_name in list(calls_by_model):
+        if model_name.removeprefix("openrouter/") in router.unlisted_models:
+            logger.error(
+                f"{model_name} is not in OpenRouter's model list: its "
+                f"{len(calls_by_model.pop(model_name))} missing generations "
+                "cannot be created."
+            )
+
+    queued = {}  # model -> {call key -> prompt}
+    for model_name, calls in calls_by_model.items():
         router.add(calls, task="generation")
         queued[model_name] = {call.key: call.messages[0].text for call in calls}
 
@@ -215,11 +260,16 @@ def generate(
         max_concurrency=max_concurrent,
     )
     account_error = None
+    pending, lost_in_batch = set(), set()
     try:
         report = router.run(policy)
         pending = set(report.pending)
+        # Calls whose batch did not complete: sent again by the next run
+        lost_in_batch = {key for key, reason in report.gave_up if "batch" in reason}
+        for problem in report.problems:
+            logger.error(f"Generation: {problem}")
     except AccountError as e:
-        account_error, pending = e, set()
+        account_error = e
 
     pending_models = []
     for model_name, prompts_by_key in queued.items():
@@ -279,7 +329,7 @@ def generate(
                 f"{num_failed} of {len(prompts)} prompts failed for {model_name} "
                 "(not saved, retried on next run)."
             )
-        if pending & set(prompts_by_key):
+        if (pending | lost_in_batch) & set(prompts_by_key):
             pending_models.append(model_name)
         logger.info(f"Saved {len(records)} generations for {model_name}.")
     if account_error is not None:

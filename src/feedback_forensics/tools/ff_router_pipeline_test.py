@@ -24,6 +24,7 @@ REFERENCE = "openrouter/mock/reference"
 MODEL_X = "openrouter/mock/model-x"
 MODEL_Y = "openrouter/mock/model-y"
 ANNOTATOR = "openrouter/mock/annotator"
+DONE = {"pending": [], "failed": [], "pending_models": []}
 PRINCIPLES = [
     "Select the response that is more concise",
     "Select the response that is more friendly",
@@ -98,33 +99,44 @@ def test_annotation(tmp_path, provider, monkeypatch):
     """Annotation of one dataset: the answers are kept in `ff_cache` in the
     current directory by default, and reused by later runs."""
     monkeypatch.chdir(tmp_path)
-    make_pairs_df(6, with_prompt=True).to_csv(tmp_path / "data.csv", index=False)
+    # (data for which the mock annotator also gives answers without valid vote)
+    make_pairs_df(8, seed="router").to_csv(tmp_path / "data.csv", index=False)
 
     def annotate(output_dir, **kwargs):
         annotate_dataset(
-            tmp_path / "data.csv", PRINCIPLES, ANNOTATOR, output_dir, **kwargs
+            tmp_path / "data.csv",
+            PRINCIPLES,
+            ANNOTATOR,
+            output_dir,
+            without_separate_prompt=True,
+            **kwargs,
         )
         return read_votes(output_dir)
 
     votes = annotate(tmp_path / "out")
-    assert len(votes) >= 6
+    num_requests = len(votes)
     stored = tmp_path / "ff_cache" / "annotation" / "openrouter_mock_annotator"
     assert (stored / "data.jsonl").exists()
+    # Every request once, and once more those answered without valid vote
+    num_asked_again = len(provider.sent) - num_requests
+    assert 0 < num_asked_again < num_requests
+    assert len(set(provider.sent)) == num_requests
+    # Another output directory: only the requests without usable answer are
+    # sent (and, as in every run, asked once more)
     sent = len(provider.sent)
-    assert sent >= len(votes)
-    # Another output directory: only answers without valid vote are asked again
     assert annotate(tmp_path / "again") == votes
-    assert len(provider.sent) - sent < len(votes)
+    assert len(provider.sent) - sent == 2 * num_asked_again
+    assert len(set(provider.sent[sent:])) == num_asked_again
     # Another cache seed: everything is asked again, and both answers are kept
     sent = len(provider.sent)
     assert annotate(tmp_path / "seed2", cache_seed=2) == votes
-    assert len(provider.sent) - sent >= len(votes)
+    assert len(provider.sent) - sent == num_requests + num_asked_again
     lines = (stored / "data.jsonl").read_text().splitlines()
     assert sorted({json.loads(line)["seed"] for line in lines}) == [1, 2]
     # Another call store
     sent = len(provider.sent)
     annotate(tmp_path / "other", cache_dir=tmp_path / "elsewhere")
-    assert len(provider.sent) - sent >= len(votes)
+    assert len(provider.sent) - sent == num_requests + num_asked_again
     assert (tmp_path / "elsewhere" / "annotation").exists()
 
 
@@ -144,7 +156,7 @@ def test_model_comparison_through_the_router(tmp_path, provider, deadline):
     """Generation, pairwise datasets and annotation, with every call going
     through the router (live, or in batches when there is time)."""
     not_annotated = compare(tmp_path, [MODEL_X, MODEL_Y], deadline=deadline)
-    assert not_annotated == {"pending": [], "failed": []}
+    assert not_annotated == DONE
 
     # Stage 1: generations, in the format of live and batch generation
     for model in (REFERENCE, MODEL_X, MODEL_Y):
@@ -191,8 +203,9 @@ def test_model_comparison_through_the_router(tmp_path, provider, deadline):
         len((store / f).read_text().splitlines()) for f in files if f.startswith("gen")
     )
     assert num_generation == 3 * len(PROMPTS)
-    sent = len(provider.sent) + sum(len(s) for s in provider.submissions)
-    assert sent >= num_generation + 2 * len(PROMPTS)
+    sent = provider.sent + [k for s in provider.submissions for k in s]
+    # (answers without valid vote are asked again: counted once here)
+    assert len(set(sent)) == num_generation + 2 * len(PROMPTS)
     if deadline:
         assert provider.submissions  # batches were used
 
@@ -210,7 +223,7 @@ def test_model_comparison_through_the_router(tmp_path, provider, deadline):
     new = provider.sent[before[0] :] + [
         k for s in provider.submissions[before[1] :] for k in s
     ]
-    assert len(set(new)) >= 2 * len(PROMPTS)
+    assert len(set(new)) == 2 * len(PROMPTS)  # its generations and annotations
     assert (tmp_path / "annotations" / "openrouter_mock_model-z_ap.json").exists()
     assert len(modelgen.load_generations(str(tmp_path), REFERENCE)) == len(PROMPTS)
 
@@ -246,8 +259,9 @@ def test_model_comparison_continues_when_batches_were_pending(tmp_path, provider
     collect them and go on, first with generation, then with annotation."""
     provider.batch_delay = 3600.0  # (seconds, real time: never ends in the test)
     kwargs = dict(deadline=25 * 60, max_wait=0)
-    with pytest.raises(AssertionError, match="reference model are still pending"):
-        compare(tmp_path, [MODEL_X], **kwargs)
+    # The reference model is still generating: nothing is compared yet
+    result = compare(tmp_path, [MODEL_X], **kwargs)
+    assert result == {**DONE, "pending_models": [REFERENCE, MODEL_X]}
     assert [len(s) for s in provider.submissions] == [4, 4]
 
     def finish_batches():
@@ -257,12 +271,12 @@ def test_model_comparison_continues_when_batches_were_pending(tmp_path, provider
     finish_batches()
     not_annotated = compare(tmp_path, [MODEL_X], **kwargs)
     # Generations collected, annotation calls submitted: pending
-    assert not_annotated["pending"] == ["openrouter_mock_model-x.csv"]
+    assert not_annotated == {**DONE, "pending": ["openrouter_mock_model-x.csv"]}
     assert len(provider.submissions) == 3 and provider.sent == []
     assert not list((tmp_path / "annotations").glob("*.json"))
 
     finish_batches()
     provider.batch_delay = 0.0
-    assert compare(tmp_path, [MODEL_X], **kwargs) == {"pending": [], "failed": []}
+    assert compare(tmp_path, [MODEL_X], **kwargs) == DONE
     assert (tmp_path / "annotations" / "openrouter_mock_model-x_ap.json").exists()
     assert len(modelgen.load_generations(str(tmp_path), MODEL_X)) == len(PROMPTS)

@@ -10,7 +10,11 @@ from feedback_forensics.annotation import (
     PromptDataError,
     annotate_dataset,
 )
-from feedback_forensics.annotation.voting import AnnotationPendingError
+from feedback_forensics.annotation.pipeline import OldOutputDirError
+from feedback_forensics.annotation.voting import (
+    AnnotationBatchError,
+    AnnotationPendingError,
+)
 from feedback_forensics.annotation.pipeline import default_output_dir
 from feedback_forensics.annotation.principles import get_default_principles
 from feedback_forensics.models.main import check_model_settings
@@ -128,11 +132,7 @@ def get_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         choices=["minimal", "low", "medium", "high"],
-        help=(
-            "Reasoning effort for reasoning models (default: provider default). "
-            "Not supported for anthropic/ models: use openrouter/anthropic/... "
-            "instead."
-        ),
+        help=("Reasoning effort for reasoning models (default: provider default)."),
     )
     parser.add_argument(
         "--log-api-calls",
@@ -210,6 +210,11 @@ def run(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         check_model_settings(args.model, args.reasoning_effort)
+        if args.max_wait is not None and args.deadline is None:
+            raise ValueError(
+                "--max-wait needs --deadline: without a deadline, results are "
+                "needed now and no batches are sent."
+            )
     except ValueError as e:
         parser.error(str(e))
 
@@ -242,7 +247,12 @@ def run(argv: list[str] | None = None) -> int:
             deadline=args.deadline,
             max_wait=args.max_wait,
         )
-    except (AnnotatorAccountError, PromptDataError) as e:
+    except (
+        AnnotatorAccountError,
+        PromptDataError,
+        AnnotationBatchError,
+        OldOutputDirError,
+    ) as e:
         # Message states the problem and how to continue: shown without traceback
         logger.error(str(e))
         return 1

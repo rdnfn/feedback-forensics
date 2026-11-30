@@ -148,27 +148,32 @@ jobs:
         timeout-minutes: 330
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        # --max-wait applies to generation and to annotation, each: together
+        # they stay below the step timeout
         run: |
+          set +e
           ff-model-comparison \
             --prompts-file ${{ env.VERSION_PATH }}/config/prompts.json \
             --models ${{ env.MODELS }} \
             --reference-models ${{ env.REFERENCE_MODELS }} \
             --output-path ${{ env.VERSION_PATH }} \
             --deadline 1500 \
-            --max-wait 180 \
+            --max-wait 150 \
             --annotator-model ${{ env.ANNOTATOR_MODEL }} \
             --position-debias
+          code=$?
+          # 3: calls are still in batches (collected by the follow-up run)
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
 
       - name: Check for pending batches
         id: pending
-        # Also if the comparison did not succeed: it exits with an error code
-        # while annotation calls are still in batches
-        if: always() && steps.comparison.outcome != 'skipped'
-        working-directory: hf-dataset
+        # The comparison exits with code 3 (and so counts as failed) while
+        # calls are still in batches. Only then a follow-up run is triggered:
+        # not for other failures, which a later run would not fix by itself.
+        if: always() && steps.comparison.outputs.exit_code == '3'
         run: |
-          if [ -f ${{ env.VERSION_PATH }}/ff_cache/.router/batches.json ]; then
-            echo "pending_batches=true" >> "$GITHUB_OUTPUT"
-          fi
+          echo "pending_batches=true" >> "$GITHUB_OUTPUT"
 
       - name: "Clean-up (tmp files)"
         working-directory: hf-dataset

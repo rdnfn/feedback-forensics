@@ -221,7 +221,8 @@ def test_generation_and_annotation_pipeline(tmp_path):
         output_path=str(tmp_path),
         annotator_model=MODEL,
     )
-    assert ff_model_comparison.compare_models(**kwargs) == {"pending": [], "failed": []}
+    done = {"pending": [], "failed": [], "pending_models": []}
+    assert ff_model_comparison.compare_models(**kwargs) == done
     for model in (MODEL, other):
         generations = ff_modelgen.load_generations(str(tmp_path), model)
         assert list(generations["prompt"]) == prompts

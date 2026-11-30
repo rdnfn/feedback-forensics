@@ -196,8 +196,9 @@ def test_native_annotation_identical_to_icai(tmp_path, mock_llm_server, case):
         open(icai_dir / "results" / "030_distilled_principles_per_cluster.json")
     )
 
-    # 3. Identical API requests (prompts incl. principle order, params),
-    #    modulo A/B order (see `canonical_requests`)
+    # 3. Identical messages of the API requests (prompts incl. principle order),
+    #    modulo A/B order (see `canonical_requests`). The API parameters differ:
+    #    ICAI called OpenAI's API, FF calls OpenRouter.
     num_passes = 2 if case["extra_principles"] else 1
     assert len(ff_requests) == len(df) * num_passes
     assert canonical_requests(ff_requests) == canonical_requests(icai_requests)
