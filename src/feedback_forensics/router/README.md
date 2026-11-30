@@ -34,9 +34,8 @@ plan, layout = router.dry_run(Policy(), check_layout=True)  # no calls sent
      more calls share it and it is long enough to cache for the model; it ends
      at a line break (or at the end of a message). Each call gets at most the
      model's maximum number of cache breakpoints, those with the largest
-     saving, always including its longest shared prefix. Calls with another
-     reasoning effort get a tree of their own: it is not known that they read
-     each other's cache entries. A strategy turns the tree into a plan.
+     saving, always including its longest shared prefix. A strategy turns the
+     tree into a plan.
    - *Execute*: send the steps, stage by stage, within the concurrency cap and
      the budget. Each answer is written to the store as it arrives.
 3. **Collect** (`collect`). Every key gets a `Result`: the answer, or the reason

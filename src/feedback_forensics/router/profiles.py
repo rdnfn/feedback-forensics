@@ -27,7 +27,6 @@ KNOWN_CACHING = {
         min_cacheable_tokens=512,
         max_breakpoints=4,
         chars_per_token=2.8,
-        cache_write_multiplier_1h=2.0,
         cache_in_batch=True,
     ),
     # Four consecutive calls sharing a prefix of over 3,000 tokens, with
@@ -44,6 +43,7 @@ HAIKU_5_5 = ModelProfile(
     output_price=0.50,
     cache_read_multiplier=0.1,
     cache_write_multiplier_5m=1.25,
+    cache_write_multiplier_1h=2.0,
     cache_lifetime=timedelta(minutes=5),
     batch_model="anthropic/claude-haiku-5.5:batch",
     batch_price_multiplier=0.5,
@@ -81,8 +81,10 @@ def as_profile_map(profiles) -> dict[str, ModelProfile]:
 def profiles_from_listing(models: Iterable[str], listing: list[dict]) -> dict:
     """Profiles from OpenRouter's model list (`data` of the response).
 
-    Prices, cache prices and the batch variant are taken from the list. What it
-    does not say (minimum cacheable length, breakpoints, characters per token)
+    Prices, cache prices (`input_cache_read`, `input_cache_write`,
+    `input_cache_write_1h`) and the batch variant are taken from the list. The
+    higher prices some models list for very long prompts (`overrides`) are not
+    used. What the list does not say (minimum cacheable length, breakpoints, characters per token)
     is taken from `KNOWN_CACHING`; models not in there get no breakpoints.
     Models missing from the list are left out.
     """
@@ -113,9 +115,11 @@ def profiles_from_listing(models: Iterable[str], listing: list[dict]) -> dict:
             fields["cache_read_multiplier"] = read
         if write is not None:
             fields["cache_write_multiplier_5m"] = write
-            # Replaced below if known. Otherwise assumed: 1-hour writes cost
-            # 1.6 times the 5-minute ones (as for claude-haiku-5.5).
-            fields["cache_write_multiplier_1h"] = write * 1.6
+            # Where the list has no price for 1-hour writes, assumed: 1.6
+            # times the 5-minute ones (as for claude-haiku-5.5)
+            fields["cache_write_multiplier_1h"] = (
+                multiplier("input_cache_write_1h") or write * 1.6
+            )
         batch = by_id.get(name + ":batch")
         if batch is not None:
             fields["batch_model"] = batch["id"]

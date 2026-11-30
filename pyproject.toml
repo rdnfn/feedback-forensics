@@ -109,6 +109,9 @@ ff-human-annotation = "feedback_forensics.tools.ff_human_annotation:run"
 pythonpath = "."
 testpaths = ["src"]
 python_files = ["*_test.py"]
+markers = [
+    "real_api: makes real (paid) API calls; only run with --real-api",
+]
 
 [tool.black]
 line-length = 88

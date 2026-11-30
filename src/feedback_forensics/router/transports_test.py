@@ -358,3 +358,21 @@ def test_lost_batch_submission_is_recovered(tmp_path, batch_api):
     report = router.run(LATER)
     assert report.complete and batch_api.posts == 1
     assert all(r.ok for r in router.collect(keys).values())
+
+
+def test_cost_with_a_provider_key_of_ones_own():
+    """As OpenRouter reports it (measured): `cost` is its fee, the provider's
+    charge is in `cost_details`."""
+    from feedback_forensics.router.wire import parse_usage
+
+    usage = {
+        "prompt_tokens": 3482,
+        "completion_tokens": 20,
+        "cost": 0,
+        "is_byok": True,
+        "prompt_tokens_details": {"cached_tokens": 1661, "cache_write_tokens": 1800},
+        "cost_details": {"upstream_inference_cost": 0.00025371},
+    }
+    assert parse_usage({"usage": usage}).cost_usd == pytest.approx(0.00025371)
+    usage.update(is_byok=False, cost=0.0003)
+    assert parse_usage({"usage": usage}).cost_usd == pytest.approx(0.0003)

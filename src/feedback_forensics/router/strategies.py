@@ -367,17 +367,17 @@ def make_plan(
         raise ValueError(
             f"Unknown strategy '{strategy}' (known: {sorted(STRATEGIES)})."
         )
-    # A cache entry is only shared by calls of the same model. Calls with
-    # another reasoning effort get a tree of their own too: it is not known
-    # that they read each other's entries.
-    groups: dict[tuple, dict[str, Call]] = {}
+    # A cache entry is shared by calls of the same model, whatever their
+    # generation settings (measured for claude-haiku-5.5 on OpenRouter, November
+    # 2026: a call with reasoning effort "low" read a prefix written by a call
+    # without one)
+    by_model: dict[str, dict[str, Call]] = {}
     for call in calls:
-        group = (call.model, call.params.reasoning_effort or "")
-        groups.setdefault(group, {}).setdefault(call.key, call)
+        by_model.setdefault(call.model, {}).setdefault(call.key, call)
     plans = []
-    for group in sorted(groups):
-        profile = get_profile(profiles, group[0])
-        tree = build_prefix_tree(groups[group].values(), profile)
+    for model in sorted(by_model):
+        profile = get_profile(profiles, model)
+        tree = build_prefix_tree(by_model[model].values(), profile)
         plans.append(STRATEGIES[strategy](tree, profiles, policy))
     if not plans:
         return Plan(strategy=strategy)

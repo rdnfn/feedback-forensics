@@ -294,8 +294,9 @@ def test_adding_a_strategy():
         del STRATEGIES["live_reversed"]
 
 
-def test_calls_with_another_reasoning_effort_do_not_share_prefixes():
-    """Not known to read each other's cache entries: planned separately."""
+def test_calls_with_another_reasoning_effort_share_prefixes():
+    """Measured on OpenRouter: the cache entry does not depend on the
+    generation settings."""
     calls = make_calls(groups=1, per_group=3)
     effort = [
         Call(c.model, c.messages, replace(c.params, reasoning_effort="low"))
@@ -303,8 +304,4 @@ def test_calls_with_another_reasoning_effort_do_not_share_prefixes():
     ]
     plan = plan_for("live_ordered", calls + effort, Policy())
     assert len(plan.steps) == 6 and plan.choices == ((MODEL, "live_ordered"),)
-    by_key = {step.call.key: step for step in plan.steps}
-    assert sum(step.after is None for step in plan.steps) == 2
-    for step in plan.steps:
-        if step.after:
-            assert by_key[step.after].call.params == step.call.params
+    assert sum(step.after is None for step in plan.steps) == 1

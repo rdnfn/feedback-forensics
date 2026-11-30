@@ -78,6 +78,11 @@ def parse_usage(body: dict) -> Usage:
     prompt_details = usage.get("prompt_tokens_details") or {}
     completion_details = usage.get("completion_tokens_details") or {}
     cost = usage.get("cost")
+    # With a provider key of one's own ("bring your own key"), `cost` is only
+    # OpenRouter's fee (often 0): the provider's charge is reported separately
+    upstream = (usage.get("cost_details") or {}).get("upstream_inference_cost")
+    if cost is not None and usage.get("is_byok") and upstream is not None:
+        cost = float(cost) + float(upstream)
     return Usage(
         input_tokens=usage.get("prompt_tokens"),
         cached_tokens=prompt_details.get("cached_tokens"),

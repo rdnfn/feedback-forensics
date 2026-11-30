@@ -18,6 +18,7 @@ LISTING = [
             "completion": "0.0000005",
             "input_cache_read": "0.00000001",
             "input_cache_write": "0.000000125",
+            "input_cache_write_1h": "0.0000002",
         },
     },
     {
