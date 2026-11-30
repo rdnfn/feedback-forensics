@@ -109,7 +109,13 @@ def finish_plan(
     The first call with a breakpoint at a prefix writes it. Live calls after it
     in the same stage wait for it (`Step.after`: the writer of the longest of
     their prefixes that they do not write themselves). Later stages read it.
+
+    Raises:
+        ValueError: The drafts use batches, but the policy has no deadline or
+            the model no batch variant.
     """
+    if any(draft.lane == BATCH for drafts in stages for draft in drafts):
+        _check_batch(name, profile, policy)
     written: dict[tuple, tuple[int, str, str]] = {}  # (stage, lane, writer key)
     plan_stages = []
     as_given = planned = cached_total = 0.0
@@ -211,6 +217,17 @@ def finish_plan(
     )
 
 
+def plain_cost(call: Call, profile: ModelProfile, lane: str) -> float:
+    """Estimated cost of a call sent without cache breakpoints."""
+    lane_price = profile.batch_price_multiplier if lane == BATCH else 1.0
+    tokens = estimate_tokens(len(call.text), profile)
+    return (
+        lane_price
+        * (profile.input_price * tokens + profile.output_price * _output_tokens(call))
+        / 1e6
+    )
+
+
 def choose_breakpoints(
     tree: PrefixTree, profile: ModelProfile, ttl: str = TTL_5M
 ) -> dict[str, tuple[PrefixNode, ...]]:
@@ -218,6 +235,8 @@ def choose_breakpoints(
     `profile.max_breakpoints`, those with the largest saving. The saving of a
     prefix is that of the tokens it adds to the next shorter one: read by all
     calls but one at the read price, minus the surcharge for writing them once.
+    The longest prefix worth caching is always among them: it is the one the
+    call itself reads most from.
     """
     paths = node_paths(tree)
     if profile.max_breakpoints < 1:
@@ -233,7 +252,11 @@ def choose_breakpoints(
             saving = added * ((len(node.keys) - 1) * read_saving - write_surcharge)
             if saving > 0:
                 savings.append((-saving, depth, node))
-        best = sorted(savings, key=lambda s: s[:2])[: profile.max_breakpoints]
+        best = sorted(savings, key=lambda s: s[:2])
+        if len(best) > profile.max_breakpoints:
+            longest = max(best, key=lambda s: s[1])
+            others = [s for s in best if s is not longest]
+            best = others[: profile.max_breakpoints - 1] + [longest]
         chosen[key] = tuple(node for _, _, node in sorted(best, key=lambda s: s[1]))
     return chosen
 
@@ -344,13 +367,17 @@ def make_plan(
         raise ValueError(
             f"Unknown strategy '{strategy}' (known: {sorted(STRATEGIES)})."
         )
-    by_model: dict[str, dict[str, Call]] = {}
+    # A cache entry is only shared by calls of the same model. Calls with
+    # another reasoning effort get a tree of their own too: it is not known
+    # that they read each other's entries.
+    groups: dict[tuple, dict[str, Call]] = {}
     for call in calls:
-        by_model.setdefault(call.model, {}).setdefault(call.key, call)
+        group = (call.model, call.params.reasoning_effort or "")
+        groups.setdefault(group, {}).setdefault(call.key, call)
     plans = []
-    for model in sorted(by_model):
-        profile = get_profile(profiles, model)
-        tree = build_prefix_tree(by_model[model].values(), profile)
+    for group in sorted(groups):
+        profile = get_profile(profiles, group[0])
+        tree = build_prefix_tree(groups[group].values(), profile)
         plans.append(STRATEGIES[strategy](tree, profiles, policy))
     if not plans:
         return Plan(strategy=strategy)
@@ -371,5 +398,5 @@ def make_plan(
             # (the models' plans run side by side)
             duration=max(e.duration for e in estimates),
         ),
-        choices=tuple(choice for plan in plans for choice in plan.choices),
+        choices=tuple(dict.fromkeys(c for plan in plans for c in plan.choices)),
     )

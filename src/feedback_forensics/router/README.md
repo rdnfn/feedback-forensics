@@ -34,7 +34,9 @@ plan, layout = router.dry_run(Policy(), check_layout=True)  # no calls sent
      more calls share it and it is long enough to cache for the model; it ends
      at a line break (or at the end of a message). Each call gets at most the
      model's maximum number of cache breakpoints, those with the largest
-     saving. A strategy turns the tree into a plan.
+     saving, always including its longest shared prefix. Calls with another
+     reasoning effort get a tree of their own: it is not known that they read
+     each other's cache entries. A strategy turns the tree into a plan.
    - *Execute*: send the steps, stage by stage, within the concurrency cap and
      the budget. Each answer is written to the store as it arrives.
 3. **Collect** (`collect`). Every key gets a `Result`: the answer, or the reason
@@ -55,6 +57,11 @@ one call goes first and the others wait for it (`Step.after`), then run in
 parallel. Calls are started close to their place in the plan (tree order), so
 calls sharing a prefix run close together. If the first call fails, one of the
 waiting calls takes its place.
+
+One case is not covered: an outer prefix (the fixed start) is read once per
+group, by the group's first call. If a group takes longer than the cache
+lifetime at the given concurrency, the next group's first call writes the
+outer prefix again; the estimate does not count that write.
 
 ## Types
 
@@ -93,7 +100,8 @@ explicitly, on a small set.
 
 If a run with stages is continued by a later run, the prefix written by stage 1
 may have expired: stage 2 is then sent without breakpoints (at the plain batch
-price) instead of having every request pay to write the prefix again.
+price) instead of having every request pay to write the prefix again. The same
+holds for the calls behind a prefix whose writing call failed.
 
 ### Adding a strategy
 
@@ -117,7 +125,9 @@ def live_then_batch(tree, profiles, policy):
     return finish_plan("live_then_batch", tree, profile, policy, [live, rest])
 ```
 
-Raise `ValueError` if the strategy cannot be used for a policy or model. Once
+`finish_plan` raises `ValueError` if the drafts use batches but the policy has
+no deadline or the model no batch variant; raise it yourself for anything else
+that rules the strategy out. Once
 registered, it can be named in `Router(strategy=...)` and is considered by
 `auto`. The assumptions behind the estimates (output tokens per call, duration
 of a live call, time until a batch ends) are constants in `strategies.py`.
@@ -147,9 +157,13 @@ Guarantees on the batch lane (as for annotation batches):
   the response to a submission is lost, the batch is found again in the
   provider's batch list.
 - While calls are in a batch, they are not sent again, on any lane.
-- Results that match no queued call, or cannot be read, are saved as received
-  (`.router/unmatched/<batch id>.json`).
-- Requests that failed within a completed batch are repeated on the live lane.
+- Several scripts can share a store. A run only collects batches that hold
+  calls of its own queue, and stores only those calls; the others stay tracked
+  for the run that queued them.
+- Results that are not of a call of the batch, or cannot be read, are saved as
+  received (`.router/unmatched/<batch id>.json`).
+- Requests that failed within a completed batch are repeated on the live lane
+  (without breakpoints: nothing would read what a single call writes).
   If a batch fails, expires or is cancelled, its results are stored and the
   remaining calls are reported, not sent live at the full price.
 - A batch the provider does not know is kept, and its calls stay pending,
@@ -179,7 +193,9 @@ A line has the key, task, group, model, params, the prompt as hashes of its
 pieces (cut where messages end and where the planner placed breakpoints, so
 text shared by many calls is stored once), tag, text, finish reason, usage,
 route, batch id, provider, creation time and origin ("router" or "migrated").
-No API keys. The provider's raw response is not stored.
+No API keys. The provider's raw response is not stored. If a call has more than
+one line (an answer the caller rejected, then asked again), the latest is the
+answer in use.
 
 The router's working state is in `calls/.router/` (pending batches, the plan of
 an unfinished run, a log of the state of every call before and after sending).

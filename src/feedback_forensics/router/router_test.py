@@ -539,7 +539,7 @@ def test_requests_failed_in_a_batch_are_repeated_live(tmp_path):
         (tmp_path / ".router" / "unmatched" / "batch_1.json").read_text()
     )
     assert [r["custom_id"] for r in unmatched["results"]] == ["unknown"]
-    assert "match no queued call" in report.problems[0]
+    assert "not of a call of the batch" in report.problems[0]
 
 
 def test_unreadable_batch_result_is_kept_and_repeated(tmp_path):
@@ -686,32 +686,27 @@ def test_warm_then_batch(tmp_path):
 def test_observed_hit_rate_guides_auto(tmp_path):
     """If batches turn out not to read a prefix written live, `auto` stops
     planning for it."""
-    calls = make_calls(groups=1, per_group=30)
+    from feedback_forensics.router.strategies_test import mostly_unique_calls
+
+    calls = mostly_unique_calls(60)
+    later = Policy(**LATER)
     measured = {PROFILE.model: replace(PROFILE, observed_hit_rate=1.0)}
     router, fake = make_router(
         tmp_path, strategy="auto", profiles=measured, batch_reads_live_cache=False
     )
-    router.add(calls[:15])
-    policy = Policy(**LATER, max_concurrency=1)
-    # (with these mostly shared prompts, warming beats plain batches)
-    plan, _ = router.dry_run(policy)
-    assert plan.strategy in ("warm_then_batch", "live_ordered")
-    router.strategy = "warm_then_batch"
+    router.add(calls[:30])
+    assert router.dry_run(later)[0].strategy == "warm_then_batch"
     report = run(router, **LATER)
-    assert report.complete and report.cached_tokens == 0
+    assert report.complete and report.strategy == "warm_then_batch"
+    assert report.cached_tokens == 0
     assert router.profiles[PROFILE.model].observed_hit_rate == 0.0
     assert router.profiles[PROFILE.model].cache_in_batch is False
 
-    router, fake = make_router(tmp_path, strategy="batch_chain", profiles=measured)
+    # A later process, with the same profiles as before: the observation counts
+    router, fake = make_router(tmp_path, strategy="auto", profiles=measured)
     assert router.profiles[PROFILE.model].observed_hit_rate == 0.0
     router.add(calls)
-    plan, _ = router.dry_run(Policy(deadline=timedelta(hours=60)))
-    assert (
-        plan.estimate.planned_usd
-        > make_plan(
-            calls[15:], router.profiles, Policy(deadline=timedelta(hours=60)), "batch"
-        ).estimate.planned_usd
-    )
+    assert router.dry_run(later)[0].strategy == "batch"
 
 
 def test_batch_chain_continues_across_runs(tmp_path):
@@ -814,3 +809,231 @@ def test_no_retries(tmp_path):
         keys[0]: "request failed in batch batch_1",
         keys[1]: "answer rejected",
     }
+
+
+# --- Found in review ----------------------------------------------------------
+
+
+def test_batch_of_another_queue_is_left_alone(tmp_path):
+    """Two scripts share a store. A run of one does not consume the pending
+    batch of the other (it could not store its answers)."""
+    mine, theirs = (
+        make_calls(groups=1, per_group=3),
+        make_calls(groups=2, per_group=3)[3:],
+    )
+    router_a, fake = make_router(tmp_path, strategy="batch", batch_delay=40 * HOUR)
+    keys = router_a.add(mine)
+    assert len(run(router_a, **LATER).pending) == 3
+
+    router_b = Router(tmp_path, strategy="batch", profiles=PROFILES, transport=fake)
+    router_b.add(theirs)
+    fake.batch_delay = HOUR
+    report = run(router_b, start=41 * HOUR, **LATER)
+    assert report.complete and report.problems == ()
+    assert not (tmp_path / ".router" / "unmatched").exists()
+    state = json.loads((tmp_path / ".router" / "batches.json").read_text())
+    assert [sorted(e["custom_ids"]) for e in state["batches"]] == [sorted(keys)]
+
+    router_a = Router(tmp_path, strategy="batch", profiles=PROFILES, transport=fake)
+    router_a.add(mine)
+    report = run(router_a, start=45 * HOUR, **LATER)
+    assert report.complete and report.sent == 0
+    assert [len(s) for s in fake.submissions] == [3, 3]
+
+
+def test_batch_shared_by_two_queues(tmp_path):
+    """A run that has only some calls of a batch stores those, and leaves the
+    others tracked for the run that has them."""
+    calls = make_calls(groups=1, per_group=4)
+    router, fake = make_router(tmp_path, strategy="batch", batch_delay=40 * HOUR)
+    router.add(calls)
+    run(router, **LATER)
+
+    part = Router(tmp_path, strategy="batch", profiles=PROFILES, transport=fake)
+    part.add(calls[:1])
+    report = run(part, start=41 * HOUR, **LATER)
+    assert report.complete and report.sent == 0 and report.problems == ()
+    state = json.loads((tmp_path / ".router" / "batches.json").read_text())
+    assert sorted(state["batches"][0]["custom_ids"]) == sorted(c.key for c in calls[1:])
+
+    router = Router(tmp_path, strategy="batch", profiles=PROFILES, transport=fake)
+    keys = router.add(calls)
+    report = run(router, start=42 * HOUR, **LATER)
+    assert report.complete and report.sent == 0 and report.problems == ()
+    assert len(fake.submissions) == 1 and len(stored_lines(tmp_path)) == 4
+    assert not (tmp_path / ".router" / "batches.json").exists()
+    assert all(r.ok for r in router.collect(keys).values())
+
+
+def test_router_sees_answers_stored_after_it_was_created(tmp_path):
+    calls = make_calls(groups=1, per_group=4)
+    first, fake = make_router(tmp_path)
+    second = Router(
+        tmp_path, strategy="live_ordered", profiles=PROFILES, transport=fake
+    )
+    first.add(calls)
+    second.add(calls)
+    assert run(first).sent == 4
+    report = run(second)
+    assert (report.sent, report.reused) == (0, 4) and len(fake.sent) == 4
+
+
+def test_resumed_plan_continues_past_a_call_that_keeps_failing(tmp_path):
+    """On a resumed plan, a call that fails again does not hold up the calls
+    after it (also beyond the window of calls started ahead)."""
+    calls = make_calls(groups=3, per_group=6)
+    by_tag = {(c.tag["group"], c.tag["i"]): c.key for c in calls}
+    done = {by_tag[0, 0], by_tag[1, 0]} | {by_tag[0, i] for i in range(2, 6)}
+    broken = by_tag[0, 1]
+    router, fake = make_router(tmp_path)
+    router.add(calls)
+    fake.live_errors = {
+        key: [TransportError("overloaded", 529, retryable=True)]
+        for key in by_tag.values()
+        if key not in done
+    }
+    fake.live_errors[broken] = [TransportError("bad request", 400)] * 9
+    first = run(router, retries=0, max_concurrency=1)
+    assert {key for key, _ in first.gave_up} == set(by_tag.values()) - done
+
+    router, _ = make_router(tmp_path)
+    router.transport = fake
+    router.add(calls)
+    second = run(router, retries=0, max_concurrency=1)
+    assert second.gave_up == ((broken, "TransportError: bad request"),)
+    assert second.sent == 12
+
+
+def test_calls_added_while_a_batch_is_pending_are_planned_once(tmp_path):
+    calls = make_calls(groups=2, per_group=4)
+    router, fake = make_router(
+        tmp_path, strategy="warm_then_batch", batch_delay=90 * HOUR
+    )
+    router.add(calls[:4])
+    run(router, **LATER)
+    assert len(fake.sent) == 1 and [len(s) for s in fake.submissions] == [3]
+    for start in (31, 62):
+        router = Router(
+            tmp_path, strategy="warm_then_batch", profiles=PROFILES, transport=fake
+        )
+        router.add(calls)
+        report = run(router, start=start * HOUR, deadline=timedelta(hours=1))
+        assert len(report.pending) == 6
+        # The new calls were sent by the first of these runs, and only then
+        assert len(fake.sent) == 2 and [len(s) for s in fake.submissions] == [3, 3]
+
+
+def test_breakpoints_only_for_prefixes_written_in_this_run(tmp_path):
+    """Two fixed prefixes, and the call writing one of them fails: the batch
+    requests of its group are sent without breakpoint (they would each pay to
+    write the prefix), and do not count as cache misses."""
+    calls = make_calls(groups=1, per_group=5) + make_calls(
+        groups=1, per_group=5, fixed=lines_other()
+    )
+    router, fake = make_router(tmp_path, strategy="warm_then_batch")
+    keys = router.add(calls)
+    plan, _ = router.dry_run(Policy(**LATER))
+    writers = [step.call.key for step in plan.stages[0].steps]
+    assert len(writers) == 2
+    fake.live_errors[writers[0]] = [TransportError("bad request", 400)]
+    report = run(router, retries=0, **LATER)
+    assert report.gave_up == ((writers[0], "TransportError: bad request"),)
+    assert sorted(cached(fake, "batch")) == [0] * 4 + [MIDDLE_END] * 4
+    assert report.cache_write_tokens == MIDDLE_END  # by the other writer only
+    assert router.profiles[PROFILE.model].observed_hit_rate == 1.0
+
+
+def lines_other() -> str:
+    from feedback_forensics.router.testutils import lines
+
+    return lines("other instructions", 20)
+
+
+def test_models_do_not_wait_for_each_other(tmp_path):
+    """A model whose plan is one batch does not delay the second stage of
+    another model's plan (its 1-hour prefix would expire)."""
+    other = replace(PROFILE, model="x/other", max_breakpoints=0)
+    profiles = {**PROFILES, other.model: other}
+    router, fake = make_router(
+        tmp_path, strategy="warm_then_batch", profiles=profiles, batch_delay=5 * HOUR
+    )
+    router.add(make_calls(groups=1, per_group=4))
+    router.add(make_calls(groups=1, per_group=4, model="openrouter/x/other"))
+    report = run(router, **LATER)
+    assert report.complete and [len(s) for s in fake.submissions] == [4, 3]
+    # The second stage was submitted right after the live call, and read its prefix
+    assert sorted(cached(fake, "batch")) == [0] * 4 + [MIDDLE_END] * 3
+    starts = {c["start"] for c in fake.calls if c["lane"] == "batch"}
+    assert max(starts) < HOUR
+
+
+def test_provider_error_within_a_completion_is_retried(tmp_path):
+    router, fake = make_router(tmp_path)
+    (key,) = router.add(make_calls(1, 1))
+    serve, attempts = fake._serve, []
+
+    def failing_once(request, lane, now):
+        completion, writes = serve(request, lane, now)
+        attempts.append(request.key)
+        if len(attempts) == 1:
+            completion["choices"][0].update(finish_reason="error", error={"code": 502})
+            completion["choices"][0]["message"]["content"] = ""
+        return completion, writes
+
+    fake._serve = failing_once
+    report = run(router)
+    assert report.complete and len(attempts) == 2
+    assert router.collect([key])[key].text.startswith("answer")
+    assert len(stored_lines(tmp_path)) == 1
+
+
+def test_tags_and_task_names_are_checked_when_queued(tmp_path):
+    router, fake = make_router(tmp_path)
+    (call,) = make_calls(1, 1)
+    with pytest.raises(ValueError, match="cannot be stored as JSON"):
+        router.add([replace(call, tag={(1, 2): "tuple key"})])
+    with pytest.raises(ValueError, match="task name"):
+        router.add([call], task="pieces")
+    router.add([replace(call, tag={"when": timedelta(1)})])  # (stored as text)
+    assert run(router).complete
+
+
+def test_answer_with_characters_that_cannot_be_encoded_is_kept(tmp_path):
+    router, fake = make_router(tmp_path, answer=lambda request: "half \ud83d emoji")
+    (key,) = router.add(make_calls(1, 1))
+    assert run(router).complete and len(fake.sent) == 1
+    router, fake = make_router(tmp_path)
+    router.add(make_calls(1, 1))
+    assert run(router).reused == 1
+    assert router.collect([key])[key].text == "half \ud83d emoji"
+
+
+def test_unknown_batch_is_reported_once_and_not_waited_for(tmp_path):
+    router, fake = make_router(tmp_path, strategy="batch", batch_delay=40 * HOUR)
+    router.add(make_calls(groups=1, per_group=3))
+    run(router, deadline=timedelta(hours=1))
+    fake.unknown_batches, polls = True, fake.polls
+    report = run(router, start=2 * HOUR, **LATER)
+    assert len(report.problems) == 1 and len(report.pending) == 3
+    assert fake.polls == polls + 1
+
+
+def test_custom_strategy_cannot_send_batches_without_deadline(tmp_path):
+    from feedback_forensics.router.strategies import Draft, finish_plan
+
+    @strategy("all_batch")
+    def all_batch(tree, profiles, policy):
+        drafts = [Draft(call, "batch") for call in tree.calls]
+        return finish_plan("all_batch", tree, PROFILE, policy, [drafts])
+
+    try:
+        router, fake = make_router(tmp_path, strategy="auto")
+        router.add(make_calls(groups=1, per_group=3))
+        # Results are needed now: `auto` leaves the strategy out
+        assert router.dry_run(Policy())[0].strategy == "live_ordered"
+        router.strategy = "all_batch"
+        with pytest.raises(ValueError, match="deadline"):
+            run(router)
+        assert fake.submissions == []
+    finally:
+        del STRATEGIES["all_batch"]

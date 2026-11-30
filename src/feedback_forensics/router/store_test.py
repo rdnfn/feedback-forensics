@@ -232,3 +232,63 @@ def test_pieces_files_are_split(tmp_path, monkeypatch):
     extra = make_calls(groups=4, per_group=1)[-1]
     store.put(extra, answer(extra))
     assert Store(tmp_path).call(extra.key) == extra
+
+
+def test_latest_answer_wins_across_files(tmp_path):
+    """A call asked again under another task: the later answer is in use,
+    whichever file sorts last."""
+    (call,) = make_calls(1, 1)
+    for first, second in (("a", "z"), ("z", "a")):
+        path = tmp_path / first
+        store = Store(path)
+        store.put(
+            call, answer(call, "rejected"), task=first, created="2026-11-01T10:00:00"
+        )
+        store.put(
+            call,
+            answer(call, "asked again"),
+            task=second,
+            created="2026-11-02T10:00:00+00:00",
+        )
+        assert Store(path).result(call.key).text == "asked again"
+
+
+def test_opening_a_store_does_not_change_files(tmp_path):
+    """Only the writer removes an incomplete last line: it may be a write
+    under way in another process."""
+    store = Store(tmp_path)
+    a, b = make_calls(1, 2)
+    store.put(a, answer(a))
+    file = store.file_for(a)
+    with open(file, "a") as f:
+        f.write('{"key": "half a li')
+    before = file.read_bytes()
+    reader = Store(tmp_path)
+    assert file.read_bytes() == before and len(reader) == 1
+    reader.put(b, answer(b))  # the first write repairs
+    assert len(Store(tmp_path)) == 2 and len(read_lines(file)) == 2
+
+
+def test_reserved_task_name(tmp_path):
+    store = Store(tmp_path)
+    (call,) = make_calls(1, 1)
+    with pytest.raises(ValueError, match="task name"):
+        store.put(call, answer(call), task="pieces")
+
+
+def test_pieces_are_written_again_after_a_failed_write(tmp_path, monkeypatch):
+    import feedback_forensics.router.store as store_module
+
+    store = Store(tmp_path)
+    a, b = make_calls(1, 2)
+    append = store_module._append
+
+    def failing(path, lines):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(store_module, "_append", failing)
+    with pytest.raises(OSError):
+        store.put(a, answer(a))
+    monkeypatch.setattr(store_module, "_append", append)
+    store.put(b, answer(b))  # shares the fixed start and middle with a
+    assert Store(tmp_path).call(b.key) == b

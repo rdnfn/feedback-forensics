@@ -53,7 +53,9 @@ Fields of a line:
 - `key`: identifies the call. SHA-256 (hex) of the UTF-8 JSON, with sorted keys,
   no spaces after `,` and `:`, and non-ASCII characters not escaped, of
   `{"messages": [[role, text], ...], "model": model, "params": params}`.
-  It does not depend on how the prompt is cut into pieces.
+  Numbers are written as Python's `json` module writes them: `temperature` is a
+  float and always has a decimal point (0 is written as `0.0`), `max_tokens` is
+  an integer. It does not depend on how the prompt is cut into pieces.
 - `task`, `group`: as given by the caller (`group` may be null).
 - `model`: e.g. `openrouter/<provider>/<model>`.
 - `params`: `max_tokens`, `reasoning_effort`, `temperature` (null: provider default).
@@ -73,15 +75,20 @@ Fields of a line:
 - `origin`: `router`, or `migrated` (converted from files written before the
   router existed).
 
-If a key appears on more than one line, the last line is the answer in use:
-earlier ones were answers that the caller's check rejected and that were asked
-again. Answers are stored as received, never parsed. A file whose last line is
+If a key appears on more than one line (in one file or in several), the line
+with the latest `created` is the answer in use (the later line if they are
+equal): earlier ones were answers that the caller's check rejected and that
+were asked again. Answers are stored as received, never parsed. A file whose last line is
 incomplete (an interrupted write) is valid up to that line.
 """
 
 
+RESERVED_NAMES = ("pieces",)  # directories of the store that hold no calls
+
+
 def piece_hash(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    # (lone surrogates, which UTF-8 cannot encode, are hashed as they are)
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def safe_name(name: str) -> str:
@@ -93,7 +100,19 @@ def safe_name(name: str) -> str:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _time(record: dict) -> float:
+    """When an answer was received (seconds; 0 if not known). Times without
+    time zone are taken as UTC."""
+    try:
+        created = datetime.fromisoformat(record["created"])
+    except (KeyError, TypeError, ValueError):
+        return 0.0
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    return created.timestamp()
 
 
 def _drop_incomplete_last_line(path: Path) -> None:
@@ -122,7 +141,9 @@ def _drop_incomplete_last_line(path: Path) -> None:
 
 def _append(path: Path, lines: list[str]) -> None:
     """Append complete lines and make sure they are on disk."""
-    with open(path, "a", encoding="utf-8") as f:
+    # Characters that UTF-8 cannot encode (lone surrogates, which a provider
+    # may return) are written as JSON escapes: no answer is lost to them
+    with open(path, "a", encoding="utf-8", errors="backslashreplace") as f:
         f.write("".join(line + "\n" for line in lines))
         f.flush()
         os.fsync(f.fileno())
@@ -134,6 +155,9 @@ class Store:
     One process writes to a store at a time (the router holds a lock while it
     runs). Every write appends complete lines and is flushed to disk before the
     call counts as answered; the pieces of a call are written before its line.
+    Opening a store only reads: a last line without line end (an interrupted
+    write, or a write under way in another process) is ignored, and removed
+    only by `repair`, before this object first writes.
     """
 
     def __init__(self, path: str | Path):
@@ -144,25 +168,49 @@ class Store:
             readme.write_text(STORE_README, encoding="utf-8")
         self._pieces_dir = self.path / "pieces"
         self._pieces_dir.mkdir(exist_ok=True)
+        self._repaired = False
+        self._load()
+
+    def _load(self) -> None:
         self._piece_hashes: set[str] = set()
         self._pieces_file = self._pieces_dir / "part-000.jsonl"
         for file in sorted(self._pieces_dir.glob("part-*.jsonl")):
-            _drop_incomplete_last_line(file)
             self._pieces_file = file
             with open(file, encoding="utf-8") as f:
                 for line in f:
                     # Lines start with '{"hash": "<64 characters>"'
-                    self._piece_hashes.add(line[10:74])
+                    if line.endswith("\n"):
+                        self._piece_hashes.add(line[10:74])
         self._records: dict[str, dict] = {}
         for file in self.call_files():
-            _drop_incomplete_last_line(file)
             with open(file, encoding="utf-8") as f:
                 for line in f:
+                    if not line.endswith("\n"):
+                        continue  # incomplete last line
                     try:
                         record = json.loads(line)
-                        self._records[record["key"]] = record
+                        current = self._records.get(record["key"])
                     except (ValueError, KeyError, TypeError):
                         logger.warning(f"Skipping malformed line in {file}.")
+                        continue
+                    # The latest answer of a call is the one in use, whichever
+                    # file it is in
+                    if current is None or _time(record) >= _time(current):
+                        self._records[record["key"]] = record
+
+    def repair(self) -> None:
+        """Remove last lines without line end (left by interrupted writes).
+        Only to be called by the process that may write to the store."""
+        files = sorted(self._pieces_dir.glob("part-*.jsonl")) + self.call_files()
+        for file in files:
+            _drop_incomplete_last_line(file)
+        self._repaired = True
+
+    def reload(self) -> None:
+        """Repair the files and read them again (e.g. after another process
+        wrote to the store). Only for the process that may write to it."""
+        self.repair()
+        self._load()
 
     def call_files(self) -> list[Path]:
         """The files with calls (everything but pieces and working state)."""
@@ -174,6 +222,8 @@ class Store:
 
     def file_for(self, call: Call, task: str = DEFAULT_TASK, group=None) -> Path:
         """`<task>/<model>.jsonl`, or `<task>/<model>/<group>.jsonl` with a group."""
+        if safe_name(task) in RESERVED_NAMES:
+            raise ValueError(f"'{task}' cannot be used as a task name.")
         directory = self.path / safe_name(task)
         if group is None:
             return directory / (safe_name(call.model) + ".jsonl")
@@ -221,14 +271,17 @@ class Store:
         """Store the answer of a call (replaces an earlier answer of the call)."""
         if result.error is not None or result.text is None:
             raise ValueError("Only answers are stored, not failed calls.")
-        messages, new_pieces = [], []
+        file = self.file_for(call, task, group)
+        if not self._repaired:
+            self.repair()
+        messages, new_pieces, new_hashes = [], [], set()
         for message, pieces in zip(call.messages, split_pieces(call, breakpoints)):
             hashes = []
             for text, _ in pieces:
                 digest = piece_hash(text)
                 hashes.append(digest)
-                if digest not in self._piece_hashes:
-                    self._piece_hashes.add(digest)
+                if digest not in self._piece_hashes and digest not in new_hashes:
+                    new_hashes.add(digest)
                     new_pieces.append(
                         json.dumps({"hash": digest, "text": text}, ensure_ascii=False)
                     )
@@ -241,6 +294,8 @@ class Store:
                 number = int(self._pieces_file.stem.split("-")[1]) + 1
                 self._pieces_file = self._pieces_dir / f"part-{number:03d}.jsonl"
             _append(self._pieces_file, new_pieces)
+            # (only now: if the write failed, they are written with a later call)
+            self._piece_hashes |= new_hashes
 
         record = {
             "key": call.key,
@@ -259,7 +314,6 @@ class Store:
             "created": created or _now(),
             "origin": origin,
         }
-        file = self.file_for(call, task, group)
         file.parent.mkdir(parents=True, exist_ok=True)
         _append(file, [json.dumps(record, ensure_ascii=False, default=str)])
         self._records[call.key] = record
@@ -275,7 +329,7 @@ class Store:
         for file in sorted(self._pieces_dir.glob("part-*.jsonl")):
             with open(file, encoding="utf-8") as f:
                 for line in f:
-                    if line[10:74] in needed:
+                    if line.endswith("\n") and line[10:74] in needed:
                         texts[line[10:74]] = json.loads(line)["text"]
         return Call(
             model=record["model"],

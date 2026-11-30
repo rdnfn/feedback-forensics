@@ -204,13 +204,53 @@ def test_live_errors(tmp_path, live_api):
     assert "Error" in report.gave_up[0][1] and len(live_api.requests) == 5
 
 
-def test_missing_api_key_and_other_providers(tmp_path, live_api, monkeypatch):
+def test_missing_api_key(tmp_path, live_api, batch_api, monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY")
     router = make_router(tmp_path)
     router.add(make_calls(1, 1))
     with pytest.raises(AccountError, match="OPENROUTER_API_KEY"):
         router.run()
     assert live_api.requests == []
+    # Batches: the same error, and nothing is tracked for the batch
+    router = make_router(tmp_path / "batch", "batch")
+    router.add(make_calls(1, 2))
+    with pytest.raises(AccountError, match="OPENROUTER_API_KEY"):
+        router.run(LATER)
+    assert batch_api.posts == 0
+    assert not (tmp_path / "batch" / ".router" / "batches.json").exists()
+
+
+def test_models_of_other_providers_are_given_up(tmp_path, live_api, batch_api):
+    """The OpenRouter transport only sends 'openrouter/' models: other calls
+    fail on their own, the run goes on."""
+    from dataclasses import replace
+
+    from feedback_forensics.router.testutils import PROFILE
+
+    profiles = {**PROFILES, "openai/gpt-x": replace(PROFILE, model="openai/gpt-x")}
+    for strategy, policy in (("live_ordered", Policy()), ("batch", LATER)):
+        router = Router(tmp_path / strategy, strategy=strategy, profiles=profiles)
+        keys = router.add(make_calls(1, 1) + make_calls(1, 1, model="openai/gpt-x"))
+        report = router.run(policy)
+        assert [key for key, _ in report.gave_up] == [keys[1]]
+        assert "only sends 'openrouter/' models" in report.gave_up[0][1]
+        assert router.collect(keys)[keys[0]].ok
+
+
+def test_no_block_of_white_space_only():
+    """Two breakpoints with only blank lines between them: one block."""
+    from feedback_forensics.router.datatypes import Call, Message
+
+    call = Call("openrouter/a/b", (Message("user", "Rules.\n\n\nSample one"),))
+    body = build_body(call, (7, 9))
+    assert body["messages"][0]["content"] == [
+        {
+            "type": "text",
+            "text": "Rules.\n\n\n",
+            "cache_control": {"type": "ephemeral"},
+        },
+        {"type": "text", "text": "Sample one"},
+    ]
 
 
 class BatchAPI:

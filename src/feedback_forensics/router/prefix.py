@@ -81,8 +81,8 @@ def _cut(a: _Prompt, b: _Prompt, common: int) -> int:
     n = bisect_left(a.bounds, cut)
     if a.bounds[:n] != b.bounds[:n] or bisect_left(b.bounds, cut) != n:
         return 0
-    if cut == message_end and cut not in b.bounds:
-        return 0
+    if cut == message_end and cut != after_line_break and cut not in b.bounds:
+        return 0  # (a message of `a` ends there, within a line of `b`)
     return cut - a.head_chars[min(n, len(a.head_chars) - 1)]
 
 

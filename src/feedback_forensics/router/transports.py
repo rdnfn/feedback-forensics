@@ -121,14 +121,8 @@ class OpenRouterTransport:
             self._client = None
 
     async def send(self, request: Request) -> dict:
-        if not request.model.startswith(OPENROUTER_PREFIX):
-            raise ValueError(
-                "The OpenRouter transport only sends 'openrouter/' models, got "
-                f"'{request.model}'."
-            )
-        api_key = os.environ.get("OPENROUTER_API_KEY")
-        if not api_key:
-            raise AccountError("OPENROUTER_API_KEY is not set.")
+        _check_model(request.model)
+        api_key = _api_key()
         client = self._get_client()
         try:
             response = await client.post(
@@ -156,8 +150,12 @@ class OpenRouterTransport:
         raise _http_error(status, text)
 
     async def submit(self, model, requests, entry, save, discard) -> str:
-        try:
-            batch = await asyncio.to_thread(
+        # Checked before the entry is saved: nothing is tracked for a batch
+        # that cannot be submitted
+        _check_model(model)
+        _api_key()
+        submission = asyncio.ensure_future(
+            asyncio.to_thread(
                 openrouter.submit_batch,
                 model,
                 [{"custom_id": r.key, "body": r.body} for r in requests],
@@ -165,11 +163,20 @@ class OpenRouterTransport:
                 save,
                 discard,
             )
+        )
+        try:
+            batch = await asyncio.shield(submission)
+        except asyncio.CancelledError:
+            # The request is under way in a thread: wait for it, so that the
+            # caller still holds the store when the entry gets its batch id
+            await asyncio.wait([submission])
+            raise
         except Exception as e:  # pylint: disable=broad-except
             raise _batch_error(e) from e
         return batch["id"]
 
     async def poll(self, entry):
+        _api_key()
         try:
             return await asyncio.to_thread(
                 openrouter.poll_batch, entry["batch_id"], entry["submitted_at"]
@@ -178,6 +185,7 @@ class OpenRouterTransport:
             raise _batch_error(e) from e
 
     async def recover(self, model, entry, exclude_ids):
+        _api_key()
         try:
             return await asyncio.to_thread(
                 openrouter.recover_batch,
@@ -188,6 +196,20 @@ class OpenRouterTransport:
             )
         except Exception as e:  # pylint: disable=broad-except
             raise _batch_error(e) from e
+
+
+def _check_model(model: str) -> None:
+    if not model.startswith(OPENROUTER_PREFIX):
+        raise TransportError(
+            f"The OpenRouter transport only sends 'openrouter/' models, got '{model}'."
+        )
+
+
+def _api_key() -> str:
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        raise AccountError("OPENROUTER_API_KEY is not set.")
+    return api_key
 
 
 def _http_error(status: int, text: str) -> TransportError:

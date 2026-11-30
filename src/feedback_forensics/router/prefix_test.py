@@ -139,8 +139,15 @@ def test_two_call_minimum():
 def test_text_like_message_headers_is_harmless():
     a = Call(MODEL, (Message("system", "s" * 200 + "\n"), Message("user", "one")))
     b = Call(MODEL, (Message("system", "s" * 200 + "\n\x1euser\x1fone two"),))
-    tree = build_prefix_tree([a, b], PROFILE)
-    assert all(node.end <= 201 for node in tree.root.children)
+    c = Call(MODEL, (Message("system", "s" * 200 + "\n"), Message("user", "two")))
+    # The three share the first line (it ends the system message of a and c,
+    # not that of b). What follows is only alike as text: a second message for
+    # a and c, more of the first for b.
+    tree = build_prefix_tree([a, b, c], PROFILE)
+    (node,) = tree.root.children
+    assert node.end == 201 and len(node.keys) == 3 and node.children == ()
+    for call in (a, b, c):
+        assert call.text[:201] == "s" * 200 + "\n"
 
 
 def nested_calls(levels: int) -> list[Call]:
@@ -167,12 +174,13 @@ def test_breakpoint_limit():
     chosen = choose_breakpoints(tree, PROFILE)
     assert all(len(nodes) <= PROFILE.max_breakpoints == 4 for nodes in chosen.values())
     # Every level adds the same number of tokens, and is shared by more calls
-    # the shorter it is: the shortest four save most
-    assert [node.end for node in chosen[deepest]] == [300, 600, 900, 1200]
+    # the shorter it is: the shortest save most. The longest prefix is always
+    # kept: it is what the call itself reads.
+    assert [node.end for node in chosen[deepest]] == [300, 600, 900, 1800]
     assert [node.end for node in chosen[calls[0].key]] == [300]
 
     two = choose_breakpoints(tree, replace(PROFILE, max_breakpoints=2))
-    assert [node.end for node in two[deepest]] == [300, 600]
+    assert [node.end for node in two[deepest]] == [300, 1800]
     none = choose_breakpoints(tree, replace(PROFILE, max_breakpoints=0))
     assert set(none.values()) == {()}
 
@@ -187,3 +195,22 @@ def test_breakpoints_only_where_they_save():
     ]
     costly = replace(PROFILE, cache_write_multiplier_5m=2.0)
     assert choose_breakpoints(tree, costly)[calls[0].key] == ()
+
+
+def test_breakpoints_are_chosen_by_saving_not_by_position():
+    """Levels of growing size: the short first level saves least and is the
+    one left out."""
+    calls, prefix = [], ""
+    for level, size in enumerate([4, 40, 40, 40, 40, 40]):
+        prefix += lines(f"level {level}", size)
+        calls += [
+            Call(MODEL, (Message("user", prefix + f"end {level}-{i}"),))
+            for i in range(2)
+        ]
+    profile = replace(PROFILE, max_breakpoints=3)
+    tree = build_prefix_tree(calls, profile)
+    path = node_paths(tree)[calls[-1].key]
+    assert len(path) == 6
+    chosen = choose_breakpoints(tree, profile)[calls[-1].key]
+    # The two largest savings (levels 1 and 2), and the longest prefix
+    assert [node.end for node in chosen] == [path[1].end, path[2].end, path[5].end]

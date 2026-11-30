@@ -46,10 +46,17 @@ def build_body(call: Call, breakpoints=(), cache_ttl: str | None = None) -> dict
             continue
         blocks = []
         for text, marked in pieces:
-            block = {"type": "text", "text": text}
+            if blocks and not text.strip():
+                # A block of white space only (two breakpoints with nothing but
+                # blank lines between them) may be rejected: it joins the block
+                # before it, which then ends at the later breakpoint
+                blocks[-1]["text"] += text
+                block = blocks[-1]
+            else:
+                block = {"type": "text", "text": text}
+                blocks.append(block)
             if marked:
                 block["cache_control"] = dict(cache_control)
-            blocks.append(block)
         messages.append({"role": message.role, "content": blocks})
 
     params = call.params
@@ -85,9 +92,13 @@ def parse_completion(body: dict) -> tuple[str, str | None, Usage, str | None]:
     """(text, finish reason, usage, provider) of a chat completion.
 
     Raises:
-        KeyError, IndexError, TypeError: The completion cannot be read.
+        KeyError, IndexError, TypeError, ValueError: The completion cannot be
+            read, or reports an error of the provider instead of an answer.
     """
     choice = body["choices"][0]
+    if choice.get("error") or choice.get("finish_reason") == "error":
+        # OpenRouter reports errors during generation within the completion
+        raise ValueError(f"provider error: {choice.get('error')!r}")
     text = choice["message"]["content"]
     if text is None:
         text = ""  # e.g. all output tokens used for reasoning
