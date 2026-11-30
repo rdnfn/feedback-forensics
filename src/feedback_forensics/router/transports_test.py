@@ -181,26 +181,26 @@ def test_live_errors(tmp_path, live_api):
     live_api.responses = [(429, error), (200, {"error": {"code": 502}})]
     router = make_router(tmp_path)
     (key,) = router.add(calls)
-    assert router.run(Policy(retries=2)).complete
+    assert router.run(Policy(transport_retries=2)).complete
     assert len(live_api.requests) == 3
 
     # An invalid request is not repeated
     router = make_router(tmp_path / "invalid")
     (key,) = router.add(calls)
     live_api.responses = [(400, {"error": {"message": "invalid", "code": 400}})]
-    report = router.run(Policy(retries=2))
+    report = router.run(Policy(transport_retries=2))
     assert "invalid" in report.gave_up[0][1] and len(live_api.requests) == 4
 
     # Out of credits: the run stops
     live_api.responses = [(402, {"error": {"message": "no credits", "code": 402}})]
     with pytest.raises(AccountError, match="insufficient credits"):
-        router.run(Policy(retries=2))
+        router.run(Policy(transport_retries=2))
     assert len(live_api.requests) == 5
 
     # No connection
     live_api.server.shutdown()
     live_api.server.server_close()
-    report = router.run(Policy(retries=1))
+    report = router.run(Policy(transport_retries=1))
     assert "Error" in report.gave_up[0][1] and len(live_api.requests) == 5
 
 

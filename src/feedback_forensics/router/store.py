@@ -17,6 +17,7 @@ from feedback_forensics.router.wire import split_pieces
 
 ORIGIN_ROUTER, ORIGIN_MIGRATED = "router", "migrated"
 DEFAULT_TASK = "calls"
+DEFAULT_STORE = "ff_cache"  # in the current directory
 MAX_PIECES_FILE_BYTES = 64 * 1024 * 1024
 
 STORE_README = """\
@@ -32,6 +33,8 @@ pieces/part-000.jsonl        each distinct piece of prompt text, once
 <task>/<model>.jsonl         one line per call, e.g. generation/<model>.jsonl
 <task>/<model>/<group>.jsonl ... or, for calls added with a group, e.g.
                              annotation/<annotator>/<annotated model>.jsonl
+failures/<task>/...          attempts without usable answer, in files named
+                             like those of the calls
 ```
 
 `<task>` and `<group>` are chosen by the caller (`Router.add(calls, task=...,
@@ -39,7 +42,8 @@ group=...)`), `<model>` is the model of the call. In file names, every run of
 characters other than letters, digits, `.`, `_` and `-` is replaced by `_`.
 A directory `.router/` may also be present: working state of the router (pending
 batches, the plan of an unfinished run, a log of call states). It holds no
-answers and can be left out of uploads.
+answers and is left out of the repository (`.gitignore`). `.gitattributes` marks
+the JSON Lines files for git LFS.
 
 ## Pieces (`pieces/part-*.jsonl`)
 
@@ -52,13 +56,15 @@ Fields of a line:
 
 - `key`: identifies the call. SHA-256 (hex) of the UTF-8 JSON, with sorted keys,
   no spaces after `,` and `:`, and non-ASCII characters not escaped, of
-  `{"messages": [[role, text], ...], "model": model, "params": params}`.
+  `{"messages": [[role, text], ...], "model": model, "params": params, "seed": seed}`.
   Numbers are written as Python's `json` module writes them: `temperature` is a
   float and always has a decimal point (0 is written as `0.0`), `max_tokens` is
   an integer. It does not depend on how the prompt is cut into pieces.
 - `task`, `group`: as given by the caller (`group` may be null).
 - `model`: e.g. `openrouter/<provider>/<model>`.
 - `params`: `max_tokens`, `reasoning_effort`, `temperature` (null: provider default).
+- `seed`: tells several answers to the same prompt apart (1 unless the caller
+  asked for more than one). It is part of the key and is not sent to the provider.
 - `messages`: the prompt, `[{"role": ..., "pieces": [hash, ...]}, ...]`. The text
   of a message is the texts of its pieces joined (without separator). Pieces
   end where a message ends and where the router placed a cache breakpoint.
@@ -77,13 +83,26 @@ Fields of a line:
 
 If a key appears on more than one line (in one file or in several), the line
 with the latest `created` is the answer in use (the later line if they are
-equal): earlier ones were answers that the caller's check rejected and that
-were asked again. Answers are stored as received, never parsed. A file whose last line is
+equal).
+
+## Failed attempts (`failures/`)
+
+One line per attempt that gave no usable answer: `key`, `task`, `group`, `model`,
+`attempt` (1 for the first attempt of a run), `route`, `reason` (`error`: the
+call failed, see `error`; `rejected`: the caller's check found the answer
+unusable, e.g. it could not be parsed), and for rejected answers `text`,
+`finish_reason` and `usage` (they were paid for), `batch_id`, `provider`,
+`created`. A call can have failed attempts and an answer. Answers are stored as received, never parsed. A file whose last line is
 incomplete (an interrupted write) is valid up to that line.
 """
 
 
-RESERVED_NAMES = ("pieces",)  # directories of the store that hold no calls
+RESERVED_NAMES = ("pieces", "failures")  # directories that hold no calls
+LFS_POINTER = "version https://git-lfs"
+
+
+class StoreError(RuntimeError):
+    """The store cannot be read."""
 
 
 def piece_hash(text: str) -> str:
@@ -163,9 +182,15 @@ class Store:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.path.mkdir(parents=True, exist_ok=True)
-        readme = self.path / "README.md"
-        if not readme.exists():
-            readme.write_text(STORE_README, encoding="utf-8")
+        for name, content in (
+            ("README.md", STORE_README),
+            # For a store kept in a git repository (e.g. of a Hugging Face
+            # dataset): working state stays local, large files go to LFS
+            (".gitignore", ".router/\n"),
+            (".gitattributes", "*.jsonl filter=lfs diff=lfs merge=lfs -text\n"),
+        ):
+            if not (self.path / name).exists():
+                (self.path / name).write_text(content, encoding="utf-8")
         self._pieces_dir = self.path / "pieces"
         self._pieces_dir.mkdir(exist_ok=True)
         self._repaired = False
@@ -182,11 +207,24 @@ class Store:
                     if line.endswith("\n"):
                         self._piece_hashes.add(line[10:74])
         self._records: dict[str, dict] = {}
+        self._failures: dict[str, list[dict]] = {}
+        for file in sorted(self.path.glob("failures/**/*.jsonl")):
+            with open(file, encoding="utf-8") as f:
+                for line in f:
+                    try:
+                        failure = json.loads(line) if line.endswith("\n") else None
+                        if failure is not None:
+                            self._failures.setdefault(failure["key"], []).append(
+                                failure
+                            )
+                    except (ValueError, KeyError, TypeError):
+                        self._check_not_pointer(file, line)
         for file in self.call_files():
             with open(file, encoding="utf-8") as f:
                 for line in f:
                     if not line.endswith("\n"):
                         continue  # incomplete last line
+                    self._check_not_pointer(file, line)
                     try:
                         record = json.loads(line)
                         current = self._records.get(record["key"])
@@ -198,10 +236,22 @@ class Store:
                     if current is None or _time(record) >= _time(current):
                         self._records[record["key"]] = record
 
+    @staticmethod
+    def _check_not_pointer(file: Path, line: str) -> None:
+        if line.startswith(LFS_POINTER):
+            raise StoreError(
+                f"{file} is a git LFS pointer, not the file itself: fetch the "
+                "files of the store first (`git lfs pull`)."
+            )
+
     def repair(self) -> None:
         """Remove last lines without line end (left by interrupted writes).
         Only to be called by the process that may write to the store."""
-        files = sorted(self._pieces_dir.glob("part-*.jsonl")) + self.call_files()
+        files = (
+            sorted(self._pieces_dir.glob("part-*.jsonl"))
+            + self.call_files()
+            + sorted(self.path.glob("failures/**/*.jsonl"))
+        )
         for file in files:
             _drop_incomplete_last_line(file)
         self._repaired = True
@@ -217,14 +267,18 @@ class Store:
         return sorted(
             file
             for file in self.path.rglob("*.jsonl")
-            if file.relative_to(self.path).parts[0] not in ("pieces", ".router")
+            if file.relative_to(self.path).parts[0]
+            not in ("pieces", "failures", ".router")
         )
 
-    def file_for(self, call: Call, task: str = DEFAULT_TASK, group=None) -> Path:
-        """`<task>/<model>.jsonl`, or `<task>/<model>/<group>.jsonl` with a group."""
+    def file_for(
+        self, call: Call, task: str = DEFAULT_TASK, group=None, failures=False
+    ) -> Path:
+        """`<task>/<model>.jsonl`, or `<task>/<model>/<group>.jsonl` with a group
+        (below `failures/` for the file of the failed attempts)."""
         if safe_name(task) in RESERVED_NAMES:
             raise ValueError(f"'{task}' cannot be used as a task name.")
-        directory = self.path / safe_name(task)
+        directory = self.path / ("failures" if failures else "") / safe_name(task)
         if group is None:
             return directory / (safe_name(call.model) + ".jsonl")
         return directory / safe_name(call.model) / (safe_name(group) + ".jsonl")
@@ -303,6 +357,7 @@ class Store:
             "group": group,
             "model": call.model,
             "params": call.params.as_dict(),
+            "seed": call.seed,
             "messages": messages,
             "tag": call.tag,
             "text": result.text,
@@ -339,4 +394,49 @@ class Store:
             ),
             params=Params(**record["params"]),
             tag=record.get("tag"),
+            seed=record.get("seed", 1),
         )
+
+    def failures(self, key: str) -> list[dict]:
+        """The failed attempts recorded for a call (oldest first)."""
+        return list(self._failures.get(key, ()))
+
+    def put_failure(
+        self,
+        call: Call,
+        reason: str,
+        task: str = DEFAULT_TASK,
+        group: str | None = None,
+        attempt: int = 1,
+        lane: str | None = None,
+        error: str | None = None,
+        result: Result | None = None,
+        batch_id: str | None = None,
+        provider: str | None = None,
+    ) -> dict:
+        """Record an attempt that gave no usable answer: the call failed
+        (`reason` "error"), or its answer was rejected by the caller's check
+        (`reason` "rejected", with the answer in `result`: it was paid for)."""
+        file = self.file_for(call, task, group, failures=True)
+        if not self._repaired:
+            self.repair()
+        failure = {
+            "key": call.key,
+            "task": task,
+            "group": group,
+            "model": call.model,
+            "attempt": attempt,
+            "route": lane,
+            "reason": reason,
+            "error": error,
+            "text": result.text if result is not None else None,
+            "finish_reason": result.finish_reason if result is not None else None,
+            "usage": asdict(result.usage) if result is not None else None,
+            "batch_id": batch_id,
+            "provider": provider,
+            "created": _now(),
+        }
+        file.parent.mkdir(parents=True, exist_ok=True)
+        _append(file, [json.dumps(failure, ensure_ascii=False, default=str)])
+        self._failures.setdefault(call.key, []).append(failure)
+        return failure

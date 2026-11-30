@@ -15,6 +15,7 @@ FIELDS = {
     "group",
     "model",
     "params",
+    "seed",
     "messages",
     "tag",
     "text",
@@ -100,6 +101,8 @@ def test_file_layout(tmp_path):
 
     files = sorted(str(f.relative_to(path)) for f in path.rglob("*") if f.is_file())
     assert files == [
+        ".gitattributes",
+        ".gitignore",
         "README.md",
         "annotation/openrouter_anthropic_claude-haiku-5.5/openrouter_openai_gpt-x.jsonl",
         "generation/openrouter_openai_gpt-x.jsonl",
@@ -118,7 +121,7 @@ def test_file_layout(tmp_path):
         hashlib.sha256(text.encode()).hexdigest() == h for h, text in texts.items()
     )
 
-    records = read_lines(path / files[1])
+    records = read_lines(path / files[3])
     assert len(records) == 4
     for record, call in zip(records, annotation):
         assert set(record) == FIELDS
@@ -157,12 +160,13 @@ def test_file_layout(tmp_path):
             ],
             "model": record["model"],
             "params": record["params"],
+            "seed": record["seed"],
         }
         content = json.dumps(
             content, sort_keys=True, ensure_ascii=False, separators=(",", ":")
         )
         assert hashlib.sha256(content.encode()).hexdigest() == record["key"]
-    (record,) = read_lines(path / files[2])
+    (record,) = read_lines(path / files[4])
     assert (record["task"], record["group"], record["route"]) == (
         "generation",
         None,
@@ -292,3 +296,50 @@ def test_pieces_are_written_again_after_a_failed_write(tmp_path, monkeypatch):
     monkeypatch.setattr(store_module, "_append", append)
     store.put(b, answer(b))  # shares the fixed start and middle with a
     assert Store(tmp_path).call(b.key) == b
+
+
+def test_store_in_a_git_repository(tmp_path):
+    """Working state stays out of the repository, large files go to LFS, and
+    files that were not fetched are noticed."""
+    store = Store(tmp_path)
+    (call,) = make_calls(1, 1)
+    store.put(call, answer(call))
+    assert (tmp_path / ".gitignore").read_text() == ".router/\n"
+    assert "*.jsonl filter=lfs" in (tmp_path / ".gitattributes").read_text()
+    pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 1\n"
+    store.file_for(call).write_text(pointer)
+    from feedback_forensics.router.store import StoreError
+
+    with pytest.raises(StoreError, match="git lfs pull"):
+        Store(tmp_path)
+
+
+def test_failed_attempts(tmp_path):
+    store = Store(tmp_path)
+    (call,) = make_calls(1, 1)
+    store.put_failure(call, "error", task="annotation", group="x", error="HTTP 529")
+    store.put_failure(
+        call,
+        "rejected",
+        task="annotation",
+        group="x",
+        attempt=2,
+        result=answer(call, "?"),
+    )
+    file = (
+        tmp_path / "failures" / "annotation" / "openrouter_anthropic_claude-haiku-5.5"
+    ) / "x.jsonl"
+    first, second = read_lines(file)
+    assert (first["reason"], first["error"], first["text"]) == (
+        "error",
+        "HTTP 529",
+        None,
+    )
+    assert (second["reason"], second["attempt"], second["text"]) == ("rejected", 2, "?")
+    assert second["usage"]["cost_usd"] == 0.0012 and second["key"] == call.key
+    readme = (tmp_path / "README.md").read_text()
+    assert all(f"`{field}`" in readme for field in first)
+    # Failed attempts are no answers
+    store = Store(tmp_path)
+    assert call.key not in store and len(store.failures(call.key)) == 2
+    assert store.call_files() == []

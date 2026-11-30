@@ -42,13 +42,17 @@ class Params:
         }
 
 
-def call_key(model: str, params: Params, messages: tuple[Message, ...]) -> str:
-    """Key of a call: SHA-256 (hex) of the JSON of its model, params and messages
-    (sorted keys, compact separators, UTF-8, non-ASCII characters not escaped)."""
+def call_key(
+    model: str, params: Params, messages: tuple[Message, ...], seed: int = 1
+) -> str:
+    """Key of a call: SHA-256 (hex) of the JSON of its model, params, messages
+    and seed (sorted keys, compact separators, UTF-8, non-ASCII characters not
+    escaped)."""
     content = {
         "model": model,
         "params": params.as_dict(),
         "messages": [[m.role, m.text] for m in messages],
+        "seed": seed,
     }
     text = json.dumps(
         content, sort_keys=True, ensure_ascii=False, separators=(",", ":")
@@ -62,15 +66,19 @@ class Call:
 
     `model` uses the repository's naming ('openrouter/<provider>/<model>').
     `tag` is opaque to the router and returned untouched with the result (it is
-    also written to the store, so it should be JSON data). `key` identifies the
-    call (see `call_key`): it depends on model, params and messages only, not on
-    the tag, and not on where the prompt is later cut for caching.
+    also written to the store, so it should be JSON data). `seed` only tells
+    answers to the same prompt apart in the store: it is part of the key, and
+    not sent to the provider. To ask the same prompt again and keep both
+    answers, use another seed. `key` identifies the call (see `call_key`): it
+    depends on model, params, messages and seed only, not on the tag, and not on
+    where the prompt is later cut for caching.
     """
 
     model: str
     messages: tuple[Message, ...]
     params: Params = Params()
     tag: Any = field(default=None, compare=False)
+    seed: int = 1
     key: str = field(init=False, compare=False)
 
     def __post_init__(self):
@@ -78,7 +86,7 @@ class Call:
         if not self.messages:
             raise ValueError("A call needs at least one message.")
         object.__setattr__(
-            self, "key", call_key(self.model, self.params, self.messages)
+            self, "key", call_key(self.model, self.params, self.messages, self.seed)
         )
 
     @property
@@ -137,23 +145,27 @@ class Policy:
             finished calls plus the estimated cost of calls under way) would
             exceed it. None: no limit.
         max_concurrency: Live calls in flight at the same time.
-        retries: Further attempts per call (on the live lane) after a failed
-            call or an answer rejected by `accept`.
+        retries: How often a call is asked again (on the live lane) after an
+            answer rejected by `accept`.
+        transport_retries: How often a call is sent again after it failed
+            without an answer (rate limits, server errors, timeouts).
         accept: The caller's check that an answer is usable. Rejected answers
-            are still stored (they are paid for), retried, and reported if
-            still rejected. Also applied to stored answers.
+            are recorded as failed attempts in the store (with their text: they
+            are paid for), asked again, and reported if still rejected. Also
+            applied to stored answers.
     """
 
     deadline: timedelta | None = None
     budget_usd: float | None = None
     max_concurrency: int = 50
-    retries: int = 2
+    retries: int = 1
+    transport_retries: int = 5
     accept: Callable[[Result], bool] | None = None
 
     def __post_init__(self):
         if self.max_concurrency < 1:
             raise ValueError("max_concurrency must be at least 1.")
-        if self.retries < 0:
+        if self.retries < 0 or self.transport_retries < 0:
             raise ValueError("retries must not be negative.")
 
 
@@ -290,6 +302,8 @@ class RunReport:
         calls: Distinct calls queued.
         reused: Of these, answered from the store without sending anything.
         sent_live, sent_batch: Requests sent in this run (retries count).
+        failed_attempts: Of these, attempts without usable answer (failed, or
+            the answer was rejected): each is recorded in the store.
         interrupted: Live calls an earlier run sent without recording an answer
             (it was interrupted): they may have been billed, and were sent again.
         cached_share: Share of the input tokens that was read from the cache.
@@ -309,6 +323,7 @@ class RunReport:
     reused: int = 0
     sent_live: int = 0
     sent_batch: int = 0
+    failed_attempts: int = 0
     interrupted: int = 0
     input_tokens: int = 0
     cached_tokens: int = 0
