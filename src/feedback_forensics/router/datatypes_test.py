@@ -27,7 +27,7 @@ def test_key_is_stable():
     # Pinned: keys identify stored answers, so they must never change
     call = make(params=Params(max_tokens=100, reasoning_effort="low"))
     assert call.key == (
-        "208289dddf7f14b68c5ddb46c9bad31f7bd4e813cd151a525a23d7131a81583b"
+        "2ebb62fce6a9be3d86a803d3294520d7407a62aad217dccfca27a435875668f8"
     )
     assert call.key == make(params=Params(100, "low", 0.0)).key
 
@@ -39,7 +39,6 @@ def test_key_follows_documented_recipe():
         "messages": [["system", "Be brief."], ["user", "Line one\nLine two\n"]],
         "model": "openrouter/a/b",
         "params": {"max_tokens": 100, "reasoning_effort": None, "temperature": 0.0},
-        "seed": 1,
     }
     text = json.dumps(
         content, sort_keys=True, ensure_ascii=False, separators=(",", ":")
@@ -75,6 +74,10 @@ def test_seed_tells_answers_to_the_same_prompt_apart(tmp_path):
     """The seed is part of the key, and not sent to the provider."""
     first, second = make(), make(seed=2)
     assert first.seed == 1 and make(seed=1).key == first.key
+    # The default seed is not part of the key (keys made before calls had a
+    # seed stay valid), any other is
+    assert call_key(first.model, first.params, first.messages) == first.key
+    assert call_key(first.model, first.params, first.messages, 2) == second.key
     assert second.key != first.key
     assert build_body(second) == build_body(first)
     store = Store(tmp_path)

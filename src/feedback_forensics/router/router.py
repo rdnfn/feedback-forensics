@@ -182,8 +182,18 @@ class Router:
 
     def run(self, policy: Policy = Policy()) -> RunReport:
         """Plan the queued calls, send them and wait until they are answered
-        (see `arun`, to be used inside a running event loop)."""
-        return asyncio.run(self.arun(policy))
+        (see `arun`). Can also be called where an event loop is running, e.g.
+        in a notebook."""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return asyncio.run(self.arun(policy))
+        # Called where an event loop is running (e.g. in a notebook): run in a
+        # thread, with a loop of its own
+        import concurrent.futures
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+            return executor.submit(asyncio.run, self.arun(policy)).result()
 
     async def arun(self, policy: Policy = Policy()) -> RunReport:
         """Plan the queued calls, send them and wait until they are answered.
@@ -233,7 +243,9 @@ class Router:
             call = self._queue.get(key)
             tag = call.tag if call is not None else None
             result = self.store.result(key, tag, self._routes.get(key, "store"))
-            if result is None:
+            if result is None or key in self._failures:
+                # (also if the store has an answer that the check of the last
+                # run rejected: the call was then asked again, or given up)
                 error = self._failures.get(key, "no answer (not run yet)")
                 # (with the text of the last rejected answer, if there is one)
                 rejected = [
@@ -439,15 +451,20 @@ class _Run:
             end = loop.time() + wait.total_seconds()
 
         reused = sum(self.router._answered(call, policy) for call in queue.values())
+        if not policy.send:
+            self.stopped = "sending is switched off"
         # Results of batches that ended since the last run
-        retry = await self._poll_batches()
+        retry = await self._poll_batches() if policy.send else []
         unresolved = {
             key
             for key, call in queue.items()
             if not self.router._answered(call, policy)
         }
         interrupted = self._interrupted(unresolved)
-        plan = self._load_plan(unresolved - self._pending_keys(), unresolved)
+        if policy.send:
+            plan = self._load_plan(unresolved - self._pending_keys(), unresolved)
+        else:
+            plan = Plan(strategy="none")
         self.steps = {step.call.key: step for step in plan.steps}
         await self._run_live(retry, repeat=True)
 
@@ -510,8 +527,11 @@ class _Run:
                 self.router._failures[key] = self.gave_up[key]
         for key in pending & set(queue):
             self.router._failures[key] = "pending (in a batch): run again to collect"
-        if not self._my_batches() and not self.gave_up:
-            self.plan_file.unlink(missing_ok=True)
+        if policy.send and not self._my_batches() and not self.gave_up:
+            # The plan is done (unless it is that of another queue on the store)
+            saved = _read_json(self.plan_file).get("stages", [])
+            if all(step["key"] in queue for stage in saved for step in stage):
+                self.plan_file.unlink(missing_ok=True)
         self._record_hit_rates()
         report = RunReport(
             strategy=plan.strategy if plan.steps else None,
@@ -625,7 +645,8 @@ class _Run:
             lane=lane,
             **fields,
         )
-        self._log(call.key, "failed", lane=lane, reason=reason, **fields)
+        logged = {k: v for k, v in fields.items() if k in ("error", "batch_id")}
+        self._log(call.key, "failed", lane=lane, reason=reason, **logged)
 
     def _record(
         self,
@@ -824,7 +845,12 @@ class _Run:
         errors, rejections = tries = self.tries.setdefault(key, [0, 0])
         answered = False
         reason = self.gave_up.get(key, "no attempts left")
+        wait = 0.0
         while tries[0] <= policy.transport_retries and tries[1] <= policy.retries:
+            if wait:
+                # (after the reservation of the failed attempt was released)
+                await asyncio.sleep(wait)
+                wait = 0.0
             if self.stopped or self._over_budget(step.estimated_usd):
                 reason = self.stopped
                 break
@@ -849,10 +875,8 @@ class _Run:
                 self._fail(step, LIVE, "error", error=reason)
                 if not getattr(e, "retryable", True):
                     break
-                if tries[0] <= policy.transport_retries:
-                    # Exponential backoff with full jitter
-                    wait = random.uniform(0, min(2 ** tries[0], MAX_RETRY_WAIT))
-                    await asyncio.sleep(wait)
+                # Before the next attempt: exponential backoff with full jitter
+                wait = random.uniform(0, min(2 ** tries[0], MAX_RETRY_WAIT))
             else:
                 # (a failure to store the answer is not one of the call: it
                 # ends the run instead of paying for the call again)
@@ -1058,6 +1082,13 @@ class _Run:
             profile = get_profile(self.router.profiles, call.model)
             return Step(call, LIVE, estimated_usd=plain_cost(call, profile, LIVE))
 
+        def recorded_failure(key: str) -> dict | None:
+            """The failed attempt recorded for a call in this batch, if any."""
+            for failure in self.store.failures(key):
+                if failure.get("batch_id") == batch_id:
+                    return failure
+            return None
+
         for result in batch.get("results") or []:
             key = result.get("custom_id") if isinstance(result, dict) else None
             if key in collected:
@@ -1068,12 +1099,19 @@ class _Run:
             if key not in self.queue or key in seen:
                 continue  # (of another queue: left for the run that has it)
             seen.add(key)
+            # Results stored by a run that was interrupted while storing them
+            # are not stored again
             record = self.store.record(key)
-            if (record is not None and record.get("batch_id") == batch_id) or any(
-                failure.get("batch_id") == batch_id
-                for failure in self.store.failures(key)
-            ):
-                continue  # stored by a run interrupted while storing the results
+            if record is not None and record.get("batch_id") == batch_id:
+                continue
+            recorded = recorded_failure(key)
+            if recorded is not None:
+                is_rejected = recorded["reason"] == "rejected"
+                tries = self.tries.setdefault(key, [0, 0])
+                tries[is_rejected] = max(tries[is_rejected], 1)
+                self._give_up(key, recorded["error"] or "answer rejected")
+                (rejected if is_rejected else failed).append(key)
+                continue
             try:
                 body = get_result_body(result)
                 parsed = parse_completion(body) if body is not None else None
@@ -1103,8 +1141,11 @@ class _Run:
         ]
         for key in missing:
             reason = f"no result (batch {batch_id} {status})"
-            sent = Step(self.queue[key], BATCH, tuple(breakpoints.get(key, ())))
-            self._fail(sent, BATCH, "error", error=reason, batch_id=batch_id)
+            if recorded_failure(key) is None:
+                sent = Step(self.queue[key], BATCH, tuple(breakpoints.get(key, ())))
+                self._fail(sent, BATCH, "error", error=reason, batch_id=batch_id)
+            else:
+                self.tries.setdefault(key, [0, 0])[0] = 1
             self._give_up(key, reason)
         if unmatched:
             path = self.state_dir / "unmatched" / f"{batch_id}.json"

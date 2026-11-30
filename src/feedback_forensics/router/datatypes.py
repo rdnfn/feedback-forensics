@@ -46,14 +46,16 @@ def call_key(
     model: str, params: Params, messages: tuple[Message, ...], seed: int = 1
 ) -> str:
     """Key of a call: SHA-256 (hex) of the JSON of its model, params, messages
-    and seed (sorted keys, compact separators, UTF-8, non-ASCII characters not
-    escaped)."""
+    and (unless it is 1) seed (sorted keys, compact separators, UTF-8, non-ASCII
+    characters not escaped)."""
     content = {
         "model": model,
         "params": params.as_dict(),
         "messages": [[m.role, m.text] for m in messages],
-        "seed": seed,
     }
+    if seed != 1:
+        # (not for the default seed: keys made before calls had a seed stay valid)
+        content["seed"] = seed
     text = json.dumps(
         content, sort_keys=True, ensure_ascii=False, separators=(",", ":")
     )
@@ -155,6 +157,9 @@ class Policy:
             are recorded as failed attempts in the store (with their text: they
             are paid for), asked again, and reported if still rejected. Also
             applied to stored answers.
+        send: False: send nothing and collect no batch, only take the answers
+            in the store. Calls without answer are reported (given up, or
+            pending if they are in a batch).
     """
 
     deadline: timedelta | None = None
@@ -164,6 +169,7 @@ class Policy:
     retries: int = 1
     transport_retries: int = 5
     accept: Callable[[Result], bool] | None = None
+    send: bool = True
 
     def __post_init__(self):
         if self.max_concurrency < 1:

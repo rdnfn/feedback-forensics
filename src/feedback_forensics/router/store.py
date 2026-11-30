@@ -40,10 +40,12 @@ failures/<task>/...          attempts without usable answer, in files named
 `<task>` and `<group>` are chosen by the caller (`Router.add(calls, task=...,
 group=...)`), `<model>` is the model of the call. In file names, every run of
 characters other than letters, digits, `.`, `_` and `-` is replaced by `_`.
-A directory `.router/` may also be present: working state of the router. It
-holds no answers. The batches under way and the plan of an unfinished run are
-kept in the repository, so that a run can be continued from another clone; the
-lock and the log of call states are left out (`.gitignore`). `.gitattributes`
+A directory `.router/` may also be present: working state of the router. The
+batches under way and the plan of an unfinished run are kept in the repository,
+so that a run can be continued from another clone; the lock and the log of call
+states are left out (`.gitignore`). It holds no answers of calls, except batch
+results that could not be read or matched no call of their batch, kept as
+received (`.router/unmatched/`). `.gitattributes`
 marks the JSON Lines files for git LFS.
 
 ## Pieces (`pieces/part-*.jsonl`)
@@ -57,7 +59,8 @@ Fields of a line:
 
 - `key`: identifies the call. SHA-256 (hex) of the UTF-8 JSON, with sorted keys,
   no spaces after `,` and `:`, and non-ASCII characters not escaped, of
-  `{"messages": [[role, text], ...], "model": model, "params": params, "seed": seed}`.
+  `{"messages": [[role, text], ...], "model": model, "params": params}`, with
+  `"seed": seed` added if the seed is not 1.
   Numbers are written as Python's `json` module writes them: `temperature` is a
   float and always has a decimal point (0 is written as `0.0`), `max_tokens` is
   an integer. It does not depend on how the prompt is cut into pieces.
@@ -207,6 +210,7 @@ class Store:
             with open(file, encoding="utf-8") as f:
                 for line in f:
                     # Lines start with '{"hash": "<64 characters>"'
+                    self._check_not_pointer(file, line)
                     if line.endswith("\n"):
                         self._piece_hashes.add(line[10:74])
         self._records: dict[str, dict] = {}

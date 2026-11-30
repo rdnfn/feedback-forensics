@@ -160,8 +160,8 @@ def test_file_layout(tmp_path):
             ],
             "model": record["model"],
             "params": record["params"],
-            "seed": record["seed"],
         }
+        assert record["seed"] == 1  # (only another seed is part of the key)
         content = json.dumps(
             content, sort_keys=True, ensure_ascii=False, separators=(",", ":")
         )
@@ -299,8 +299,8 @@ def test_pieces_are_written_again_after_a_failed_write(tmp_path, monkeypatch):
 
 
 def test_store_in_a_git_repository(tmp_path):
-    """Working state stays out of the repository, large files go to LFS, and
-    files that were not fetched are noticed."""
+    """Large files go to LFS, the lock and the log of call states stay out of
+    the repository, and files that were not fetched are noticed."""
     store = Store(tmp_path)
     (call,) = make_calls(1, 1)
     store.put(call, answer(call))
@@ -315,6 +315,13 @@ def test_store_in_a_git_repository(tmp_path):
 
     with pytest.raises(StoreError, match="git lfs pull"):
         Store(tmp_path)
+    # ... also if only the pieces were not fetched (a run would append to the
+    # pointer file)
+    other = Store(tmp_path / "other")
+    other.put(call, answer(call))
+    (tmp_path / "other" / "pieces" / "part-000.jsonl").write_text(pointer)
+    with pytest.raises(StoreError, match="git lfs pull"):
+        Store(tmp_path / "other")
 
 
 def test_failed_attempts(tmp_path):
