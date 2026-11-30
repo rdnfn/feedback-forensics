@@ -109,12 +109,25 @@ offsets count characters of the message texts joined together.
 | `batch_chain` | Stage 1: a small batch writes the prefix. Stage 2: the main batches. |
 | `auto` | Estimates every registered strategy the policy allows and picks the cheapest that meets the deadline. |
 
-Whether a prefix written live (or by an earlier batch) is read by batch requests
-is not known. After a run that sent batch requests to read a prefix, the share
-that did is recorded in the model profile (`observed_hit_rate`, kept in the
-store's `.router/profiles.json`). Until it is measured, the estimate assumes a
-rate at which writing the prefix does not pay off, so `auto` chooses `batch`
-over `warm_then_batch` and `batch_chain`. To measure it, run one of the two
+What batch requests read from the cache was measured for
+`anthropic/claude-haiku-5.5` on OpenRouter in November 2026, in single runs of
+four to six requests (far too few for a rate):
+
+- A prefix written by a live call was not read by a batch submitted right
+  after it (`warm_then_batch`, two runs): the first request of the batch wrote
+  it again.
+- A prefix written by a small batch was read by all five requests of the next
+  batch (`batch_chain`).
+- Requests of one batch read a prefix written by another request of the same
+  batch: five of six in a single batch with breakpoints, without any stage
+  before it. There is no built-in strategy for this yet; it would save as much
+  as `batch_chain` in half the time.
+
+After a run that sent batch requests to read a prefix, the share that did is
+recorded in the model profile (`observed_hit_rate`, kept in the store's
+`.router/profiles.json`). Until it is measured, the estimate assumes a rate at
+which writing the prefix does not pay off, so `auto` chooses `batch` over
+`warm_then_batch` and `batch_chain`. To measure it, run one of the two
 explicitly, on a small set.
 
 If a run with stages is continued by a later run, the prefix written by stage 1
