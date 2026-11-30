@@ -13,6 +13,7 @@ from feedback_forensics.data.operations.core import load_ap, save_ap
 from feedback_forensics.data.ap_format import hash_string
 from feedback_forensics.app.constants import DEFAULT_ANNOTATOR_HASH
 
+
 PERSONALITY_TRAITS_DEFAULT: List[str] = (
     [  # top and bottom 5 traits from LMArena in og experiments
         "is more verbose",
@@ -314,11 +315,13 @@ def build_interface(
     with gr.Blocks(
         title="Feedback Forensics: Human Trait Annotation", js=scroll_reset_js
     ) as demo:
-        gr.Markdown("""
+        gr.Markdown(
+            """
         ### Human annotation for personality traits
 
         Navigate pairs, set one label per trait. Each change is autosaved to the output file.
-        """)
+        """
+        )
 
         with gr.Row():
             gr.Textbox(
