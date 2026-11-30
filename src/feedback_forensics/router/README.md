@@ -9,7 +9,7 @@ calls are for: annotation and generation are callers of it (see below).
 from datetime import timedelta
 from feedback_forensics.router import Call, Message, Params, Policy, Router
 
-router = Router(store="path/to/calls", strategy="auto")
+router = Router(store="ff_cache", strategy="auto")  # (the defaults)
 
 keys = router.add(calls, task="annotation", group="openai/gpt-x")  # nothing is sent
 report = router.run(Policy(deadline=timedelta(hours=30)))  # plan, send, wait
@@ -20,22 +20,22 @@ plan, layout = router.dry_run(Policy(), check_layout=True)  # no calls sent
 
 ## Use in the pipeline
 
-Generation and annotation can send their calls through the router. It is opt-in:
-without the options below, both work as before.
+All calls of generation and annotation go through the router. Only OpenRouter
+models are supported (`openrouter/<provider>/<model>`, with `OPENROUTER_API_KEY`).
 
-- `ff-model-comparison --router-store calls [--router-deadline MINUTES]`
-  (`compare_models(router_store=...)`): the generation calls of all models are
-  queued and run at once, then the annotation calls of all pairwise datasets.
-  Generations are saved in the usual generation files, annotations as usual.
-- `ff-annotate --router-store calls [--router-deadline MINUTES]`
-  (`annotate_dataset(router_store=...)`): the call store takes the place of the
-  vote cache and of `--batch`. Answers without a valid vote are asked again
-  (twice at most in a run, and again by later runs).
-- Without deadline, calls are sent live. With one, the router uses batches
-  where that is cheapest and there is time; calls still in batches afterwards
-  are collected by the next run with the same settings.
+- `ff-model-comparison` (`compare_models`): the generation calls of all models
+  are queued and run at once, then the annotation calls of all pairwise
+  datasets. The call store is `ff_cache` in the output path, so it is kept with
+  the data.
+- `ff-annotate` (`annotate_dataset`): the call store is `ff_cache` in the
+  current directory. An answer without a valid vote is not usable: it is asked
+  again once in a run, and again by later runs.
+- Options of both: `--cache-dir`; `--deadline MINUTES` (default: results are
+  needed now, so no batches; with about a day, batches are used where that is
+  cheapest); `--max-wait MINUTES` (how long this run waits for batches; those
+  still pending are collected by the next run). `ff-annotate` also has
+  `--cache-seed`.
 
-`OPENROUTER_API_KEY` is needed, and only `openrouter/` models can be used.
 Profiles of models other than the built-in one are built from OpenRouter's
 model list (`Router.for_models`).
 
@@ -68,6 +68,11 @@ second time. One thing cannot be recovered: a live call that was in flight
 when the run was interrupted has no answer, so it is sent again
 (`RunReport.interrupted` counts them; the provider may have billed them).
 
+A call that fails without an answer (rate limit, server error, timeout) is sent
+again up to five times (`Policy.transport_retries`). An answer that the caller's
+check rejects (`Policy.accept`) is asked again once (`Policy.retries`). Every
+attempt without usable answer is recorded in the store, under `failures/`.
+
 ### Ordering on the live lane
 
 A cache entry expires five minutes after its last use, and a call can only read
@@ -88,13 +93,13 @@ Frozen dataclasses in `datatypes.py`:
 
 | Type | What it holds |
 | --- | --- |
-| `Call` | `model`, `messages` (`Message(role, text)`), `params` (`Params`: max tokens, reasoning effort, temperature), `tag` (opaque, returned untouched) and `key`: a hash of model, params and messages, independent of the tag and of where the prompt is cut for caching. |
-| `Policy` | `deadline` (None: results are needed now, no batches), `budget_usd`, `max_concurrency`, `retries`, `accept` (the caller's check that an answer is usable). |
+| `Call` | `model`, `messages` (`Message(role, text)`), `params` (`Params`: max tokens, reasoning effort, temperature), `tag` (opaque, returned untouched), `seed` (default 1) and `key`: a hash of model, params, messages and seed, independent of the tag and of where the prompt is cut for caching. The seed is not sent to the provider: it only tells answers to the same prompt apart, so that the same call can be asked again under another seed and both answers kept. |
+| `Policy` | `deadline` (None: results are needed now, no batches), `max_wait` (how long this run waits for batches), `budget_usd`, `max_concurrency`, `retries`, `transport_retries`, `accept` (the caller's check that an answer is usable). |
 | `ModelProfile` | Prices and caching behaviour of a model. The planner never looks at the model name. See `profiles.py`. |
 | `PrefixTree`, `PrefixNode` | Shared prefixes of one model's calls: `end` (character offset), estimated `tokens`, `keys` of the calls below, `children`. |
 | `Plan`, `Stage`, `Step` | Stages run one after another. A step has the call, its `lane` ("live" or "batch"), `breakpoints` (character offsets into the prompt), `after`, `cache_ttl` and its estimated cost. `Plan.estimate` has the cost as given (all live, no caching) and as planned. |
 | `Result` | `key`, `tag`, `text`, `finish_reason`, `error`, `usage` (input, cached, cache-written, output and reasoning tokens, cost), `route` ("store", "live" or "batch"), `raw`. |
-| `RunReport` | Requests sent, answers reused from the store, tokens, share of input read from cache, cost against the estimate, calls given up, calls pending in batches, problems. |
+| `RunReport` | Requests sent, failed attempts, answers reused from the store, tokens, share of input read from cache, cost against the estimate, calls given up, calls pending in batches, problems. |
 
 Model names follow the repository (`openrouter/<provider>/<model>`). Character
 offsets count characters of the message texts joined together.
@@ -194,8 +199,11 @@ Guarantees on the batch lane (as for annotation batches):
   for the run that queued them.
 - Results that are not of a call of the batch, or cannot be read, are saved as
   received (`.router/unmatched/<batch id>.json`).
-- Requests that failed within a completed batch are repeated on the live lane
-  (without breakpoints: nothing would read what a single call writes).
+- Requests that failed within a completed batch are repeated on the live lane.
+  They go without cache breakpoints: a breakpoint makes the call pay a
+  surcharge to write the prefix to the provider's cache, which only pays off
+  if later calls read it, and the other calls with that prefix were already
+  answered in the batch.
   If a batch fails, expires or is cancelled, its results are stored and the
   remaining calls are reported, not sent live at the full price.
 - A batch the provider does not know is kept, and its calls stay pending,
@@ -203,38 +211,47 @@ Guarantees on the batch lane (as for annotation batches):
 
 ## Store
 
-Raw answers only, never parsed. The layout can be uploaded as part of a dataset
-and read without this code; `README.md` in the store explains every field and
-how keys are computed.
+Raw answers only, never parsed. The default location is `ff_cache` in the
+current directory. The layout can be kept in a git repository (e.g. that of a
+Hugging Face dataset) and read without this code; `README.md` in the store
+explains every field and how keys are computed.
 
 ```
-calls/
+ff_cache/
 ├── README.md
+├── .gitattributes             the JSON Lines files go to git LFS
+├── .gitignore                 leaves out the lock and the log of call states
 ├── pieces/part-000.jsonl      {hash, text}: each distinct piece of prompt text, once
 ├── annotation/<annotator>/<annotated model>.jsonl    one line per call
-└── generation/<model>.jsonl
+├── generation/<model>.jsonl
+├── failures/...               attempts without usable answer, in files named
+│                              like those of the calls
+└── .router/                   batches under way, plan of an unfinished run
 ```
 
 The caller says where a call belongs with `add(calls, task=..., group=...)`:
 the file is `<task>/<model>.jsonl`, or `<task>/<model>/<group>.jsonl` with a
 group. For annotation the task is "annotation" and the group the annotated
-model (the model of the call is the annotator); for generation the task is
+dataset (the model of the call is the annotator); for generation the task is
 "generation", without group.
 
-A line has the key, task, group, model, params, the prompt as hashes of its
-pieces (cut where messages end and where the planner placed breakpoints, so
+A line has the key, task, group, model, params, seed, the prompt as hashes of
+its pieces (cut where messages end and where the planner placed breakpoints, so
 text shared by many calls is stored once), tag, text, finish reason, usage,
 route, batch id, provider, creation time and origin ("router" or "migrated").
-No API keys. The provider's raw response is not stored. If a call has more than
-one line (an answer the caller rejected, then asked again), the latest is the
-answer in use.
+No API keys. The provider's raw response is not stored. Only usable answers are
+lines of the call files. An attempt that failed, or whose answer the caller
+rejected, is a line under `failures/` (with the rejected answer and its usage:
+it was paid for).
 
-The router's working state is in `calls/.router/` (pending batches, the plan of
-an unfinished run, a log of the state of every call before and after sending).
-It holds no answers and can be left out of uploads.
+Kept in a repository, the store can be continued from another clone: the
+batches under way and the plan of an unfinished run (`.router/batches.json`,
+`plan.json`) are committed with it. If the files were not fetched (git LFS
+pointers), opening the store says so. Pushing and pulling is up to you: the
+router does not talk to the Hub.
 
-`migrate.py` converts generation files written by `ff_modelgen` into store
-records with origin "migrated" (`scripts/migrate_generations_to_call_store.py`).
+`migrate.py` converts generation files written before the router existed into
+store records with origin "migrated" (`scripts/migrate_generations_to_call_store.py`).
 
 ## Layout check
 

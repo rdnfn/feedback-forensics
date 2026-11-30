@@ -108,11 +108,12 @@ class OpenRouterTransport:
         # Created on first use: bound to the running event loop, with the
         # repository's timeouts, TCP keepalive and proxy handling
         if self._client is None:
+            import httpx
+
             self._client = models_main.create_async_http_client(
-                "openrouter/", max_connections=self.max_connections
+                max_connections=self.max_connections
             )
-            http = models_main._get_http_library(type(self._client))
-            self._http_errors = (http.TransportError, asyncio.TimeoutError)
+            self._http_errors = (httpx.TransportError, asyncio.TimeoutError)
         return self._client
 
     async def aclose(self) -> None:

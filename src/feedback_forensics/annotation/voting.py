@@ -25,20 +25,18 @@ parameters. Differences to ICAI:
   too), so the A/B order of a given comparison (in a given pass) matches ICAI's
   only by chance, about half of the time. This only matters to the extent that
   the annotator is position-biased.
-- HTTP: all API calls of a run share one event loop and an HTTP client bound to
-  it, with request timeouts and TCP keepalive (see
-  `feedback_forensics.models.main.create_async_http_client`).
-- Retries: connection errors, timeouts and HTTP 409 (conflict, also retried by
-  the OpenAI and Anthropic API clients) are retried like rate limits and server
-  errors (ICAI only retried the latter), with the same retry budget as ICAI (see
-  `run_with_http_retries`).
-- OpenRouter requests also ask for the cost to be reported (`usage`), and
-  identify FF instead of ICAI in their headers.
-- Vote cache (resuming runs): requests without any valid vote are not cached,
-  so that they are repeated when a run is resumed, and votes are only reused for
-  the same generation settings (see `feedback_forensics.annotation.cache`).
-- Batch API: optionally, requests are sent via OpenRouter's batch API (see
-  `feedback_forensics.annotation.batch`).
+- Calls: all requests of an annotation are queued in the model-call router
+  (`feedback_forensics.router`), which sends them to OpenRouter: it reuses
+  answers in its call store, orders requests so that the provider's prompt
+  cache is hit, and uses batches if there is time (`VotingConfig.deadline`).
+  Only `openrouter/` models are supported.
+- Retries: a call that fails without answer (rate limits, server errors,
+  timeouts) is sent again up to five times. A request whose answer has no valid
+  vote is asked again once. Every failed attempt is recorded in the call store.
+- Resuming: answers are kept in the call store (default: `ff_cache` in the
+  current directory) as received, and votes are parsed from them each time.
+  Requests without usable answer are asked again by the next run. Answers are
+  only reused for the same prompt, model, generation settings and cache seed.
 - Account errors: a call rejected due to the API key or account (HTTP 401 or 402,
   e.g. out of credits) stops the run (`AnnotatorAccountError`), as all remaining
   calls would fail too. ICAI recorded an invalid vote for each of them.
@@ -49,27 +47,20 @@ import asyncio
 import hashlib
 import json
 import random
-import re
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
-import anthropic
-import backoff
-import httpx
-import openai
 import pandas as pd
 from loguru import logger
-from tqdm.asyncio import tqdm
 
-from feedback_forensics.annotation.cache import VoteCache, get_vote_hash
+from feedback_forensics.annotation.cache import get_vote_hash
 from feedback_forensics.annotation.prompts import (
     VOTING_PROMPT,
     VOTING_PROMPT_SEPARATE_USER_PROMPT,
     parse_prompt,
 )
 from feedback_forensics.annotation.usage import UsageTracker
-from feedback_forensics.models.openrouter import check_batch_model
+from feedback_forensics.models.main import check_model_settings
 
 INVALID_VOTE = "invalid"
 POSITION_INCONSISTENT_VOTE = "position_inconsistent"
@@ -87,11 +78,16 @@ ACCOUNT_ERROR_HTTP_CODES = (401, 402)
 class AnnotatorAccountError(RuntimeError):
     """The annotator's API rejected a call due to the API key or account (see
     `ACCOUNT_ERROR_HTTP_CODES`): annotation was stopped, as the remaining calls
-    would fail too. Votes obtained before are in the vote cache (if enabled)."""
+    would fail too. Answers received before are in the call store."""
 
     def __init__(self, message: str, status_code: int):
         super().__init__(message)
         self.status_code = status_code
+
+
+class AnnotationPendingError(RuntimeError):
+    """Requests are in batches that are still pending after the deadline:
+    re-run later with the same settings to collect their results."""
 
 
 VALID_VOTE_VALUES = {
@@ -119,12 +115,6 @@ class VotingConfig:
     # Annotate each comparison in both orders (A/B and B/A) and only keep votes
     # that agree across orders. Doubles the number of API calls.
     position_debias: bool = False
-    # Annotate via OpenRouter's batch API (at reduced price, but results may take
-    # up to 24 h; `openrouter/` models only, needs a vote cache). See
-    # `feedback_forensics.annotation.batch`.
-    batch: bool = False
-    # Minutes to wait for batches, `BatchPendingError` is raised if still pending
-    batch_max_wait: float = 24 * 60
     # By default, the user prompt (column `prompt` of the data) is stated once in
     # the request, before the two responses (`VOTING_PROMPT_SEPARATE_USER_PROMPT`):
     # the data must have a prompt for every row, that is not already part of the
@@ -135,16 +125,24 @@ class VotingConfig:
     # into both texts, so it is sent twice). Votes of the two prompts are not
     # comparable.
     without_separate_prompt: bool = False
-    # Send the requests through the model-call router (see
-    # `feedback_forensics.router`) instead of one by one: directory of its call
-    # store, in which the answers are kept (it takes the place of the vote
-    # cache and of `batch`). None: not used.
-    router_store: str | Path | None = None
-    router_strategy: str = "auto"
-    # Minutes the router may take (None: results are needed now, no batches)
-    router_deadline: float | None = None
+    # Directory of the call store of the model-call router, in which the
+    # answers are kept (None: `ff_cache` in the current directory)
+    cache_dir: str | Path | None = None
+    # Answers are reused for the same prompt, model, settings and cache seed: to
+    # ask the same requests again (and keep both answers), use another seed
+    cache_seed: int = 1
     # Folder of the answers in the call store (below `annotation/<annotator>/`)
-    router_group: str | None = None
+    cache_group: str | None = None
+    # Minutes the annotation may take. None: results are needed now. With time,
+    # the router uses OpenRouter's batch API where that is cheapest; requests
+    # still in batches afterwards raise `AnnotationPendingError`.
+    deadline: float | None = None
+    # Minutes this run waits for batches (None: until the deadline)
+    max_wait: float | None = None
+    strategy: str = "auto"  # of the router
+    # False: send nothing, only use the answers in the call store (and collect
+    # batches that ended). Requests without answer then give invalid votes.
+    send: bool = True
 
     def __post_init__(self):
         # Fail early: e.g. 0 concurrent tasks would make every API call wait forever
@@ -152,12 +150,9 @@ class VotingConfig:
             value = getattr(self, name)
             if value < 1:
                 raise ValueError(f"{name} must be at least 1, got {value}")
-        if self.batch:
-            check_batch_model(self.model)
-        if self.batch_max_wait < 0:
-            raise ValueError(
-                f"batch_max_wait must not be negative, got {self.batch_max_wait}"
-            )
+        check_model_settings(self.model, self.reasoning_effort)
+        if self.deadline is not None and self.deadline < 0:
+            raise ValueError(f"deadline must not be negative, got {self.deadline}")
 
 
 @dataclass
@@ -325,9 +320,7 @@ def get_votes_for_principles(
     feedback_df: pd.DataFrame,
     principles: dict[int, str],
     config: VotingConfig,
-    cache_path: Path | None = None,
     usage_tracker: UsageTracker | None = None,
-    model=None,
 ) -> VotingResult:
     """Annotate each comparison in `feedback_df` according to each principle.
 
@@ -341,27 +334,19 @@ def get_votes_for_principles(
             texts (see `check_prompts`).
         principles: Mapping principle id -> principle text.
         config: Voting configuration.
-        cache_path: Base path for the vote cache (None to disable caching).
         usage_tracker: Tracker to record API usage and cost.
-        model: LangChain chat model (default: created from `config.model`
-            inside the event loop). Its own generation settings apply, not
-            `config.max_output_tokens` and `config.reasoning_effort` (which,
-            with `config.model`, still key its votes in the vote cache).
-            Not supported with `config.batch`.
 
     Raises:
-        BatchError: with `config.batch` (e.g. `BatchPendingError` if batches are
-            still pending), or without if batches of an earlier run are pending,
-            see `feedback_forensics.annotation.batch`.
+        AnnotatorAccountError: The API rejected the API key or account.
+        AnnotationPendingError: Requests are in batches still pending after
+            `config.deadline`.
     """
     return asyncio.run(
         get_votes_for_principles_async(
             feedback_df=feedback_df,
             principles=principles,
             config=config,
-            cache_path=cache_path,
             usage_tracker=usage_tracker,
-            model=model,
         )
     )
 
@@ -370,131 +355,26 @@ async def get_votes_for_principles_async(
     feedback_df: pd.DataFrame,
     principles: dict[int, str],
     config: VotingConfig,
-    cache_path: Path | None = None,
     usage_tracker: UsageTracker | None = None,
-    model=None,
 ) -> VotingResult:
     """Async version of `get_votes_for_principles`."""
     if usage_tracker is None:
         usage_tracker = UsageTracker()
-    if config.batch and model is not None:
-        raise ValueError("Batch annotation is not supported with a custom `model`.")
-    if config.batch and cache_path is None:
-        # Batch results are saved to the vote cache (possibly by a later run)
-        raise ValueError("Batch annotation requires a vote cache (`cache_path`).")
-
-    args = dict(
-        feedback_df=feedback_df,
-        principles=principles,
-        config=config,
-        cache_path=cache_path,
-        usage_tracker=usage_tracker,
-    )
-
-    if model is not None or len(principles) == 0 or config.router_store is not None:
-        # (the router sends the requests itself, without LangChain model)
-        return await _get_votes(**args, model=model)
-
-    from feedback_forensics.models.main import create_async_http_client, get_model
-
-    # Use an HTTP client bound to the current event loop instead of LangChain's
-    # process-wide cached client: the cached client's connections break
-    # ("Event loop is closed") when used from a later `asyncio.run()`.
-    async with create_async_http_client(
-        config.model, max_connections=max(config.max_concurrent_tasks, 10)
-    ) as http_client:
-        model = get_model(
-            config.model,
-            max_tokens=config.max_output_tokens,
-            reasoning_effort=config.reasoning_effort,
-            http_async_client=http_client,
-        )
-        return await _get_votes(**args, model=model)
-
-
-async def _get_votes(
-    feedback_df: pd.DataFrame,
-    principles: dict[int, str],
-    config: VotingConfig,
-    cache_path: Path | None,
-    usage_tracker: UsageTracker,
-    model,
-) -> VotingResult:
     if len(principles) == 0:
         logger.warning("No principles to vote on, skipping voting.")
         return VotingResult(votes={idx: {} for idx in feedback_df.index})
 
-    vote_cache = VoteCache(cache_path) if cache_path is not None else None
-    if config.router_store is not None:
-        vote_cache = None  # the call store of the router is used instead
+    from feedback_forensics.annotation.router_voting import get_votes_via_router
 
-    rows, num_passes, requests_per_pass = _build_requests(
-        feedback_df, principles, config
+    rows, _, requests_per_pass = _build_requests(feedback_df, principles, config)
+    hashed_votes = await get_votes_via_router(
+        [request for requests in requests_per_pass for request in requests],
+        config,
+        usage_tracker,
     )
 
     def vote_hash(preferred, rejected, principle, shown_first, prompt):
         return _vote_hash(config, preferred, rejected, principle, shown_first, prompt)
-
-    if vote_cache is not None:
-        cached_hashes = vote_cache.get_cached_votes()
-        if cached_hashes and not any(
-            h in cached_hashes
-            for requests in requests_per_pass
-            for r in requests
-            for h in r.hashes.values()
-        ):
-            logger.warning(
-                f"The vote cache ({cache_path}) holds {len(cached_hashes)} votes, but "
-                "none for this run: all votes are requested (and billed) again. "
-                "Votes are only reused for the same data, principles, model and "
-                "settings, and for the same annotation prompt: to continue a run "
-                "made before prompts were stated separately (or with "
-                "without_separate_prompt), set without_separate_prompt "
-                "(ff-annotate: --without-separate-prompt)."
-            )
-
-    # Ids of requests answered by the batch API without any valid vote
-    answered_request_ids = set()
-    if cache_path is not None:
-        batch_state_file = cache_path.with_name(cache_path.name + "_batches.json")
-    if config.router_store is not None:
-        from feedback_forensics.annotation.router_voting import get_votes_via_router
-
-        hashed_votes = await get_votes_via_router(
-            [r for requests in requests_per_pass for r in requests],
-            config,
-            usage_tracker,
-        )
-        requests_per_pass = []  # all answered
-    elif config.batch:
-        from feedback_forensics.annotation.batch import run_batches
-
-        answered_request_ids = await run_batches(
-            requests=[r for requests in requests_per_pass for r in requests],
-            config=config,
-            vote_cache=vote_cache,
-            state_file=batch_state_file,
-            usage_tracker=usage_tracker,
-        )
-    elif cache_path is not None and batch_state_file.exists():
-        from feedback_forensics.annotation.batch import check_no_pending_batches
-
-        check_no_pending_batches(batch_state_file)
-
-    if config.router_store is None:
-        hashed_votes = {}
-    for i, requests in enumerate(requests_per_pass):
-        logger.info(f"Starting pass {i+1}/{num_passes}")
-        hashed_votes.update(
-            await _run_pass(
-                requests=requests,
-                model=model,
-                config=config,
-                vote_cache=vote_cache,
-                usage_tracker=usage_tracker,
-                answered_request_ids=answered_request_ids,
-            )
-        )
 
     # Collect per-comparison votes
     votes_per_comparison = {}
@@ -624,149 +504,6 @@ def combine_position_votes(vote_preferred_first, vote_rejected_first):
     return POSITION_INCONSISTENT_VOTE
 
 
-async def _run_pass(
-    requests: list[_VoteRequest],
-    model,
-    config: VotingConfig,
-    vote_cache: VoteCache | None,
-    usage_tracker: UsageTracker,
-    answered_request_ids: frozenset | set = frozenset(),
-) -> dict:
-    """Run all vote requests (single pass over the data), returns hash -> vote.
-
-    Requests without any valid vote (failed API call, truncated or unparsable
-    response) are not cached, so that they are repeated when the run is resumed.
-
-    Args:
-        answered_request_ids: Ids of requests already answered in this run (by
-            the batch API) without any valid vote: their votes are invalid, they
-            are not sent again.
-
-    Raises:
-        AnnotatorAccountError: if a call was rejected due to the API key or
-            account. No further calls are started. Calls already in flight are
-            completed first, so that their votes (if any) are cached.
-    """
-    cached_votes = vote_cache.get_cached_votes() if vote_cache is not None else {}
-    semaphore = asyncio.Semaphore(config.max_concurrent_tasks)
-    account_error: AnnotatorAccountError | None = None
-
-    async def process(request: _VoteRequest) -> dict | None:
-        """Votes of the request, None if stopped by an account error."""
-        nonlocal account_error
-        if all(h in cached_votes for h in request.hashes.values()):
-            return {h: cached_votes[h] for h in request.hashes.values()}
-        if request.request_id in answered_request_ids:
-            return {h: INVALID_VOTE for h in request.hashes.values()}
-        async with semaphore:
-            if account_error is not None:
-                return None  # not started
-            try:
-                vote = await get_vote_for_single_comparison(
-                    preferred=request.preferred,
-                    rejected=request.rejected,
-                    principles=request.principles,
-                    flipped=request.flipped,
-                    prompt=request.prompt,
-                    model=model,
-                    model_name=config.model,
-                    usage_tracker=usage_tracker,
-                )
-            except AnnotatorAccountError as e:
-                if account_error is None:
-                    account_error = e
-                    logger.error(f"{e} Stopping annotation.")
-                return None
-        hashed_vote = {
-            hash_str: vote.get(principle, INVALID_VOTE)
-            for principle, hash_str in request.hashes.items()
-        }
-        if vote_cache is not None and any(
-            v != INVALID_VOTE for v in hashed_vote.values()
-        ):
-            for hash_str, vote_value in hashed_vote.items():
-                vote_cache.update_cache(hash_str, vote_value)
-        return hashed_vote
-
-    results = await tqdm.gather(*[process(r) for r in requests])
-    if account_error is not None:
-        num_stopped = sum(r is None for r in results)
-        raise AnnotatorAccountError(
-            f"{account_error} Annotation stopped: {num_stopped} of {len(requests)} "
-            "API calls of this pass over the data were not made or rejected, the "
-            "remaining calls would be rejected too. Votes obtained so far are "
-            "kept in the vote cache (if enabled): fix the API key or account "
-            "(e.g. add credits), then re-run with the same output directory to "
-            "continue.",
-            status_code=account_error.status_code,
-        ) from account_error
-    return {k: v for part in results for k, v in part.items()}
-
-
-async def get_vote_for_single_comparison(
-    preferred: str,
-    rejected: str,
-    principles: list[str],
-    flipped: bool,
-    model,
-    model_name: str,
-    usage_tracker: UsageTracker,
-    prompt: str | None = None,
-) -> dict:
-    """Get votes (relative to the preferred response) for a single comparison,
-    with a (live) API call.
-
-    Returns:
-        Mapping principle text -> vote.
-
-    Raises:
-        AnnotatorAccountError: if the API rejected the call due to the API key
-            or account (other failed calls result in invalid votes).
-    """
-    messages = _get_messages(preferred, rejected, principles, flipped, prompt)
-
-    # Logged before the call: calls in flight when the run is interrupted (e.g.
-    # with Ctrl-C) remain without result, but may still be billed
-    call_id = usage_tracker.record_start(model_name)
-    start = time.monotonic()
-    try:
-        response = await run_with_http_retries(model.ainvoke, messages)
-        usage_tracker.record(
-            model_name,
-            response=response,
-            latency_s=time.monotonic() - start,
-            messages=messages,
-            call_id=call_id,
-            num_principles=len(principles),
-            flipped=flipped,
-        )
-        # OpenAI-compatible APIs report a finish reason, Anthropic a stop reason
-        metadata = response.response_metadata
-        warn_if_incomplete(metadata.get("finish_reason") or metadata.get("stop_reason"))
-        content = response.content
-    except Exception as e:  # pylint: disable=broad-except
-        usage_tracker.record(
-            model_name,
-            latency_s=time.monotonic() - start,
-            error=e,
-            messages=messages,
-            call_id=call_id,
-        )
-        http_code = _get_http_code(e)
-        if http_code in ACCOUNT_ERROR_HTTP_CODES:
-            # Not an invalid vote: every remaining call would fail as well
-            raise AnnotatorAccountError(
-                f"The API of annotator {model_name} rejected the API key or "
-                f"account (HTTP {http_code}, e.g. no credits left, spending "
-                f"limit of the key reached, or invalid key): {e}.",
-                status_code=http_code,
-            ) from e
-        logger.error(f"Failed to generate votes: {type(e).__name__}: {e}")
-        return {principle: INVALID_VOTE for principle in principles}
-
-    return parse_vote_response(content, principles, flipped, usage_tracker)
-
-
 def warn_if_incomplete(finish_reason) -> None:
     if finish_reason not in COMPLETE_FINISH_REASONS:
         logger.warning(
@@ -859,64 +596,3 @@ def clean_vote_json(vote_json: str, summaries_len: int) -> str:
         vote_json = vote_json.replace(f"'{letter}'", f'"{letter}"')
 
     return vote_json
-
-
-# --- Retries ------------------------------------------------------------------
-
-# As ICAI (403: OpenAI moderation), plus 409 (conflict, e.g. lock timeouts)
-RETRYABLE_HTTP_CODES = (403, 408, 409, 420, 429, 444, 498, 499)
-CONNECTION_ERRORS = (
-    openai.APIConnectionError,  # incl. timeouts (openai.APITimeoutError)
-    anthropic.APIConnectionError,  # incl. timeouts (anthropic.APITimeoutError)
-    httpx.TransportError,
-    asyncio.TimeoutError,
-)
-
-
-def _get_http_code(err) -> int | None:
-    if isinstance(err, (openai.APIStatusError, anthropic.APIStatusError)):
-        return err.status_code
-    if len(err.args) > 0 and isinstance(err.args[0], dict) and "code" in err.args[0]:
-        return err.args[0]["code"]
-    try:
-        return int(re.sub(r".*Error code: (\d*).*", r"\1", str(err)))
-    except ValueError:
-        return None
-
-
-def _fatal_model_error(err) -> bool:
-    """Whether to give up retrying (True) for a given error.
-
-    Retries network errors/timeouts, rate limits, server errors and other
-    transient HTTP errors (`RETRYABLE_HTTP_CODES`). Gives up on other client
-    errors (e.g. invalid request or API key) and on non-API errors (e.g. bugs),
-    which would fail again. Of these, `ACCOUNT_ERROR_HTTP_CODES` stop the whole
-    run (see `get_vote_for_single_comparison`).
-    """
-    if isinstance(err, CONNECTION_ERRORS):
-        logger.warning(f"Connection error, retrying: {err}")
-        return False
-    code = _get_http_code(err)
-    if not isinstance(code, int):
-        return True
-    if code in RETRYABLE_HTTP_CODES or code // 100 == 5:
-        logger.warning(f"Got HTTP error {code}, retrying: {err}")
-        return False
-    return True
-
-
-@backoff.on_exception(
-    backoff.expo,
-    Exception,
-    max_tries=10,
-    giveup=_fatal_model_error,
-)
-async def run_with_http_retries(fn, *args, **kwargs):
-    """Call `fn`, retrying failed API calls (see `_fatal_model_error`).
-
-    Same retry budget as ICAI (`inverse_cai.algorithm.utils`): up to 10 tries,
-    waiting a random time of up to 1, 2, 4, ..., 256 s (exponential backoff with
-    full jitter, about 4 min in total on average) between them. Each try includes
-    the API client's own retries (2 by default for the OpenAI and Anthropic SDKs).
-    """
-    return await fn(*args, **kwargs)

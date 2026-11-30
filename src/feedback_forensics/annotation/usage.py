@@ -36,41 +36,19 @@ from loguru import logger
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 
 
-def _extract_usage(response: Any) -> dict:
-    """Extract token usage and cost from a LangChain chat model response, or from
-    a chat completion of the OpenRouter batch API (dict)."""
-    if isinstance(response, dict):
-        raw_usage = response.get("usage") or {}
-        cost = raw_usage.get("cost")
-        return {
-            "input_tokens": raw_usage.get("prompt_tokens"),
-            "output_tokens": raw_usage.get("completion_tokens"),
-            "reasoning_tokens": (raw_usage.get("completion_tokens_details") or {}).get(
-                "reasoning_tokens"
-            ),
-            "cost_usd": float(cost) if cost is not None else None,
-            "finish_reason": (response.get("choices") or [{}])[0].get("finish_reason"),
-            "provider_model": response.get("model"),
-        }
-    usage_metadata = getattr(response, "usage_metadata", None) or {}
-    response_metadata = getattr(response, "response_metadata", None) or {}
-    # OpenAI-compatible APIs (incl. OpenRouter) use "token_usage",
-    # Anthropic uses "usage".
-    raw_usage = (
-        response_metadata.get("token_usage") or response_metadata.get("usage") or {}
-    )
-    output_details = usage_metadata.get("output_token_details") or {}
-
-    cost = raw_usage.get("cost") if isinstance(raw_usage, dict) else None
+def _extract_usage(response: dict) -> dict:
+    """Extract token usage and cost from a chat completion (as of OpenRouter)."""
+    raw_usage = response.get("usage") or {}
+    cost = raw_usage.get("cost")
     return {
-        "input_tokens": usage_metadata.get("input_tokens"),
-        "output_tokens": usage_metadata.get("output_tokens"),
-        "reasoning_tokens": output_details.get("reasoning"),
+        "input_tokens": raw_usage.get("prompt_tokens"),
+        "output_tokens": raw_usage.get("completion_tokens"),
+        "reasoning_tokens": (raw_usage.get("completion_tokens_details") or {}).get(
+            "reasoning_tokens"
+        ),
         "cost_usd": float(cost) if cost is not None else None,
-        "finish_reason": response_metadata.get("finish_reason")
-        or response_metadata.get("stop_reason"),
-        "provider_model": response_metadata.get("model_name")
-        or response_metadata.get("model"),
+        "finish_reason": (response.get("choices") or [{}])[0].get("finish_reason"),
+        "provider_model": response.get("model"),
     }
 
 
@@ -97,6 +75,8 @@ class UsageTracker:
         # `feedback_forensics.annotation.batch`)
         self.num_failed_batch_calls = 0
         self.num_truncated_calls = 0
+        # Requests that got no answer at all, after all retries
+        self.num_requests_without_answer: int | None = 0
         # None if unknown (not logged in api_calls.jsonl, see `from_log`)
         self.num_unparsable_responses: int | None = 0
         self.num_calls_with_cost = 0
@@ -118,6 +98,7 @@ class UsageTracker:
         """
         tracker = cls()
         tracker.num_unparsable_responses = None
+        tracker.num_requests_without_answer = None
         log_path = Path(log_path)
         if not log_path.exists():
             return tracker
@@ -259,6 +240,10 @@ class UsageTracker:
         with self._lock:
             self.num_unparsable_responses += 1
 
+    def record_request_without_answer(self) -> None:
+        with self._lock:
+            self.num_requests_without_answer += 1
+
     def summary(self, list_prices: dict[str, dict] | None = None) -> dict:
         """Totals across all recorded calls.
 
@@ -277,6 +262,8 @@ class UsageTracker:
         }
         if self.num_unparsable_responses is not None:
             summary["num_unparsable_responses"] = self.num_unparsable_responses
+        if self.num_requests_without_answer is not None:
+            summary["num_requests_without_answer"] = self.num_requests_without_answer
         summary.update(
             {
                 "input_tokens": self.input_tokens,

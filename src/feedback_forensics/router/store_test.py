@@ -304,7 +304,10 @@ def test_store_in_a_git_repository(tmp_path):
     store = Store(tmp_path)
     (call,) = make_calls(1, 1)
     store.put(call, answer(call))
-    assert (tmp_path / ".gitignore").read_text() == ".router/\n"
+    assert (tmp_path / ".gitignore").read_text().split() == [
+        ".router/lock",
+        ".router/state.jsonl",
+    ]
     assert "*.jsonl filter=lfs" in (tmp_path / ".gitattributes").read_text()
     pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 1\n"
     store.file_for(call).write_text(pointer)

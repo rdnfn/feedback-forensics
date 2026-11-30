@@ -260,28 +260,35 @@ class PromptCache:
 
 
 async def get_model_response(prompt: str, model_name: str):
-    model = feedback_forensics.models.main.get_model(model_name)
+    """Response of an OpenRouter model ('openrouter/provider/model') to a prompt
+    (None if the call failed after retries)."""
+    from feedback_forensics.router.transports import (
+        OpenRouterTransport,
+        Request,
+        TransportError,
+    )
 
-    response = None
+    transport = OpenRouterTransport()
+    body = {
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": 1000,
+        "temperature": feedback_forensics.models.main.DEFAULT_TEMPERATURE,
+    }
     response_content = None
-
     max_retries = 3
-    for i in range(max_retries):
-        try:
-            response = await model.ainvoke(
-                prompt,
-            )
-            response_content = response.content
-            break
-        except Exception as e:
-            print(f"Error getting model response: {e}")
-            if i < max_retries - 1:
-                print(
-                    f"Retrying ({i+1}/{max_retries} tries). Sleeping for 3 seconds..."
-                )
-                await asyncio.sleep(0.1 * i)
-            continue
-
+    try:
+        for i in range(max_retries):
+            try:
+                completion = await transport.send(Request("", model_name, body))
+                response_content = completion["choices"][0]["message"]["content"]
+                break
+            except (TransportError, KeyError, IndexError) as e:
+                print(f"Error getting model response: {e}")
+                if i < max_retries - 1:
+                    print(f"Retrying ({i+1}/{max_retries} tries).")
+                    await asyncio.sleep(0.1 * i)
+    finally:
+        await transport.aclose()
     return response_content
 
 

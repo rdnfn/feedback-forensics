@@ -1,6 +1,6 @@
-"""Tests of generation and annotation through the model-call router (fake
-provider, no network): the full model comparison pipeline, and annotation
-giving the same votes as without the router."""
+"""Tests of generation and annotation with the fake provider of the model-call
+router (no network): the full model comparison pipeline, with live calls and
+with batches."""
 
 import json
 
@@ -10,11 +10,7 @@ import pytest
 import feedback_forensics.tools.ff_modelgen as modelgen
 from feedback_forensics.annotation import annotate_dataset
 from feedback_forensics.annotation.mock_api import mock_response
-from feedback_forensics.annotation.testutils import (  # noqa: F401
-    annotate_without_separate_prompt,
-    make_pairs_df,
-    mock_llm_server,
-)
+from feedback_forensics.annotation.testutils import make_pairs_df
 from feedback_forensics.data.operations import load_ap
 from feedback_forensics.router import ModelProfile
 from feedback_forensics.router import profiles as profiles_module
@@ -98,76 +94,38 @@ def read_votes(output_dir) -> dict:
     return dict(zip(df["index"], df["votes"]))
 
 
-@pytest.mark.parametrize("position_debias", [False, True])
-def test_annotation_gives_the_same_votes_as_without_router(
-    tmp_path, provider, mock_llm_server, position_debias
-):
-    make_pairs_df(8, seed="router").to_csv(tmp_path / "data.csv", index=False)
-    kwargs = dict(position_debias=position_debias)
-    mock_llm_server()
-    annotate_without_separate_prompt(
-        tmp_path / "data.csv",
-        PRINCIPLES,
-        model="openai/mock-annotator",
-        output_dir=tmp_path / "live",
-        **kwargs,
-    )
-    expected = read_votes(tmp_path / "live")
-
-    def annotate(output_dir):
-        return annotate_without_separate_prompt(
-            tmp_path / "data.csv",
-            PRINCIPLES,
-            model=ANNOTATOR,
-            output_dir=output_dir,
-            router_store=tmp_path / "calls",
-            **kwargs,
-        )
-
-    ap_path = annotate(tmp_path / "router")
-    assert read_votes(tmp_path / "router") == expected
-    assert "invalid" in str(expected)  # (the mock also gives unusable answers)
-    num_requests = len(expected) * (2 if position_debias else 1)
-    # Answers without valid vote are asked again (twice at most)
-    assert num_requests < len(provider.sent) <= 3 * num_requests
-    summary = json.loads(
-        (tmp_path / "router" / "results" / "080_api_usage_summary.json").read_text()
-    )
-    assert summary["this_run"]["num_calls"] == num_requests
-    assert summary["this_run"]["cost_usd"] > 0
-    annotation = load_ap(ap_path)["metadata"]["annotation"]
-    assert annotation["annotator_model"] == ANNOTATOR
-    stored = (
-        tmp_path / "calls" / "annotation" / "openrouter_mock_annotator" / "data.jsonl"
-    )
-    assert stored.exists()
-
-    # Another output directory, same call store: usable answers are reused
-    sent = len(provider.sent)
-    annotate(tmp_path / "again")
-    assert read_votes(tmp_path / "again") == expected
-    assert len(provider.sent) - sent < num_requests
-
-
-def test_annotation_with_separate_prompt(tmp_path, provider):
+def test_annotation(tmp_path, provider, monkeypatch):
+    """Annotation of one dataset: the answers are kept in `ff_cache` in the
+    current directory by default, and reused by later runs."""
+    monkeypatch.chdir(tmp_path)
     make_pairs_df(6, with_prompt=True).to_csv(tmp_path / "data.csv", index=False)
-    annotate_dataset(
-        tmp_path / "data.csv",
-        PRINCIPLES,
-        model=ANNOTATOR,
-        output_dir=tmp_path / "out",
-        router_store=tmp_path / "calls",
-    )
-    assert len(read_votes(tmp_path / "out")) >= 6
-    with pytest.raises(ValueError, match="either the batch API"):
+
+    def annotate(output_dir, **kwargs):
         annotate_dataset(
-            tmp_path / "data.csv",
-            PRINCIPLES,
-            model=ANNOTATOR,
-            output_dir=tmp_path / "out",
-            router_store=tmp_path / "calls",
-            batch=True,
+            tmp_path / "data.csv", PRINCIPLES, ANNOTATOR, output_dir, **kwargs
         )
+        return read_votes(output_dir)
+
+    votes = annotate(tmp_path / "out")
+    assert len(votes) >= 6
+    stored = tmp_path / "ff_cache" / "annotation" / "openrouter_mock_annotator"
+    assert (stored / "data.jsonl").exists()
+    sent = len(provider.sent)
+    assert sent >= len(votes)
+    # Another output directory: only answers without valid vote are asked again
+    assert annotate(tmp_path / "again") == votes
+    assert len(provider.sent) - sent < len(votes)
+    # Another cache seed: everything is asked again, and both answers are kept
+    sent = len(provider.sent)
+    assert annotate(tmp_path / "seed2", cache_seed=2) == votes
+    assert len(provider.sent) - sent >= len(votes)
+    lines = (stored / "data.jsonl").read_text().splitlines()
+    assert sorted({json.loads(line)["seed"] for line in lines}) == [1, 2]
+    # Another call store
+    sent = len(provider.sent)
+    annotate(tmp_path / "other", cache_dir=tmp_path / "elsewhere")
+    assert len(provider.sent) - sent >= len(votes)
+    assert (tmp_path / "elsewhere" / "annotation").exists()
 
 
 def compare(output_path, models, **kwargs):
@@ -177,7 +135,6 @@ def compare(output_path, models, **kwargs):
         reference_models=[REFERENCE],
         output_path=str(output_path),
         annotator_model=ANNOTATOR,
-        router_store=str(output_path / "calls"),
         **kwargs,
     )
 
@@ -186,7 +143,7 @@ def compare(output_path, models, **kwargs):
 def test_model_comparison_through_the_router(tmp_path, provider, deadline):
     """Generation, pairwise datasets and annotation, with every call going
     through the router (live, or in batches when there is time)."""
-    not_annotated = compare(tmp_path, [MODEL_X, MODEL_Y], router_deadline=deadline)
+    not_annotated = compare(tmp_path, [MODEL_X, MODEL_Y], deadline=deadline)
     assert not_annotated == {"pending": [], "failed": []}
 
     # Stage 1: generations, in the format of live and batch generation
@@ -211,15 +168,17 @@ def test_model_comparison_through_the_router(tmp_path, provider, deadline):
     )
     assert len(combined["comparisons"]) == 2 * len(PROMPTS)
     usage = combined["metadata"]["annotation_usage"]
-    assert usage["num_calls"] == 2 * len(PROMPTS) and usage["cost_usd"] > 0
+    # (answers without valid vote are asked again, once)
+    assert usage["num_calls"] >= 2 * len(PROMPTS) and usage["cost_usd"] > 0
     assert usage["num_failed_calls"] == 0
 
     # Every call went through the router and is in its call store
-    store = tmp_path / "calls"
+    # ... which is kept with the data by default
+    store = tmp_path / "ff_cache"
     files = sorted(
         str(f.relative_to(store))
         for f in store.rglob("*.jsonl")
-        if ".router" not in f.parts and "pieces" not in f.parts
+        if not {".router", "pieces", "failures"} & set(f.parts)
     )
     assert files == [
         "annotation/openrouter_mock_annotator/openrouter_mock_model-x.jsonl",
@@ -239,14 +198,14 @@ def test_model_comparison_through_the_router(tmp_path, provider, deadline):
 
     # Running again sends no generation and repeats no usable annotation
     before = len(provider.sent), len(provider.submissions)
-    compare(tmp_path, [MODEL_X, MODEL_Y], router_deadline=deadline)
+    compare(tmp_path, [MODEL_X, MODEL_Y], deadline=deadline)
     assert (len(provider.sent), len(provider.submissions)) == before
 
     # A model added later: only its calls are sent
     compare(
         tmp_path,
         [MODEL_X, MODEL_Y, "openrouter/mock/model-z"],
-        router_deadline=deadline,
+        deadline=deadline,
     )
     new = provider.sent[before[0] :] + [
         k for s in provider.submissions[before[1] :] for k in s
@@ -260,12 +219,11 @@ def test_generation_failures_are_retried_on_the_next_run(tmp_path, provider):
     from feedback_forensics.router import TransportError
 
     prompts = PROMPTS[:3]
-    args = (prompts, [MODEL_X], str(tmp_path), str(tmp_path / "calls"))
-    modelgen.run_models_via_router(*args)
+    cache = dict(cache_dir=str(tmp_path / "calls"))
+    modelgen.generate(prompts, [MODEL_X], str(tmp_path), **cache)
     assert len(modelgen.load_generations(str(tmp_path), MODEL_X)) == 3
     sent = len(provider.sent)
     more = prompts + ["A prompt that fails."]
-    provider.live_errors = {key: [TransportError("bad", 400)] for key in ()}
     original = provider.send
 
     async def failing(request):
@@ -275,13 +233,36 @@ def test_generation_failures_are_retried_on_the_next_run(tmp_path, provider):
         return await original(request)
 
     provider.send = failing
-    modelgen.run_models_via_router(
-        more, [MODEL_X], str(tmp_path), str(tmp_path / "calls")
-    )
+    modelgen.generate(more, [MODEL_X], str(tmp_path), **cache)
     assert len(modelgen.load_generations(str(tmp_path), MODEL_X)) == 3
     assert len(provider.sent) == sent + 1  # only the new prompt was sent
     provider.send = original
-    modelgen.run_models_via_router(
-        more, [MODEL_X], str(tmp_path), str(tmp_path / "calls")
-    )
+    modelgen.generate(more, [MODEL_X], str(tmp_path), **cache)
     assert len(modelgen.load_generations(str(tmp_path), MODEL_X)) == 4
+
+
+def test_model_comparison_continues_when_batches_were_pending(tmp_path, provider):
+    """Batches are submitted and not waited for (`max_wait` 0): the next runs
+    collect them and go on, first with generation, then with annotation."""
+    provider.batch_delay = 3600.0  # (seconds, real time: never ends in the test)
+    kwargs = dict(deadline=25 * 60, max_wait=0)
+    with pytest.raises(AssertionError, match="reference model are still pending"):
+        compare(tmp_path, [MODEL_X], **kwargs)
+    assert [len(s) for s in provider.submissions] == [4, 4]
+
+    def finish_batches():
+        for batch in provider.batches.values():
+            batch["ready"] = 0.0
+
+    finish_batches()
+    not_annotated = compare(tmp_path, [MODEL_X], **kwargs)
+    # Generations collected, annotation calls submitted: pending
+    assert not_annotated["pending"] == ["openrouter_mock_model-x.csv"]
+    assert len(provider.submissions) == 3 and provider.sent == []
+    assert not list((tmp_path / "annotations").glob("*.json"))
+
+    finish_batches()
+    provider.batch_delay = 0.0
+    assert compare(tmp_path, [MODEL_X], **kwargs) == {"pending": [], "failed": []}
+    assert (tmp_path / "annotations" / "openrouter_mock_model-x_ap.json").exists()
+    assert len(modelgen.load_generations(str(tmp_path), MODEL_X)) == len(PROMPTS)

@@ -5,10 +5,11 @@ name: Update Model Personality Comparison Dataset
 # This workflow will check if any new model has been added
 # and the dataset needs to be updated accordingly.
 #
-# New models are generated via the OpenRouter batch API if available
-# (cheaper, but may take up to 24h). Add suffix ':nonbatch' to a model
-# to use the live API instead. Batches still pending at the end of
-# a run are picked up by the next (manually triggered) run. Partial results
+# All API calls are sent by the model-call router, which keeps every answer
+# in a call store in the dataset (ff_cache) and only sends what is missing.
+# Where it is cheapest, it uses the OpenRouter batch API (may take up to
+# 24h). Batches still pending at the end of a run are picked up by the
+# next (manually triggered) run. Partial results
 # of failed runs are saved to the 'wip' branch of the HF dataset and
 # automatically reused by the next run.
 #
@@ -153,7 +154,8 @@ jobs:
             --models ${{ env.MODELS }} \
             --reference-models ${{ env.REFERENCE_MODELS }} \
             --output-path ${{ env.VERSION_PATH }} \
-            --batch-max-wait 180 \
+            --deadline 1500 \
+            --max-wait 180 \
             --annotator-model ${{ env.ANNOTATOR_MODEL }} \
             --position-debias
 
@@ -161,7 +163,7 @@ jobs:
         id: pending
         working-directory: hf-dataset
         run: |
-          if ls ${{ env.VERSION_PATH }}/batches/*.json > /dev/null 2>&1; then
+          if [ -f ${{ env.VERSION_PATH }}/ff_cache/.router/batches.json ]; then
             echo "pending_batches=true" >> "$GITHUB_OUTPUT"
           fi
 

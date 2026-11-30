@@ -1,6 +1,8 @@
 """Tests for ff-model-comparison (stubbed generation, mock annotator API)."""
 
 import contextlib
+import dataclasses
+import json
 import shutil
 import sys
 
@@ -15,10 +17,10 @@ from feedback_forensics.data.operations import load_ap, save_ap
 from feedback_forensics.tools import ff_model_comparison
 
 PROMPTS = [f"Prompt {i}: please explain topic {i}." for i in range(4)]
-REFERENCE_MODEL = "openai/reference"
-MODEL_X = "openai/model-x"
-MODEL_Y = "openai/model-y"
-MODEL_Z = "openai/model-z"
+REFERENCE_MODEL = "openrouter/mock/reference"
+MODEL_X = "openrouter/mock/model-x"
+MODEL_Y = "openrouter/mock/model-y"
+MODEL_Z = "openrouter/mock/model-z"
 
 
 @pytest.fixture
@@ -26,8 +28,9 @@ def generations(monkeypatch):
     """Stub the generation stage (no API calls), records the generating models."""
     generating_models = []
 
-    async def run_model_on_prompts_async(prompts, model_name, output_path, **kwargs):
-        generating_models.append(model_name)
+    def generate(prompts, model_names, output_path, **kwargs):
+        generating_models.extend(model_names)
+        return []
 
     def load_generations(output_path, model_name):
         responses = [
@@ -35,9 +38,7 @@ def generations(monkeypatch):
         ]
         return pd.DataFrame({"prompt": PROMPTS, "response": responses})
 
-    monkeypatch.setattr(
-        modelgen, "run_model_on_prompts_async", run_model_on_prompts_async
-    )
+    monkeypatch.setattr(modelgen, "generate", generate)
     monkeypatch.setattr(modelgen, "load_generations", load_generations)
     return generating_models
 
@@ -69,23 +70,23 @@ def test_rerun_with_other_annotation_settings_fails_before_api_calls(
     tmp_path, mock_llm_server, generations, monkeypatch
 ):
     server = mock_llm_server()
-    compare(tmp_path, [MODEL_X], annotator_model="openai/annotator-a")
+    compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-a")
     num_requests, num_generations = len(server.requests), len(generations)
 
     with pytest.raises(ValueError, match="other annotation settings") as exc_info:
         compare(
             tmp_path,
             [MODEL_X, MODEL_Y],
-            annotator_model="openai/annotator-b",
+            annotator_model="openrouter/mock/annotator-b",
             position_debias=True,
         )
     assert (
-        "openai_model-x_ap.json: annotator_model='openai/annotator-a' (requested: "
-        "'openai/annotator-b'), position_debias=False (requested: True)"
+        "openrouter_mock_model-x_ap.json: annotator_model='openrouter/mock/annotator-a' (requested: "
+        "'openrouter/mock/annotator-b'), position_debias=False (requested: True)"
     ) in str(exc_info.value)
     assert len(server.requests) == num_requests
     assert len(generations) == num_generations
-    assert not (tmp_path / "annotations" / "openai_model-y_ap.json").exists()
+    assert not (tmp_path / "annotations" / "openrouter_mock_model-y_ap.json").exists()
 
     # CLI: error message instead of a traceback
     monkeypatch.setattr(
@@ -93,7 +94,7 @@ def test_rerun_with_other_annotation_settings_fails_before_api_calls(
         "argv",
         ["ff-model-comparison", "-p", *PROMPTS, "-o", str(tmp_path)]
         + ["-m", REFERENCE_MODEL, MODEL_X, "-r", REFERENCE_MODEL]
-        + ["--annotator-model", "openai/annotator-a", "--position-debias"],
+        + ["--annotator-model", "openrouter/mock/annotator-a", "--position-debias"],
     )
     assert ff_model_comparison.run() == 1
     assert len(server.requests) == num_requests
@@ -103,23 +104,23 @@ def test_all_existing_annotations_are_checked(tmp_path, mock_llm_server, generat
     """Also annotations of models not compared in this run (all annotation files are
     merged), and an earlier combined dataset."""
     mock_llm_server()
-    compare(tmp_path, [MODEL_X, MODEL_Y], annotator_model="openai/annotator-a")
+    compare(tmp_path, [MODEL_X, MODEL_Y], annotator_model="openrouter/mock/annotator-a")
     annotations_dir = tmp_path / "annotations"
 
     with pytest.raises(ValueError, match="other annotation settings") as exc_info:
-        compare(tmp_path, [MODEL_X], annotator_model="openai/annotator-b")
+        compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-b")
     for name in (
         "combined_ap.json",
-        "openai_model-x_ap.json",
-        "openai_model-y_ap.json",
+        "openrouter_mock_model-x_ap.json",
+        "openrouter_mock_model-y_ap.json",
     ):
         assert f"{annotations_dir / name}: annotator_model=" in str(exc_info.value)
 
     # Only the combined dataset is left over
-    (annotations_dir / "openai_model-x_ap.json").unlink()
-    (annotations_dir / "openai_model-y_ap.json").unlink()
+    (annotations_dir / "openrouter_mock_model-x_ap.json").unlink()
+    (annotations_dir / "openrouter_mock_model-y_ap.json").unlink()
     with pytest.raises(ValueError, match="other annotation settings") as exc_info:
-        compare(tmp_path, [MODEL_X], annotator_model="openai/annotator-b")
+        compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-b")
     assert f"{annotations_dir / 'combined_ap.json'}: " in str(exc_info.value)
 
 
@@ -127,7 +128,10 @@ def test_rerun_with_same_settings_reuses_annotations(
     tmp_path, mock_llm_server, generations
 ):
     server = mock_llm_server()
-    settings = {"annotator_model": "openai/annotator-a", "position_debias": True}
+    settings = {
+        "annotator_model": "openrouter/mock/annotator-a",
+        "position_debias": True,
+    }
     compare(tmp_path, [MODEL_X], **settings)
     server.reset()
 
@@ -147,7 +151,10 @@ def test_rerun_with_same_settings_reuses_annotations(
 
     # API usage of each annotation file (both orders per comparison) and in total
     usage_per_file = combined["metadata"]["annotation_usage_per_file"]
-    assert list(usage_per_file) == ["openai_model-x_ap.json", "openai_model-y_ap.json"]
+    assert list(usage_per_file) == [
+        "openrouter_mock_model-x_ap.json",
+        "openrouter_mock_model-y_ap.json",
+    ]
     for name, usage in usage_per_file.items():
         assert usage["num_calls"] == 2 * len(PROMPTS)
         file_ap = load_ap(tmp_path / "annotations" / name)
@@ -162,13 +169,13 @@ def test_earlier_combined_dataset_is_not_merged(tmp_path, mock_llm_server, gener
     """Its votes could be outdated (e.g. of a deleted annotation file) and would take
     precedence over the annotation files' votes when merged first."""
     mock_llm_server()
-    compare(tmp_path, [MODEL_X], annotator_model="openai/annotator-a")
+    compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-a")
     combined_path = tmp_path / "annotations" / "combined_ap.json"
     outdated = load_ap(combined_path)
     outdated["comparisons"].append({**outdated["comparisons"][0], "id": "outdated"})
     save_ap(outdated, combined_path)
 
-    compare(tmp_path, [MODEL_X], annotator_model="openai/annotator-a")
+    compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-a")
     combined = load_ap(combined_path)
     assert "outdated" not in {c["id"] for c in combined["comparisons"]}
     assert len(combined["comparisons"]) == len(PROMPTS)
@@ -191,22 +198,24 @@ def test_annotations_with_unparsable_responses_saved_and_reported(
     monkeypatch.setattr(
         server, "_handle", lambda body: unparsable_response(handle, body)
     )
-    annotation_path = tmp_path / "annotations" / "openai_model-x_ap.json"
+    annotation_path = tmp_path / "annotations" / "openrouter_mock_model-x_ap.json"
 
     with log_warnings() as warnings:
-        compare(tmp_path, [MODEL_X], annotator_model="openai/annotator-a")
+        compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-a")
+    # (each request was asked twice: once more after the unparsable response)
     assert any(
-        f"{len(PROMPTS)} had an unparsable response" in w
+        f"{2 * len(PROMPTS)} had an unparsable response" in w
         and f"delete {annotation_path} and re-run" in w
         for w in warnings
     )
+    assert len(server.requests) == 2 * len(PROMPTS)
 
     monkeypatch.setattr(server, "_handle", handle)  # parsable responses again
     server.reset()
-    compare(tmp_path, [MODEL_X], annotator_model="openai/annotator-a")
+    compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-a")
     assert server.requests == []  # reused
     annotation_path.unlink()
-    compare(tmp_path, [MODEL_X], annotator_model="openai/annotator-a")
+    compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-a")
     assert len(server.requests) == len(PROMPTS)  # unparsable calls repeated
 
 
@@ -224,7 +233,7 @@ def test_out_of_credits_stops_annotation_without_saving(
     and reused (never annotated again) by later runs."""
     server = mock_llm_server()
     handle = server._handle
-    num_ok = len(PROMPTS) + 1  # credits run out while annotating the second file
+    num_ok = len(PROMPTS) + 1
     num_calls = []
 
     def out_of_credits(body):
@@ -234,48 +243,48 @@ def test_out_of_credits_stops_annotation_without_saving(
         return 402, {"error": {"message": "Insufficient credits", "code": 402}}
 
     monkeypatch.setattr(server, "_handle", out_of_credits)
+    policy = ff_model_comparison.router_policy
     monkeypatch.setattr(  # one call at a time: exactly one is rejected
         ff_model_comparison,
-        "annotate_dataset",
-        lambda **kwargs: annotate_dataset(**kwargs, max_concurrent_tasks=1),
+        "router_policy",
+        lambda *args: dataclasses.replace(policy(*args), max_concurrency=1),
     )
     annotations_dir = tmp_path / "annotations"
     models = [MODEL_X, MODEL_Y, MODEL_Z]
-    args = {"annotator_model": "openai/annotator-a"}
+    args = {"annotator_model": "openrouter/mock/annotator-a"}
 
     with pytest.raises(
         ff_model_comparison.AnnotationFailedError, match="were not saved"
     ) as exc_info:
         compare(tmp_path, models, **args)
 
-    # Stopped at the first rejected call: no calls for the third file
+    # Stopped at the first rejected call
     assert len(num_calls) == num_ok + 1
-    first, second = list(dict.fromkeys(num_calls))
-    (third,) = set(models) - {first, second}
-    # Only the complete file was saved, the others are listed in the error
-    saved = f"{first.replace('/', '_')}_ap.json"
-    assert [p.name for p in annotations_dir.glob("*.json")] == [saved]
+    # Only complete files were saved (the calls of all files are sent together,
+    # so none may be), the others are listed in the error
+    saved = {p.name for p in annotations_dir.glob("*.json")}
+    assert len(saved) < 3 and "combined_ap.json" not in saved
     message = str(exc_info.value)
-    assert saved not in message
-    assert (
-        f"{annotations_dir / (second.replace('/', '_') + '_ap.json')}: stopped by "
-        "API key or account error (HTTP 402)"
-    ) in message
-    assert (
-        f"{annotations_dir / (third.replace('/', '_') + '_ap.json')}: not annotated"
-    ) in message
+    for model in models:
+        name = f"{model.replace('/', '_')}_ap.json"
+        listed = (
+            f"{annotations_dir / name}: stopped by API key or account error (HTTP 402)"
+        ) in message
+        assert listed != (name in saved)
 
-    # Next run (credits added): only the missing calls are made
+    # Next run (credits added): the calls answered before are not made again
+    answered = [json.dumps(body["messages"]) for body in server.requests]
     monkeypatch.setattr(server, "_handle", handle)
     server.reset()
     compare(tmp_path, models, **args)
-    assert len(server.requests) == 3 * len(PROMPTS) - num_ok
+    repeated = [json.dumps(body["messages"]) for body in server.requests]
+    assert 3 * len(PROMPTS) - num_ok <= len(set(repeated)) < 3 * len(PROMPTS)
+    # (only answers without valid vote are asked again)
+    assert len(set(repeated) & set(answered)) <= 2
     combined = load_ap(annotations_dir / "combined_ap.json")
     assert {c["response_a"]["model"] for c in combined["comparisons"]} == set(models)
-    # All calls behind the saved annotations succeeded, except the rejected one
     usage = combined["metadata"]["annotation_usage"]
-    assert usage["num_calls"] == 3 * len(PROMPTS) + 1
-    assert usage["num_failed_calls"] == 1
+    assert usage["num_calls"] >= 3 * len(PROMPTS)
 
 
 def test_out_of_credits_cli_fails(tmp_path, mock_llm_server, generations, monkeypatch):
@@ -292,7 +301,7 @@ def test_out_of_credits_cli_fails(tmp_path, mock_llm_server, generations, monkey
         "argv",
         ["ff-model-comparison", "-p", *PROMPTS, "-o", str(tmp_path)]
         + ["-m", REFERENCE_MODEL, MODEL_X, "-r", REFERENCE_MODEL]
-        + ["--annotator-model", "openai/annotator-a", "--position-debias"],
+        + ["--annotator-model", "openrouter/mock/annotator-a", "--position-debias"],
     )
     assert ff_model_comparison.run() == 1
     assert not list((tmp_path / "annotations").glob("*.json"))
@@ -315,18 +324,17 @@ def test_annotations_with_failed_calls_not_saved(
     monkeypatch.setattr(server, "_handle", fail_one_call_of_model_y)
     annotations_dir = tmp_path / "annotations"
     models = [MODEL_X, MODEL_Y, MODEL_Z]
-    args = {"annotator_model": "openai/annotator-a"}
+    args = {"annotator_model": "openrouter/mock/annotator-a"}
 
     with pytest.raises(ff_model_comparison.AnnotationFailedError) as exc_info:
         compare(tmp_path, models, **args)
     assert (
-        f"{annotations_dir / 'openai_model-y_ap.json'}: 1 of {len(PROMPTS)} API calls "
-        "failed"
+        f"{annotations_dir / 'openrouter_mock_model-y_ap.json'}: 1 requests got no answer"
     ) in str(exc_info.value)
     assert "model-x" not in str(exc_info.value)
     assert sorted(p.name for p in annotations_dir.glob("*.json")) == [
-        "openai_model-x_ap.json",
-        "openai_model-z_ap.json",
+        "openrouter_mock_model-x_ap.json",
+        "openrouter_mock_model-z_ap.json",
     ]
 
     # Next run: only calls of this file are repeated, and only those without a
@@ -336,8 +344,10 @@ def test_annotations_with_failed_calls_not_saved(
     compare(tmp_path, models, **args)
     assert {annotated_model(body) for body in server.requests} == {MODEL_Y}
     assert any("Prompt 2" in str(body["messages"]) for body in server.requests)
-    assert len(server.requests) < len(PROMPTS)
-    assert (annotations_dir / "openai_model-y_ap.json").exists()
+    assert len({json.dumps(body["messages"]) for body in server.requests}) < len(
+        PROMPTS
+    )
+    assert (annotations_dir / "openrouter_mock_model-y_ap.json").exists()
     assert (annotations_dir / "combined_ap.json").exists()
 
 
@@ -345,11 +355,13 @@ def make_icai_era_annotations(output_path, server, monkeypatch) -> None:
     """Annotation files (of MODEL_X and MODEL_Y) as created by the former ICAI-based
     pipeline: without `metadata.annotation`. The default annotator (an openrouter/
     model) uses the mock API too."""
-    compare(output_path, [MODEL_X, MODEL_Y], annotator_model="openai/annotator-a")
+    compare(
+        output_path, [MODEL_X, MODEL_Y], annotator_model="openrouter/mock/annotator-a"
+    )
     for path in (output_path / "annotations").glob("*.json"):
         ap = load_ap(path)
         del ap["metadata"]["annotation"]
-        if path.name == "openai_model-y_ap.json":
+        if path.name == "openrouter_mock_model-y_ap.json":
             ap["metadata"]["annotation"] = None  # also no information
         save_ap(ap, path)
     shutil.rmtree(output_path / "tmp")  # as in the workflow
@@ -377,7 +389,9 @@ def test_icai_era_annotations_reused_with_default_settings(
     with log_warnings() as warnings:
         compare(tmp_path, [MODEL_X, MODEL_Y, MODEL_Z])
     # Only the new model's comparisons were annotated
-    assert len(server.requests) == len(PROMPTS)
+    # (answers without valid vote are asked again, once)
+    distinct = {json.dumps(r["messages"]) for r in server.requests}
+    assert len(distinct) == len(PROMPTS) <= len(server.requests)
     assert {r["model"] for r in server.requests} == {"google/gemini-2.5-flash"}
     assert not [w for w in warnings if "annotation settings" in w]  # when merging
     combined = load_ap(tmp_path / "annotations" / "combined_ap.json")
@@ -399,7 +413,7 @@ def test_icai_era_annotations_reused_with_default_settings(
 
 @pytest.mark.parametrize(
     "settings",
-    [{"position_debias": True}, {"annotator_model": "openai/annotator-b"}],
+    [{"position_debias": True}, {"annotator_model": "openrouter/mock/annotator-b"}],
     ids=["position_debias", "annotator_model"],
 )
 def test_icai_era_annotations_with_other_settings_fail_before_api_calls(
@@ -415,10 +429,10 @@ def test_icai_era_annotations_with_other_settings_fail_before_api_calls(
         compare(tmp_path, [MODEL_X, MODEL_Y, MODEL_Z], **settings)
     for name in (
         "combined_ap.json",
-        "openai_model-x_ap.json",
-        "openai_model-y_ap.json",
+        "openrouter_mock_model-x_ap.json",
+        "openrouter_mock_model-y_ap.json",
     ):
         assert f"{tmp_path / 'annotations' / name}: " in str(exc_info.value)
     assert server.requests == []
     assert len(generations) == num_generations
-    assert not (tmp_path / "annotations" / "openai_model-z_ap.json").exists()
+    assert not (tmp_path / "annotations" / "openrouter_mock_model-z_ap.json").exists()

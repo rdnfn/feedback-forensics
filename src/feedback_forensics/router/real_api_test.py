@@ -220,7 +220,6 @@ def test_generation_and_annotation_pipeline(tmp_path):
         reference_models=[MODEL],
         output_path=str(tmp_path),
         annotator_model=MODEL,
-        router_store=str(tmp_path / "calls"),
     )
     assert ff_model_comparison.compare_models(**kwargs) == {"pending": [], "failed": []}
     for model in (MODEL, other):
@@ -243,12 +242,12 @@ def test_generation_and_annotation_pipeline(tmp_path):
     assert 0 < usage["cost_usd"] < 0.02
     lines = sum(
         len(f.read_text().splitlines())
-        for f in (tmp_path / "calls").rglob("*.jsonl")
-        if f.relative_to(tmp_path / "calls").parts[0] in ("generation", "annotation")
+        for f in (tmp_path / "ff_cache").rglob("*.jsonl")
+        if f.relative_to(tmp_path / "ff_cache").parts[0] in ("generation", "annotation")
     )
     assert lines == 6  # four generations, two annotation calls
 
     # Running again makes no call
-    state = (tmp_path / "calls" / ".router" / "state.jsonl").read_text()
+    state = (tmp_path / "ff_cache" / ".router" / "state.jsonl").read_text()
     ff_model_comparison.compare_models(**kwargs)
-    assert (tmp_path / "calls" / ".router" / "state.jsonl").read_text() == state
+    assert (tmp_path / "ff_cache" / ".router" / "state.jsonl").read_text() == state

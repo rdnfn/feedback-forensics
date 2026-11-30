@@ -138,9 +138,11 @@ class Policy:
     """What the caller needs from a run.
 
     Args:
-        deadline: How long the run may take. None: results are needed now, so
-            nothing is sent in batches. A run also stops waiting for pending
-            batches after this time (running again continues).
+        deadline: When the results are needed (from the start of the run).
+            None: now, so nothing is sent in batches.
+        max_wait: How long the run waits for batches (default: until the
+            deadline). Batches still pending then are collected by a later run
+            (e.g. 0: submit them and return).
         budget_usd: Stop sending once this run's spending (reported cost of
             finished calls plus the estimated cost of calls under way) would
             exceed it. None: no limit.
@@ -156,6 +158,7 @@ class Policy:
     """
 
     deadline: timedelta | None = None
+    max_wait: timedelta | None = None
     budget_usd: float | None = None
     max_concurrency: int = 50
     retries: int = 1

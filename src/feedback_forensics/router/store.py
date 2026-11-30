@@ -40,10 +40,11 @@ failures/<task>/...          attempts without usable answer, in files named
 `<task>` and `<group>` are chosen by the caller (`Router.add(calls, task=...,
 group=...)`), `<model>` is the model of the call. In file names, every run of
 characters other than letters, digits, `.`, `_` and `-` is replaced by `_`.
-A directory `.router/` may also be present: working state of the router (pending
-batches, the plan of an unfinished run, a log of call states). It holds no
-answers and is left out of the repository (`.gitignore`). `.gitattributes` marks
-the JSON Lines files for git LFS.
+A directory `.router/` may also be present: working state of the router. It
+holds no answers. The batches under way and the plan of an unfinished run are
+kept in the repository, so that a run can be continued from another clone; the
+lock and the log of call states are left out (`.gitignore`). `.gitattributes`
+marks the JSON Lines files for git LFS.
 
 ## Pieces (`pieces/part-*.jsonl`)
 
@@ -185,8 +186,10 @@ class Store:
         for name, content in (
             ("README.md", STORE_README),
             # For a store kept in a git repository (e.g. of a Hugging Face
-            # dataset): working state stays local, large files go to LFS
-            (".gitignore", ".router/\n"),
+            # dataset): large files go to LFS. Of the working state, the
+            # batches under way and the plan are kept (another machine can
+            # then continue), the lock and the log of call states are not.
+            (".gitignore", ".router/lock\n.router/state.jsonl\n"),
             (".gitattributes", "*.jsonl filter=lfs diff=lfs merge=lfs -text\n"),
         ):
             if not (self.path / name).exists():

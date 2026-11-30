@@ -1,5 +1,7 @@
-"""Access to language models.
+"""Access to language models (OpenRouter only).
 
-- `main`: chat models of all providers (`get_model`), used for live calls.
+- `main`: model names, HTTP client.
 - `openrouter`: OpenRouter API beyond chat completions (model list, batches).
+
+Calls are sent by the model-call router (`feedback_forensics.router`).
 """

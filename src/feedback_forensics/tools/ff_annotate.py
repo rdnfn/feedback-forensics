@@ -10,14 +10,13 @@ from feedback_forensics.annotation import (
     PromptDataError,
     annotate_dataset,
 )
-from feedback_forensics.annotation.batch import BatchError, BatchPendingError
+from feedback_forensics.annotation.voting import AnnotationPendingError
 from feedback_forensics.annotation.pipeline import default_output_dir
 from feedback_forensics.annotation.principles import get_default_principles
 from feedback_forensics.models.main import check_model_settings
-from feedback_forensics.models.openrouter import check_batch_model
 
 DEFAULT_ANNOTATOR_MODEL = "openrouter/google/gemini-2.5-flash"
-EXIT_CODE_BATCH_PENDING = 3
+EXIT_CODE_PENDING = 3
 
 __all__ = ["run", "get_default_principles"]
 
@@ -162,43 +161,44 @@ def get_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
-        "--batch",
-        action="store_true",
-        help=(
-            "Annotate via OpenRouter's batch API: at reduced price, but results may "
-            "take up to 24 hours (openrouter/ models with a batch variant only). If "
-            "the batch is still pending after --batch-max-wait, the command exits "
-            f"with code {EXIT_CODE_BATCH_PENDING}: re-run it with the same "
-            "--output-dir and settings to collect the results."
-        ),
-    )
-    parser.add_argument(
-        "--batch-max-wait",
-        type=non_negative_float,
-        default=24 * 60,
-        help=(
-            "Minutes to wait for the results of --batch (default: 1440). "
-            "0: only submit the batch, or collect it if it has completed."
-        ),
-    )
-    parser.add_argument(
-        "--router-store",
+        "--cache-dir",
         default=None,
         help=(
-            "Send the requests through the model-call router, which reuses stored "
-            "answers, orders requests so that the provider's prompt cache is hit, "
-            "and uses batches if --router-deadline leaves time: directory of its "
-            "call store (openrouter/ models only; instead of --batch)."
+            "Directory of the call store, in which the annotator's answers are "
+            "kept (default: ff_cache in the current directory). Re-running "
+            "reuses them: only requests without usable answer are sent again. "
+            "The directory can be kept in a git repository."
         ),
     )
     parser.add_argument(
-        "--router-deadline",
+        "--cache-seed",
+        type=int,
+        default=1,
+        help=(
+            "Answers are reused for the same prompt, model, settings and cache "
+            "seed (default: 1). To ask the same requests again and keep both "
+            "answers, use another seed."
+        ),
+    )
+    parser.add_argument(
+        "--deadline",
         type=non_negative_float,
         default=None,
         help=(
-            "Minutes the router may take (default: results are needed now, no "
-            "batches). If batches are still pending afterwards, re-run with the "
-            "same settings to collect them."
+            "Minutes the annotation may take (default: results are needed now). "
+            "With time for it (about a day, e.g. 1500), OpenRouter's batch API "
+            "is used where that is cheapest. If requests are still in batches "
+            f"afterwards, the command exits with code {EXIT_CODE_PENDING}: "
+            "re-run it with the same settings to collect the results."
+        ),
+    )
+    parser.add_argument(
+        "--max-wait",
+        type=non_negative_float,
+        default=None,
+        help=(
+            "Minutes this run waits for batches (default: until --deadline). "
+            "0: only submit them, or collect those that have completed."
         ),
     )
     return parser
@@ -210,8 +210,6 @@ def run(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         check_model_settings(args.model, args.reasoning_effort)
-        if args.batch:
-            check_batch_model(args.model)
     except ValueError as e:
         parser.error(str(e))
 
@@ -225,7 +223,7 @@ def run(argv: list[str] | None = None) -> int:
         logger.error("No principles to annotate with. Set --principles(-version).")
         return 1
 
-    # Set here (not by annotate_dataset), to tell how to resume a pending batch
+    # Set here (not by annotate_dataset), to tell how to resume pending batches
     output_dir = args.output_dir or str(default_output_dir())
     try:
         annotate_dataset(
@@ -238,25 +236,22 @@ def run(argv: list[str] | None = None) -> int:
             max_output_tokens=args.max_output_tokens,
             reasoning_effort=args.reasoning_effort,
             log_api_calls=args.log_api_calls,
-            batch=args.batch,
-            batch_max_wait=args.batch_max_wait,
             without_separate_prompt=args.without_separate_prompt,
-            router_store=args.router_store,
-            router_deadline=args.router_deadline,
+            cache_dir=args.cache_dir,
+            cache_seed=args.cache_seed,
+            deadline=args.deadline,
+            max_wait=args.max_wait,
         )
     except (AnnotatorAccountError, PromptDataError) as e:
         # Message states the problem and how to continue: shown without traceback
         logger.error(str(e))
         return 1
-    except BatchPendingError as e:
+    except AnnotationPendingError as e:
         logger.warning(
             f"{e}\nTo collect the results, re-run this command later with "
             f"--output-dir {output_dir}"
         )
-        return EXIT_CODE_BATCH_PENDING
-    except BatchError as e:
-        logger.error(f"{e} (output directory: {output_dir})")
-        return 1
+        return EXIT_CODE_PENDING
     return 0
 
 

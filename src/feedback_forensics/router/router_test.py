@@ -1072,3 +1072,18 @@ def test_custom_strategy_cannot_send_batches_without_deadline(tmp_path):
         assert fake.submissions == []
     finally:
         del STRATEGIES["all_batch"]
+
+
+def test_max_wait_is_separate_from_the_deadline(tmp_path):
+    """The deadline says when results are needed (so whether batches are an
+    option), `max_wait` how long this run waits for them."""
+    calls = make_calls(groups=1, per_group=3)
+    router, fake = make_router(tmp_path, strategy="batch", batch_delay=2 * HOUR)
+    keys = router.add(calls)
+    report = run(router, max_wait=timedelta(0), **LATER)
+    # Submitted, not waited for
+    assert len(report.pending) == 3 and fake.polls <= 1
+    report = run(router, start=HOUR, max_wait=timedelta(minutes=30), **LATER)
+    assert len(report.pending) == 3 and len(fake.submissions) == 1
+    report = run(router, start=3 * HOUR, max_wait=timedelta(0), **LATER)
+    assert report.complete and all(r.ok for r in router.collect(keys).values())

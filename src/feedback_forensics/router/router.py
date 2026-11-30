@@ -433,9 +433,10 @@ class _Run:
     async def execute(self) -> RunReport:
         policy, queue = self.policy, self.queue
         loop = asyncio.get_running_loop()
-        end = None
+        end = None  # until when the run waits for batches
         if policy.deadline is not None:
-            end = loop.time() + policy.deadline.total_seconds()
+            wait = policy.deadline if policy.max_wait is None else policy.max_wait
+            end = loop.time() + wait.total_seconds()
 
         reused = sum(self.router._answered(call, policy) for call in queue.values())
         # Results of batches that ended since the last run
@@ -835,7 +836,7 @@ class _Run:
                 body = await self.transport.send(self._request(step))
                 parsed = parse_completion(body)
             except AccountError as e:
-                self._log(key, "failed", lane=LIVE, error=str(e))
+                self._fail(step, LIVE, "error", error=f"{type(e).__name__}: {e}")
                 if self.account_error is None:
                     self.account_error = e
                     self.stopped = f"API key or account rejected: {e}"

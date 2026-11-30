@@ -1,16 +1,17 @@
-"""Annotation through the model-call router (`feedback_forensics.router`).
+"""Sending the requests of an annotation through the model-call router
+(`feedback_forensics.router`).
 
-With `VotingConfig.router_store`, the requests of an annotation are queued in
-the router, which answers them from its call store, orders them so that the
-provider's prompt cache is hit, and uses batches if there is time
-(`VotingConfig.router_deadline`). The call store takes the place of the vote
-cache: answers are stored as received, and votes are parsed from them each time.
+The requests are queued in the router, which answers them from its call store,
+orders them so that the provider's prompt cache is hit, and uses batches if
+there is time (`VotingConfig.deadline`). Answers are stored as received, and
+votes are parsed from them each time.
 
 To annotate several datasets, queue all of them first (`queue_requests`) and
 run the router once: it then sees what their requests share. Annotating each
-dataset afterwards with the same store finds its answers there.
+dataset afterwards with the same call store finds its answers there.
 """
 
+import json
 from datetime import timedelta
 
 from loguru import logger
@@ -18,6 +19,7 @@ from loguru import logger
 from feedback_forensics.annotation.usage import UsageTracker
 from feedback_forensics.annotation.voting import (
     INVALID_VOTE,
+    AnnotationPendingError,
     AnnotatorAccountError,
     VotingConfig,
     _VoteRequest,
@@ -26,6 +28,7 @@ from feedback_forensics.annotation.voting import (
 )
 from feedback_forensics.router import AccountError, Policy, Result, Router
 from feedback_forensics.router.adapters import call_from_vote_request
+from feedback_forensics.router.store import DEFAULT_STORE
 
 TASK = "annotation"
 
@@ -37,9 +40,17 @@ class _NoCount:
         pass
 
 
+def open_router(config: VotingConfig) -> Router:
+    """The router of an annotation (on its call store, with the profile of the
+    annotator model)."""
+    return Router.for_models(
+        config.cache_dir or DEFAULT_STORE, [config.model], strategy=config.strategy
+    )
+
+
 def router_policy(config: VotingConfig, requests_by_key: dict) -> Policy:
-    """The policy of an annotation: an answer is usable if it has a valid vote
-    (others are asked again, as invalid votes are when a run is resumed)."""
+    """The policy of an annotation: an answer is usable if it has a valid vote.
+    Others are asked again, once in a run (and again by later runs)."""
 
     def accept(result: Result) -> bool:
         request = requests_by_key.get(result.key)
@@ -50,11 +61,14 @@ def router_policy(config: VotingConfig, requests_by_key: dict) -> Policy:
         )
         return any(v != INVALID_VOTE for v in vote.values())
 
-    deadline = config.router_deadline
+    deadline, max_wait = config.deadline, config.max_wait
     return Policy(
         deadline=timedelta(minutes=deadline) if deadline is not None else None,
+        max_wait=timedelta(minutes=max_wait) if max_wait is not None else None,
         max_concurrency=config.max_concurrent_tasks,
         accept=accept,
+        # (a budget of nothing: no call is sent)
+        budget_usd=None if config.send else 0.0,
     )
 
 
@@ -63,12 +77,12 @@ def queue_requests(
 ) -> dict[str, _VoteRequest]:
     """Queue the requests of an annotation in a router. Returns them by the key
     of their call. Answers are stored under
-    `annotation/<annotator>/<config.router_group>.jsonl`."""
+    `annotation/<annotator>/<config.cache_group>.jsonl`."""
     by_key = {}
     for request in requests:
         call = call_from_vote_request(request, config)
         by_key[call.key] = request
-        router.add([call], task=TASK, group=config.router_group)
+        router.add([call], task=TASK, group=config.cache_group)
     return by_key
 
 
@@ -79,27 +93,25 @@ async def get_votes_via_router(
 
     Raises:
         AnnotatorAccountError: The API rejected the API key or account.
-        BatchPendingError: Batches are still pending after
-            `config.router_deadline`: run again to collect them.
+        AnnotationPendingError: Requests are in batches that are still pending
+            after `config.deadline`: run again to collect them.
     """
-    from feedback_forensics.annotation.batch import BatchPendingError
-
-    router = Router.for_models(
-        config.router_store, [config.model], strategy=config.router_strategy
-    )
+    router = open_router(config)
     by_key = queue_requests(router, requests, config)
     try:
         report = await router.arun(router_policy(config, by_key))
     except AccountError as e:
         raise AnnotatorAccountError(
-            f"The API of annotator {config.model} rejected the API key or account: "
-            f"{e}. Answers received so far are kept in the call store "
-            f"({config.router_store}): fix the key or account, then re-run.",
+            f"The API of annotator {config.model} rejected the API key or account "
+            f"(e.g. no credits left, spending limit of the key reached, or invalid "
+            f"key): {e}. Annotation stopped. Answers received so far are kept in "
+            f"the call store ({router.store.path}): fix the API key or account "
+            "(e.g. add credits), then re-run to continue.",
             status_code=e.status_code or 401,
         ) from e
     logger.info(f"Router: {report}")
     if report.pending:
-        raise BatchPendingError(
+        raise AnnotationPendingError(
             f"{len(report.pending)} annotation requests for {config.model} are in "
             "batches that are still pending. Re-run later with the same settings "
             "to collect the results (nothing is submitted again)."
@@ -107,25 +119,54 @@ async def get_votes_via_router(
 
     hashed_votes = {}
     results = router.collect(by_key)
-    # The usage of every answer is logged once per output directory, also of
-    # answers already in the call store (e.g. obtained by a run of the router
-    # for several datasets at once): it is the usage of these annotations
+    # The usage of every answer and failed attempt is logged once per output
+    # directory, also of those already in the call store (e.g. obtained by a
+    # run of the router for several datasets at once): it is the usage of
+    # these annotations
     logged = _logged_call_ids(usage_tracker)
     for key, request in by_key.items():
         result = results[key]
-        if result.text is None:
-            # No answer (failed after retries, or not sent, e.g. budget)
-            usage_tracker.record(config.model, error=RuntimeError(result.error))
+        for failure in router.store.failures(key):
+            call_id = f"{key}:{failure['created']}"
+            if call_id in logged:
+                continue
+            if failure["reason"] == "rejected":
+                # An answer without valid vote: a call that succeeded
+                usage_tracker.record(
+                    config.model,
+                    response=_as_completion(failure),
+                    messages=request.messages if usage_tracker.log_content else None,
+                    call_id=call_id,
+                    route=failure["route"],
+                    rejected=True,
+                )
+                usage_tracker.record_unparsable_response()
+            else:
+                usage_tracker.record(
+                    config.model,
+                    error=RuntimeError(failure["error"]),
+                    call_id=call_id,
+                    route=failure["route"],
+                )
+        if not result.ok:
+            # No usable answer (failed or rejected after retries, or not sent)
+            if not router.store.failures(key):
+                usage_tracker.record(config.model, error=RuntimeError(result.error))
+            if result.text is None:
+                usage_tracker.record_request_without_answer()
+                logger.error(f"No answer for an annotation request: {result.error}")
             vote = {}
         else:
             if key not in logged:
+                record = router.store.record(key)
                 usage_tracker.record(
                     config.model,
-                    response=_as_completion(result),
+                    response=_as_completion(record),
+                    messages=request.messages if usage_tracker.log_content else None,
                     call_id=key,
                     num_principles=len(request.principles),
                     flipped=request.flipped,
-                    route=result.route,
+                    route=record["route"],
                 )
                 warn_if_incomplete(result.finish_reason)
             vote = parse_vote_response(
@@ -138,8 +179,6 @@ async def get_votes_via_router(
 
 def _logged_call_ids(usage_tracker: UsageTracker) -> set:
     """Ids of the calls whose result is in the log file of the tracker."""
-    import json
-
     ids = set()
     if usage_tracker.log_path is None or not usage_tracker.log_path.exists():
         return ids
@@ -149,25 +188,28 @@ def _logged_call_ids(usage_tracker: UsageTracker) -> set:
                 entry = json.loads(line)
             except ValueError:
                 continue
-            if entry.get("success") and entry.get("call_id"):
+            if not entry.get("started") and entry.get("call_id"):
                 ids.add(entry["call_id"])
     return ids
 
 
-def _as_completion(result: Result) -> dict:
-    """A result as a chat completion (as the usage log reads them)."""
-    usage = result.usage
+def _as_completion(record: dict) -> dict:
+    """A line of the call store (an answer or a failed attempt) as a chat
+    completion, as the usage log reads them."""
+    usage = record["usage"]
     return {
         "choices": [
             {
-                "message": {"role": "assistant", "content": result.text},
-                "finish_reason": result.finish_reason,
+                "message": {"role": "assistant", "content": record["text"]},
+                "finish_reason": record["finish_reason"],
             }
         ],
         "usage": {
-            "prompt_tokens": usage.input_tokens,
-            "completion_tokens": usage.output_tokens,
-            "completion_tokens_details": {"reasoning_tokens": usage.reasoning_tokens},
-            "cost": usage.cost_usd,
+            "prompt_tokens": usage["input_tokens"],
+            "completion_tokens": usage["output_tokens"],
+            "completion_tokens_details": {
+                "reasoning_tokens": usage["reasoning_tokens"]
+            },
+            "cost": usage["cost_usd"],
         },
     }
