@@ -170,8 +170,7 @@
           "venue": "TechCrunch, 2025"
         }
       ],
-      "origin": "v1",
-      "note": "New 'Emoji markers' is a sub-case of this."
+      "origin": "v1"
     },
     {
       "name": "Mathematical notation",
@@ -535,8 +534,7 @@
           "venue": "arXiv, 2025"
         }
       ],
-      "origin": "new",
-      "note": "Close to 'Filler emphasis'; here the claim of importance stands alone, there it prefixes a statement."
+      "origin": "new"
     },
     {
       "name": "Gotcha framing",
@@ -595,8 +593,7 @@
           "venue": "Hacker News thread"
         }
       ],
-      "origin": "new",
-      "note": "Removed \"crucially\" from the examples: it signals importance, which is 'Filler emphasis'."
+      "origin": "new"
     },
     {
       "name": "Superlatives",
