@@ -6,11 +6,15 @@ ICAI-era annotations depend on them. They were computed with (and are identical 
 need inverse-cai. Never update a golden value to make a test pass.
 """
 
+import json
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
 from feedback_forensics.data.ap_format import (
     DEFAULT_ANNOTATOR_DESCRIPTION,
+    check_annotated_pairs,
     create_annotated_pairs,
     hash_comparison,
     hash_string,
@@ -102,25 +106,27 @@ def test_create_annotated_pairs_ids_golden_values():
         comparison_votes={0: {0: True, 1: None}, 1: {0: False, 1: "invalid"}},
     )
 
-    assert ap["metadata"]["default_annotator"] == "ba751e7b"
+    # Annotator ids are readable (format 2.1; hashes up to 2.0)
+    assert ap["metadata"]["version"] == "2.1"
+    assert ap["metadata"]["default_annotator"] == "preferred_text"
     assert {
         annotator_id: annotator.get("name") or annotator["description"]
         for annotator_id, annotator in ap["annotators"].items()
     } == {
-        "ba751e7b": "preferred_text",
-        "bf731c7f": "Select the response that is more concise",
-        "2e2d4304": "Select the response that is more polite",
-        "5a47042f": "human_label",
+        "preferred_text": "preferred_text",
+        "is-more-concise": "Select the response that is more concise",
+        "is-more-polite": "Select the response that is more polite",
+        "human_label": "human_label",
     }
     assert [comparison["id"] for comparison in ap["comparisons"]] == [
         "6a90b9a0",
         "ff47a8b9",
     ]
     assert ap["comparisons"][1]["annotations"] == {
-        "ba751e7b": {"pref": "b"},
-        "bf731c7f": {"pref": "a"},
-        "2e2d4304": {"pref": None, "no_pref_reason": "invalid"},
-        "5a47042f": {"pref": "text_b"},
+        "preferred_text": {"pref": "b"},
+        "is-more-concise": {"pref": "a"},
+        "is-more-polite": {"pref": None, "no_pref_reason": "invalid"},
+        "human_label": {"pref": "text_b"},
     }
 
 
@@ -148,3 +154,336 @@ def test_create_annotated_pairs_ids_of_loaded_data_golden_values(tmp_path):
         "c9774be1",
     ]
     assert ap["comparisons"][1]["response_b"] == {"text": "Hello 🎭", "model": "nan"}
+
+
+EXAMPLE_PATH = Path(__file__).parent / "annotated_pairs_example_v2_1.jsonc"
+
+
+def load_example() -> dict:
+    """The canonical example of the AnnotatedPairs format (without comments)."""
+    lines = EXAMPLE_PATH.read_text(encoding="utf-8").splitlines()
+    return json.loads("\n".join(l for l in lines if not l.strip().startswith("//")))
+
+
+def test_canonical_example_is_what_is_written():
+    """`create_annotated_pairs` writes the canonical example of the format, given
+    its content: an annotation with the "v2" prompt in both response orders."""
+    from feedback_forensics.data.ap_format import check_annotated_pairs
+
+    example = load_example()
+    assert check_annotated_pairs(example) == []
+    (comparison,) = example["comparisons"]
+    (config_name,) = example["metadata"]["annotation_configs"]
+    warmth, follow_up = (
+        annotator
+        for annotator in example["annotators"].values()
+        if annotator["type"] == "principle"
+    )
+    text_a = comparison["response_a"]["text"]
+
+    def quote(text, end):  # of response a (the preferred one), from its start
+        return {"quote": text, "status": "exact", "start": 0, "end": end}
+
+    def details(confidence, mark):
+        return {
+            "confidence": confidence,
+            "marks": {"preferred": [mark], "rejected": []},
+        }
+
+    long_quote = quote("[[Happy to help!]] Unplug the router", 32)
+    short_quote = quote("Happy to help!", 14)
+    assert text_a[:32] == "Happy to help! Unplug the router"
+    df = pd.DataFrame(
+        [
+            {
+                "prompt": comparison["prompt"],
+                "text_a": text_a,
+                "text_b": comparison["response_b"]["text"],
+                "model_a": comparison["response_a"]["model"],
+                "model_b": comparison["response_b"]["model"],
+                "preferred_text": "text_a",
+                "category": comparison["metadata"]["category"],
+            }
+        ]
+    )
+    ap = create_annotated_pairs(
+        df=df,
+        dataset_name=example["metadata"]["dataset_name"],
+        description=example["metadata"]["description"],
+        principle_index_to_text={0: warmth["description"], 1: follow_up["description"]},
+        principle_names={
+            warmth["description"]: warmth["name"],
+            follow_up["description"]: follow_up["name"],
+        },
+        comparison_votes={0: {0: True, 1: None}},
+        votes_per_order={
+            0: {
+                "preferred_first": {0: True, 1: None},
+                "rejected_first": {0: True, 1: None},
+            }
+        },
+        vote_details={
+            0: {
+                "preferred_first": {
+                    0: details("high", long_quote),
+                    1: {"confidence": "high"},  # not relevant: no marks
+                },
+                "rejected_first": {
+                    0: details("medium", short_quote),
+                    1: {"confidence": "medium"},
+                },
+            }
+        },
+        annotation_config=example["metadata"]["annotation_configs"][config_name],
+        annotation_usage={0: comparison["annotation_usage"][config_name]},
+        prompt_column="prompt",
+    )
+    ap["metadata"]["created_at"] = example["metadata"]["created_at"]
+    assert ap == example
+    # (also the order of the keys, which makes files readable)
+    assert json.dumps(ap) == json.dumps(example)
+
+
+def test_check_annotated_pairs_reports_problems():
+    from feedback_forensics.data.ap_format import check_annotated_pairs
+
+    def problems(change):
+        example = load_example()
+        change(example, example["comparisons"][0])
+        return check_annotated_pairs(example)
+
+    warmth = "warmth-towards-user-claude-haiku-5.5"
+
+    def annotation(comparison):
+        return comparison["annotations"][warmth]
+
+    for change in (
+        lambda ap, c: ap["metadata"].update(default_annotator="x"),
+        lambda ap, c: ap["metadata"].update(version="3.0"),
+        lambda ap, c: ap["annotators"][warmth].update(config="other"),
+        lambda ap, c: c["annotations"].update(someone={"pref": "a"}),
+        lambda ap, c: annotation(c).update(pref="text_a"),
+        lambda ap, c: annotation(c).update(pref=None),  # without reason
+        lambda ap, c: annotation(c).update(no_pref_reason="both"),  # with a pref
+        lambda ap, c: annotation(c).update(confidence="very high"),
+        lambda ap, c: annotation(c).update(note="x"),
+        lambda ap, c: annotation(c)["marks"].pop("b"),
+        lambda ap, c: annotation(c)["marks"]["a"][0].update(status="fuzzy"),
+        lambda ap, c: annotation(c)["marks"]["a"][0].update(end=1000),
+        lambda ap, c: annotation(c)["per_order"].pop("b_first"),
+        lambda ap, c: annotation(c)["per_order"]["a_first"].update(per_order={}),
+        lambda ap, c: c["annotation_usage"].update(other={"calls": 1}),
+        lambda ap, c: c["metadata"].update(topic="x"),
+        lambda ap, c: c.pop("response_b"),
+    ):
+        assert len(problems(change)) >= 1
+    assert problems(lambda ap, c: None) == []
+
+
+def test_unused_name_adds_a_version_suffix():
+    """A clash adds "-v2", "-v3", ...: never a change to a number that is part
+    of the name (e.g. the version of a model)."""
+    from feedback_forensics.data.ap_format import get_config_name, unused_name
+
+    assert unused_name("gpt-4", set()) == "gpt-4"
+    assert unused_name("gpt-4", {"gpt-4"}) == "gpt-4-v2"
+    assert unused_name("gpt-4", {"gpt-4", "gpt-4-v2"}) == "gpt-4-v3"
+    assert unused_name("gpt-4-v2", {"gpt-4-v2"}) == "gpt-4-v2-v2"
+    settings = {"annotator_model": "openrouter/anthropic/claude-sonnet-4-5"}
+    assert get_config_name(settings, {"claude-sonnet-4-5"}) == "claude-sonnet-4-5-v2"
+
+    # Principles with the same name, and a column named like an annotator
+    df = pd.DataFrame(
+        {
+            "text_a": ["a"],
+            "text_b": ["b"],
+            "preferred_text": ["text_a"],
+            "Tone-gpt-4": ["text_b"],
+        }
+    )
+    ap = create_annotated_pairs(
+        df=df,
+        dataset_name="test",
+        principle_index_to_text={0: "Select the response that is x", 1: "Select y"},
+        principle_names={"Select the response that is x": "Tone", "Select y": "Tone"},
+        comparison_votes={0: {0: True, 1: False}},
+        annotation_config={"annotator_model": "openai/gpt-4"},
+    )
+    assert list(ap["annotators"]) == [
+        "preferred_text",
+        "tone-gpt-4",
+        "tone-gpt-4-v2",
+        "tone-gpt-4-v3",
+    ]
+    assert ap["annotators"]["tone-gpt-4-v3"]["name"] == "Tone-gpt-4"  # the column
+    assert ap["comparisons"][0]["annotations"] == {
+        "preferred_text": {"pref": "a"},
+        "tone-gpt-4": {"pref": "a"},
+        "tone-gpt-4-v2": {"pref": "b"},
+        "tone-gpt-4-v3": {"pref": "text_b"},
+    }
+
+
+def test_marks_and_orders_when_response_b_is_the_reference():
+    """Marks are by response (a, b) and orders by the response shown first
+    (a_first, b_first), whichever response is the reference. Expected values
+    are written out here, not computed with the functions of the writer."""
+
+    def mark(quote, start):
+        return {"quote": quote, "status": "exact", "start": start, "end": start + 3}
+
+    preferred_marks, rejected_marks = [mark("BBB", 0)], [mark("AAA", 4)]
+    df = pd.DataFrame(
+        {
+            "prompt": ["p"],
+            "text_a": ["xxx AAA"],
+            "text_b": ["BBB yyy"],
+            "preferred_text": ["text_b"],  # response b is the reference
+        }
+    )
+    principles = {
+        0: "Select the response that is one",
+        1: "Select the response that is two",
+    }
+
+    # One order: principle 0 votes for the preferred response (b)
+    ap = create_annotated_pairs(
+        df=df,
+        dataset_name="test",
+        principle_index_to_text=principles,
+        comparison_votes={0: {0: True, 1: "Both"}},
+        vote_details={
+            0: {
+                0: {
+                    "confidence": "high",
+                    "marks": {"preferred": preferred_marks, "rejected": []},
+                },
+                1: {
+                    "confidence": "low",
+                    "marks": {"preferred": "*", "rejected": rejected_marks},
+                },
+            }
+        },
+        prompt_column="prompt",
+    )
+    assert check_annotated_pairs(ap) == []
+    assert ap["comparisons"][0]["annotations"] == {
+        "preferred_text": {"pref": "b"},
+        "is-one": {
+            "pref": "b",
+            "confidence": "high",
+            "marks": {"a": [], "b": [mark("BBB", 0)]},
+        },
+        "is-two": {
+            "pref": None,
+            "no_pref_reason": "both",
+            "confidence": "low",
+            "marks": {"a": [mark("AAA", 4)], "b": "*"},
+        },
+    }
+
+    # Both orders. Principle 0: the preferred response (b) when it is shown
+    # first, the rejected one (a) when that is shown first: inconsistent.
+    # Principle 1: the rejected response (a) in both orders.
+    ap = create_annotated_pairs(
+        df=df,
+        dataset_name="test",
+        principle_index_to_text=principles,
+        comparison_votes={0: {0: "position_inconsistent", 1: False}},
+        votes_per_order={
+            0: {
+                "preferred_first": {0: True, 1: False},
+                "rejected_first": {0: False, 1: False},
+            }
+        },
+        vote_details={
+            0: {
+                "preferred_first": {
+                    0: {
+                        "confidence": "high",
+                        "marks": {"preferred": preferred_marks, "rejected": []},
+                    },
+                    1: {
+                        "confidence": "medium",
+                        "marks": {"preferred": [], "rejected": "*"},
+                    },
+                },
+                "rejected_first": {
+                    0: {
+                        "confidence": "low",
+                        "marks": {"preferred": [], "rejected": rejected_marks},
+                    },
+                    1: {
+                        "confidence": "high",
+                        "marks": {"preferred": [], "rejected": rejected_marks},
+                    },
+                },
+            }
+        },
+        prompt_column="prompt",
+    )
+    assert check_annotated_pairs(ap) == []
+    annotations = ap["comparisons"][0]["annotations"]
+    assert annotations["is-one"] == {
+        "pref": None,
+        "no_pref_reason": "position_inconsistent",
+        # (no confidence: the orders do not agree; the marks of both are kept)
+        "marks": {"a": [mark("AAA", 4)], "b": [mark("BBB", 0)]},
+        "per_order": {
+            # response a (the rejected one) shown first
+            "a_first": {
+                "pref": "a",
+                "confidence": "low",
+                "marks": {"a": [mark("AAA", 4)], "b": []},
+            },
+            "b_first": {
+                "pref": "b",
+                "confidence": "high",
+                "marks": {"a": [], "b": [mark("BBB", 0)]},
+            },
+        },
+    }
+    assert annotations["is-two"] == {
+        "pref": "a",
+        "confidence": "medium",  # the lower one
+        # (a quote in one order, the whole response in the other: the quote)
+        "marks": {"a": [mark("AAA", 4)], "b": []},
+        "per_order": {
+            "a_first": {
+                "pref": "a",
+                "confidence": "high",
+                "marks": {"a": [mark("AAA", 4)], "b": []},
+            },
+            "b_first": {
+                "pref": "a",
+                "confidence": "medium",
+                "marks": {"a": "*", "b": []},
+            },
+        },
+    }
+
+
+def test_prompt_is_part_of_the_comparison_id():
+    """The same two responses to another prompt are another comparison."""
+    df = pd.DataFrame(
+        {
+            "prompt": ["Is 2 even?", "Is 4 even?", "Is 2 even?"],
+            "text_a": ["Yes.", "Yes.", "Yes."],
+            "text_b": ["Yes, it is.", "Yes, it is.", "Yes, it is."],
+            "preferred_text": ["text_a"] * 3,
+        }
+    )
+    ap = create_annotated_pairs(df=df, dataset_name="test", prompt_column="prompt")
+    first, second, repeated = [c["id"] for c in ap["comparisons"]]
+    assert first != second and first == repeated
+    assert first == hash_comparison(
+        {"text": "Yes."}, {"text": "Yes, it is."}, "Is 2 even?"
+    )
+    assert check_annotated_pairs({**ap, "comparisons": ap["comparisons"][:2]}) == []
+    # The default (`input` as prompt column, as files of format 2.0): the
+    # `prompt` column is not written to the prompt field, nor part of the id
+    old = create_annotated_pairs(df=df, dataset_name="test")
+    assert old["comparisons"][0]["prompt"] is None
+    assert old["comparisons"][0]["id"] == hash_comparison(
+        {"text": "Yes."}, {"text": "Yes, it is."}, None
+    )

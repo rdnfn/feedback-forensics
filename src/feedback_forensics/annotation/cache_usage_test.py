@@ -8,6 +8,7 @@ import json
 import pandas as pd
 import pytest
 
+from feedback_forensics.data.ap_format import get_annotation_settings
 from feedback_forensics.annotation import (
     annotate_dataset,
     get_default_principles,
@@ -24,7 +25,7 @@ from feedback_forensics.annotation.mock_api import (
     pair_key,
 )
 from feedback_forensics.annotation.testutils import (
-    annotate_without_separate_prompt,
+    annotate_with_v1_prompt,
     MOCK_MODEL,
     expected_vote,
     make_pairs_df,
@@ -131,14 +132,14 @@ def test_votes_are_only_reused_for_the_same_settings(tmp_path, mock_llm_server):
 
     def run(**settings) -> list[dict]:
         server.reset()
-        ap_path = annotate_without_separate_prompt(
+        ap_path = annotate_with_v1_prompt(
             tmp_path / "data.csv",
             PRINCIPLES,
             MOCK_MODEL,
             output_dir=tmp_path / "out",
             **settings,
         )
-        metadata = json.load(open(ap_path))["metadata"]["annotation"]
+        metadata = get_annotation_settings(json.load(open(ap_path)))
         assert metadata["max_output_tokens"] == settings["max_output_tokens"]
         assert metadata["reasoning_effort"] == settings.get("reasoning_effort")
         assert read_votes(tmp_path / "out") == expected_votes(df, PRINCIPLES)
@@ -174,17 +175,13 @@ def test_rerun_with_more_output_tokens_repeats_truncated_calls(
     df.to_csv(tmp_path / "data.csv", index=False)
     args = (tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL)
 
-    annotate_without_separate_prompt(
-        *args, output_dir=tmp_path / "out", max_output_tokens=500
-    )
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out", max_output_tokens=500)
     votes = [v for vs in read_votes(tmp_path / "out").values() for v in vs.values()]
     assert set(votes) == {INVALID_VOTE}
     warnings = [m for level, m in log_messages if level == "WARNING"]
 
     server.reset()
-    annotate_without_separate_prompt(
-        *args, output_dir=tmp_path / "out", max_output_tokens=2000
-    )
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out", max_output_tokens=2000)
     assert len(server.distinct_requests) == len(df)
     assert read_votes(tmp_path / "out") == expected_votes(df, PRINCIPLES)
     summary = read_summary(tmp_path / "out")
@@ -218,7 +215,7 @@ def test_failed_calls_are_repeated_when_resuming(
     df.to_csv(tmp_path / "data.csv", index=False)
     args = (tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL)
 
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")
     votes = [v for vs in read_votes(tmp_path / "out").values() for v in vs.values()]
     assert set(votes) == {INVALID_VOTE}
     assert read_summary(tmp_path / "out")["num_failed_calls"] == len(df)
@@ -227,7 +224,7 @@ def test_failed_calls_are_repeated_when_resuming(
     )
 
     server = mock_llm_server()  # provider works again
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")
     assert len(server.distinct_requests) == len(df)
     assert read_votes(tmp_path / "out") == expected_votes(df, PRINCIPLES)
 
@@ -260,7 +257,7 @@ def test_account_error_stops_annotation_and_keeps_cached_votes(
 
     with pytest.raises(voting.AnnotatorAccountError, match=message) as exc_info:
         # One call at a time: exactly one call is rejected
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             *args, output_dir=tmp_path / "out", max_concurrent_tasks=1
         )
     assert exc_info.value.status_code == status
@@ -273,7 +270,7 @@ def test_account_error_stops_annotation_and_keeps_cached_votes(
     assert sum("Sending nothing more" in m for _, m in log_messages) == 1
 
     server = mock_llm_server()  # credits added
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")
     assert (
         len(server.distinct_requests) == len(df) - num_ok
     )  # votes before the error reused
@@ -301,7 +298,7 @@ def test_account_error_stops_calls_not_yet_started(
     df.to_csv(tmp_path / "data.csv", index=False)
 
     with pytest.raises(voting.AnnotatorAccountError, match="Insufficient credits"):
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             tmp_path / "data.csv",
             PRINCIPLES,
             MOCK_MODEL,
@@ -322,7 +319,7 @@ def test_rerun_without_position_debias_removes_per_order_votes(
     make_pairs_df(4, seed="o").to_csv(tmp_path / "data.csv", index=False)
     per_order_path = tmp_path / "out/results/041_votes_per_comparison_per_order.csv"
     for debias in (True, position_debias):
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             tmp_path / "data.csv",
             PRINCIPLES[:3],
             MOCK_MODEL,
@@ -355,11 +352,11 @@ def test_invalid_settings_rejected_before_writing_files(
     """Regression: max_concurrent_tasks=0 made all API calls wait forever, other
     invalid values failed only after output files had been written."""
     with pytest.raises(ValueError, match=setting):
-        VotingConfig(without_separate_prompt=True, model=MOCK_MODEL, **{setting: value})
+        VotingConfig(prompt_version="v1", model=MOCK_MODEL, **{setting: value})
 
     make_pairs_df(2).to_csv(tmp_path / "data.csv", index=False)
     with pytest.raises(ValueError, match=setting):
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             tmp_path / "data.csv",
             PRINCIPLES,
             MOCK_MODEL,
@@ -386,7 +383,7 @@ def test_invalid_principles_rejected_before_writing_files(
     principle, a dict with its keys."""
     make_pairs_df(2).to_csv(tmp_path / "data.csv", index=False)
     with pytest.raises(TypeError, match="principles"):
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             tmp_path / "data.csv", principles, MOCK_MODEL, output_dir=tmp_path / "out"
         )
     assert not (tmp_path / "out").exists()
@@ -425,11 +422,11 @@ def test_usage_summary_of_rerun_without_api_calls(
     df.to_csv(tmp_path / "data.csv", index=False)
     args = (tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL)
 
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")
     first = read_summary(tmp_path / "out")
     server.reset()
     log_messages.clear()
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")
     second = read_summary(tmp_path / "out")
 
     assert server.responses == []
@@ -476,7 +473,7 @@ def test_usage_with_failed_calls_and_partially_reported_cost(
     modify_responses(monkeypatch, server, fail_or_omit_cost)
     df = make_pairs_df(16, seed="p")
     df.to_csv(tmp_path / "data.csv", index=False)
-    annotate_without_separate_prompt(
+    annotate_with_v1_prompt(
         tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL, output_dir=tmp_path / "out"
     )
 
@@ -510,7 +507,7 @@ def test_usage_with_cost_not_reported(
 
     modify_responses(monkeypatch, server, omit_cost)
     make_pairs_df(4, seed="n").to_csv(tmp_path / "data.csv", index=False)
-    annotate_without_separate_prompt(
+    annotate_with_v1_prompt(
         tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL, output_dir=tmp_path / "out"
     )
 
@@ -524,7 +521,7 @@ def test_usage_with_cost_not_reported(
 def test_usage_summary_of_run_without_votes(tmp_path, mock_llm_server, log_messages):
     server = mock_llm_server()
     make_pairs_df(2, seed="w").to_csv(tmp_path / "data.csv", index=False)
-    annotate_without_separate_prompt(
+    annotate_with_v1_prompt(
         tmp_path / "data.csv", [], MOCK_MODEL, output_dir=tmp_path / "out"
     )
 
@@ -544,7 +541,7 @@ def test_unparsable_responses_counted(tmp_path, mock_llm_server, monkeypatch):
 
     modify_responses(monkeypatch, server, votes_by_name)
     make_pairs_df(4, seed="k").to_csv(tmp_path / "data.csv", index=False)
-    annotate_without_separate_prompt(
+    annotate_with_v1_prompt(
         tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL, output_dir=tmp_path / "out"
     )
 

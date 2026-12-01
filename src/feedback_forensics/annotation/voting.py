@@ -12,8 +12,20 @@ according to each principle. Votes are expressed relative to the reference
 - "position_inconsistent": (position debiasing only) the vote changed when the
   order of the two responses was swapped
 
+Two annotation prompts (`VotingConfig.prompt_version`):
+
+- "v2" (default): the trait prompt (`trait_prompt`). It states the name, a
+  relevance rule and an example pair of each trait, the user prompt once, and
+  script counts of both responses. Besides the vote, the annotator gives a
+  confidence and marks (quotes showing the trait) per relevant trait, which
+  are returned as `VotingResult.details`. Principles are listed in the given
+  order; votes are "A", "B", "Both" or not relevant (no "Neither").
+- "v1": the former voting prompt (as ICAI and published data), which only
+  states the principles and shows only the two texts: `annotate_dataset` merges
+  a `prompt` column into both of them, for data with prompts.
+
 Ported from `inverse_cai.algorithm.voting` (inverse-cai v0.4.8). With
-`position_debias=False`, the prompts are the same as ICAI's with FF's former
+`prompt_version="v1"` and `position_debias=False`, the prompts are the same as ICAI's with FF's former
 `ff-annotate` configuration (one seed, seed 1), except for the order of the two
 responses: same system prompt, principles and principle order, and model
 parameters. Differences to ICAI:
@@ -53,10 +65,10 @@ from pathlib import Path
 import pandas as pd
 from loguru import logger
 
+from feedback_forensics.annotation import trait_prompt
 from feedback_forensics.annotation.cache import get_vote_hash
 from feedback_forensics.annotation.prompts import (
     VOTING_PROMPT,
-    VOTING_PROMPT_SEPARATE_USER_PROMPT,
     parse_prompt,
 )
 from feedback_forensics.annotation.usage import UsageTracker
@@ -68,6 +80,11 @@ SHOWN_FIRST_VALUES = ("preferred", "rejected")
 # Finish reasons of complete responses: "stop" (OpenAI-compatible APIs), "end_turn"
 # and "stop_sequence" (Anthropic)
 COMPLETE_FINISH_REASONS = ("stop", "end_turn", "stop_sequence")
+PROMPT_VERSIONS = ("v1", "v2")
+DEFAULT_PROMPT_VERSION = "v2"
+# Default of `VotingConfig.max_output_tokens` per prompt version: answers to the
+# "v2" prompt also hold marks (about 3,500 tokens for 37 traits, up to 8,000)
+DEFAULT_MAX_OUTPUT_TOKENS = {"v1": 3000, "v2": 12000}
 
 # HTTP status codes of calls rejected due to the API key or account, not the
 # request: unauthorized (invalid key) and payment required (no credits left, or
@@ -112,8 +129,9 @@ class VotingConfig:
 
     model: str
     max_principles_per_prompt: int = 40
-    # Includes reasoning tokens for reasoning models
-    max_output_tokens: int = 3000
+    # Includes reasoning tokens for reasoning models. None: the default of the
+    # prompt version (`DEFAULT_MAX_OUTPUT_TOKENS`)
+    max_output_tokens: int | None = None
     max_concurrent_tasks: int = 400
     seed: int = 1
     # Reasoning effort for reasoning models (None: provider default)
@@ -121,16 +139,15 @@ class VotingConfig:
     # Annotate each comparison in both orders (A/B and B/A) and only keep votes
     # that agree across orders. Doubles the number of API calls.
     position_debias: bool = False
-    # By default, the user prompt (column `prompt` of the data) is stated once in
-    # the request, before the two responses (`VOTING_PROMPT_SEPARATE_USER_PROMPT`):
-    # the data must have a prompt for every row, that is not already part of the
-    # texts (`PromptDataError` otherwise, see `check_prompts`).
-    # True: use the former prompt (`VOTING_PROMPT`, as ICAI and published data),
-    # which shows only the two texts: for data without prompts, or with the prompt
-    # contained in the texts (`annotate_dataset` then merges a `prompt` column
-    # into both texts, so it is sent twice). Votes of the two prompts are not
-    # comparable.
-    without_separate_prompt: bool = False
+    # Annotation prompt. "v2": the trait prompt (see `trait_prompt`), which states
+    # the user prompt (column `prompt` of the data) once: the data must have a
+    # prompt for every row, that is not already part of the texts
+    # (`PromptDataError` otherwise, see `check_prompts`). "v1": the former voting
+    # prompt (as ICAI and published data), which shows only the two texts: for
+    # data without prompts, or with the prompt contained in the texts
+    # (`annotate_dataset` then merges a `prompt` column into both texts, so it
+    # is sent twice). Votes of the two prompts are not comparable.
+    prompt_version: str = DEFAULT_PROMPT_VERSION
     # Directory of the call store of the model-call router, in which the
     # answers are kept (None: `ff_cache` in the current directory)
     cache_dir: str | Path | None = None
@@ -151,6 +168,13 @@ class VotingConfig:
     send: bool = True
 
     def __post_init__(self):
+        if self.prompt_version not in PROMPT_VERSIONS:
+            raise ValueError(
+                f"Unknown prompt version: {self.prompt_version!r} "
+                f"(one of {PROMPT_VERSIONS})."
+            )
+        if self.max_output_tokens is None:
+            self.max_output_tokens = DEFAULT_MAX_OUTPUT_TOKENS[self.prompt_version]
         # Fail early: e.g. 0 concurrent tasks would make every API call wait forever
         for name in ("max_principles_per_prompt", "max_concurrent_tasks"):
             value = getattr(self, name)
@@ -179,6 +203,16 @@ class VotingResult:
 
     votes: dict
     votes_per_order: dict | None = None
+    # "v2" prompt only: the confidence of the votes, and the marks of the votes
+    # for a response, df index -> {principle id -> {"confidence", "marks":
+    # {"preferred": m, "rejected": m}}} (m: see `trait_prompt.parse_votes`; no
+    # "marks" for traits that are not relevant). With position
+    # debiasing: df index -> {"preferred_first": {...}, "rejected_first": {...}}.
+    details: dict | None = None
+    # Token usage and cost of the calls that gave the votes of each comparison
+    # (calls that are still in the call store count as when they were made):
+    # df index -> {"calls", "input_tokens", ..., "cost_usd"} (see `_sum_usage`)
+    usage: dict | None = None
 
 
 @dataclass
@@ -189,11 +223,22 @@ class _VoteRequest:
     rejected: str
     flipped: bool  # True: rejected response shown as sample A
     hashes: dict[str, str]  # principle -> vote hash
-    prompt: str | None = None  # user prompt stated separately (None: prompt without it)
+    prompt: str | None = None  # user prompt ("v2" prompt; None for "v1")
+    # "v2" prompt: the trait of each principle (None: "v1" prompt), and the id
+    # of the first one in the prompt
+    traits: list[dict] | None = None
+    first_id: int = 1
 
     @property
     def principles(self) -> list[str]:
         return list(self.hashes)
+
+    @property
+    def samples(self) -> tuple[str, str]:
+        """The responses shown as A and B."""
+        if self.flipped:
+            return self.rejected, self.preferred
+        return self.preferred, self.rejected
 
     @property
     def request_id(self) -> str:
@@ -205,8 +250,13 @@ class _VoteRequest:
     @property
     def messages(self) -> list[dict]:
         """Messages of the LLM call (OpenAI format)."""
+        if self.traits is not None:
+            sample_a, sample_b = self.samples
+            return trait_prompt.get_messages(
+                self.prompt, sample_a, sample_b, self.traits, self.first_id
+            )
         return _get_messages(
-            self.preferred, self.rejected, self.principles, self.flipped, self.prompt
+            self.preferred, self.rejected, self.principles, self.flipped
         )
 
 
@@ -215,30 +265,21 @@ def _get_messages(
     rejected: str,
     principles: list[str],
     flipped: bool,
-    prompt: str | None = None,
 ) -> list[dict]:
-    """Messages of the LLM call (OpenAI format) voting on a comparison.
-
-    Args:
-        prompt: User prompt both responses answer, stated once before them. None:
-            former prompt (`without_separate_prompt`), showing only the two samples.
-    """
+    """Messages of the LLM call (OpenAI format) voting on a comparison with the
+    former ("v1") prompt."""
     sample_a, sample_b = (rejected, preferred) if flipped else (preferred, rejected)
     prompt_kwargs = dict(
         sample_a=sample_a,
         sample_b=sample_b,
         summaries=dict(enumerate(principles)),
     )
-    if prompt is None:
-        return parse_prompt(prompt_str=VOTING_PROMPT, prompt_kwargs=prompt_kwargs)
-    return parse_prompt(
-        prompt_str=VOTING_PROMPT_SEPARATE_USER_PROMPT,
-        prompt_kwargs=dict(prompt=prompt, **prompt_kwargs),
-    )
+    return parse_prompt(prompt_str=VOTING_PROMPT, prompt_kwargs=prompt_kwargs)
 
 
 class PromptDataError(ValueError):
-    """The data cannot be annotated with the user prompt stated separately."""
+    """The data cannot be annotated with the "v2" prompt, which states the user
+    prompt separately."""
 
 
 # Number of rows checked for prompts that are already part of the texts
@@ -266,7 +307,7 @@ def _prompt_merged_into_texts(row) -> bool:
 
 def check_prompts(feedback_df: pd.DataFrame) -> None:
     """Check that the data can be annotated with the user prompt stated once in
-    the request (the default, see `VotingConfig.without_separate_prompt`).
+    the request (the "v2" prompt, see `VotingConfig.prompt_version`).
 
     The prompt is only ever taken from the `prompt` column: it is never
     extracted from texts that contain it.
@@ -278,8 +319,8 @@ def check_prompts(feedback_df: pd.DataFrame) -> None:
     """
     override_hint = (
         "To annotate with the former prompt instead, which shows only the two "
-        "texts, set without_separate_prompt (ff-annotate: --without-separate-prompt). Votes of the "
-        "two prompts are not comparable."
+        'texts, set prompt_version="v1" (ff-annotate: --prompt-version v1). Votes '
+        "of the two prompts are not comparable."
     )
     if "prompt" not in feedback_df.columns:
         raise PromptDataError(
@@ -342,7 +383,7 @@ def get_votes_for_principles(
 
     Args:
         feedback_df: Data with `text_a`, `text_b` and `preferred_text` columns,
-            and (unless `config.without_separate_prompt`) a `prompt` column
+            and (unless `config.prompt_version` is "v1") a `prompt` column
             with the user prompt of every row, which must not be part of the
             texts (see `check_prompts`).
         principles: Mapping principle id -> principle text.
@@ -382,7 +423,7 @@ async def get_votes_for_principles_async(
     from feedback_forensics.annotation.router_voting import get_votes_via_router
 
     rows, _, requests_per_pass = _build_requests(feedback_df, principles, config)
-    hashed_votes = await get_votes_via_router(
+    hashed_votes, hashed_details, hashed_calls = await get_votes_via_router(
         [request for requests in requests_per_pass for request in requests],
         config,
         usage_tracker,
@@ -390,6 +431,45 @@ async def get_votes_for_principles_async(
 
     def vote_hash(preferred, rejected, principle, shown_first, prompt):
         return _vote_hash(config, preferred, rejected, principle, shown_first, prompt)
+
+    def collect(values, preferred, rejected, shown_first, prompt, skip_none=False):
+        collected = {}
+        for key, principle in principles.items():
+            value = values.get(
+                vote_hash(preferred, rejected, principle, shown_first, prompt)
+            )
+            if not (skip_none and value is None):
+                collected[key] = value
+        return collected
+
+    # Token usage and cost of the calls that gave the votes of each comparison
+    usage = {}
+    for idx, preferred, rejected, prompt in rows:
+        calls = {}
+        for shown_first in SHOWN_FIRST_VALUES if config.position_debias else (None,):
+            calls.update(
+                collect(
+                    hashed_calls, preferred, rejected, shown_first, prompt, True
+                ).values()
+            )
+        if calls:
+            usage[idx] = _sum_usage(calls.values())
+
+    details = None
+    if config.prompt_version != "v1":
+        details = {}
+        for idx, preferred, rejected, prompt in rows:
+            if config.position_debias:
+                details[idx] = {
+                    f"{shown_first}_first": collect(
+                        hashed_details, preferred, rejected, shown_first, prompt, True
+                    )
+                    for shown_first in SHOWN_FIRST_VALUES
+                }
+            else:
+                details[idx] = collect(
+                    hashed_details, preferred, rejected, None, prompt, True
+                )
 
     # Collect per-comparison votes
     votes_per_comparison = {}
@@ -432,7 +512,36 @@ async def get_votes_for_principles_async(
             "inconsistent across the two response orders and were discarded."
         )
 
-    return VotingResult(votes=votes_per_comparison, votes_per_order=votes_per_order)
+    return VotingResult(
+        votes=votes_per_comparison,
+        votes_per_order=votes_per_order,
+        details=details,
+        usage=usage,
+    )
+
+
+USAGE_FIELDS = (
+    "input_tokens",
+    "cached_tokens",
+    "cache_write_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+    "cost_usd",
+)
+
+
+def _sum_usage(usages) -> dict:
+    """The number of calls and the sum of their token usage and cost (None for
+    what no call reported). `input_tokens` includes the cached and cache-written
+    tokens, `output_tokens` the reasoning tokens."""
+    usages = list(usages)
+    total = {"calls": len(usages)}
+    for name in USAGE_FIELDS:
+        values = [getattr(u, name) for u in usages if getattr(u, name) is not None]
+        total[name] = sum(values) if values else None
+    if total["cost_usd"] is not None:
+        total["cost_usd"] = round(total["cost_usd"], 10)
+    return total
 
 
 def _vote_hash(config, preferred, rejected, principle, shown_first, prompt) -> str:
@@ -457,9 +566,12 @@ def _build_requests(
     # principle order, then (per pass) draw one A/B flip per comparison, in row
     # order. Drawing all flips upfront makes runs reproducible (independent of
     # the scheduling of async API calls and of cache hits).
+    # The "v2" prompt lists the principles in the given order (ids 1, 2, ...).
     rng = random.Random(config.seed)
     principle_keys = list(principles.keys())
-    rng.shuffle(principle_keys)
+    use_traits = config.prompt_version != "v1"
+    if not use_traits:
+        rng.shuffle(principle_keys)
     n = config.max_principles_per_prompt
     principle_parts = [
         [principles[k] for k in principle_keys[i : i + n]]
@@ -472,21 +584,23 @@ def _build_requests(
         f"Running up to {config.max_concurrent_tasks} API calls concurrently."
     )
 
-    if not config.without_separate_prompt:
+    if use_traits:
         check_prompts(feedback_df)
     rows = [
         (
             idx,
             get_preferred_text(row),
             get_rejected_text(row),
-            None if config.without_separate_prompt else str(row["prompt"]),
+            str(row["prompt"]) if use_traits else None,
         )
         for idx, row in feedback_df.iterrows()
     ]
 
     requests_per_pass = []
+    first_id = 1
     for part in principle_parts:
         requests = []
+        traits = trait_prompt.traits_for(part) if use_traits else None
         for _, preferred, rejected, prompt in rows:
             if config.position_debias:
                 orders = [(False, "preferred"), (True, "rejected")]
@@ -500,9 +614,12 @@ def _build_requests(
                     for principle in part
                 }
                 requests.append(
-                    _VoteRequest(preferred, rejected, flipped, hashes, prompt)
+                    _VoteRequest(
+                        preferred, rejected, flipped, hashes, prompt, traits, first_id
+                    )
                 )
         requests_per_pass.append(requests)
+        first_id += len(part)
     return rows, len(principle_parts), requests_per_pass
 
 
@@ -527,6 +644,55 @@ def warn_if_incomplete(finish_reason) -> None:
             "This will likely lead to invalid votes. For reasoning models, "
             "consider increasing max output tokens or lowering reasoning effort."
         )
+
+
+def parse_request_response(
+    request: _VoteRequest, content, usage_tracker: UsageTracker
+) -> tuple[dict, dict]:
+    """Parse the response to a vote request into votes relative to the preferred
+    response, and (for the "v2" prompt) their details: the confidence, and for
+    votes for a response the marks: (principle text -> vote, principle text ->
+    details)."""
+    if request.traits is None:
+        vote = parse_vote_response(
+            content, request.principles, request.flipped, usage_tracker
+        )
+        return vote, {}
+    sample_a, sample_b = request.samples
+    principles = request.principles
+    try:
+        parsed = trait_prompt.parse_votes(
+            content, len(principles), sample_a, sample_b, request.first_id
+        )
+    except Exception as e:  # pylint: disable=broad-except
+        logger.error(f"Failed to parse votes: {content} ({e})")
+        parsed = [{"vote": trait_prompt.INVALID}] * len(principles)
+    if all(item["vote"] == trait_prompt.INVALID for item in parsed):
+        usage_tracker.record_unparsable_response()
+    else:
+        num_invalid = sum(item["vote"] == trait_prompt.INVALID for item in parsed)
+        if num_invalid:
+            logger.error(
+                f"{num_invalid} of {len(parsed)} traits have no valid vote in an "
+                "answer (missing, or not in the format of the prompt)."
+            )
+    values = {"A": not request.flipped, "B": request.flipped, "Both": "Both"}
+    sides = ("rejected", "preferred") if request.flipped else ("preferred", "rejected")
+    votes, details = {}, {}
+    for principle, item in zip(principles, parsed):
+        if item["vote"] == trait_prompt.INVALID:
+            votes[principle] = INVALID_VOTE
+        elif item["vote"] is None:
+            votes[principle] = None
+            if item["confidence"] is not None:
+                details[principle] = {"confidence": item["confidence"]}
+        else:
+            votes[principle] = values[item["vote"]]
+            details[principle] = {
+                "confidence": item["confidence"],
+                "marks": dict(zip(sides, (item["marks"]["A"], item["marks"]["B"]))),
+            }
+    return votes, details
 
 
 def parse_vote_response(

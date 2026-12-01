@@ -24,7 +24,7 @@ from feedback_forensics.annotation.voting import (
     AnnotatorAccountError,
     VotingConfig,
     _VoteRequest,
-    parse_vote_response,
+    parse_request_response,
     warn_if_incomplete,
 )
 from feedback_forensics.router import AccountError, Policy, Result, Router
@@ -59,9 +59,7 @@ def router_policy(config: VotingConfig, requests_by_key: dict) -> Policy:
             return True
         # (requests with the same call have the same messages: whether the
         # answer has a valid vote is the same for all of them)
-        vote = parse_vote_response(
-            result.text, requests[0].principles, requests[0].flipped, _NoCount()
-        )
+        vote, _ = parse_request_response(requests[0], result.text, _NoCount())
         return any(v != INVALID_VOTE for v in vote.values())
 
     deadline, max_wait = config.deadline, config.max_wait
@@ -93,7 +91,10 @@ def queue_requests(
 async def get_votes_via_router(
     requests: list[_VoteRequest], config: VotingConfig, usage_tracker: UsageTracker
 ) -> dict:
-    """Get the votes of all requests through the router, returns hash -> vote.
+    """Get the votes of all requests through the router. Returns (hash -> vote,
+    hash -> confidence and marks of the vote, hash -> (key of the call that
+    gave the vote, its token usage and cost)). Confidence and marks only for
+    votes for a response obtained with the "v2" prompt.
 
     Raises:
         AnnotatorAccountError: The API rejected the API key or account.
@@ -149,21 +150,47 @@ async def get_votes_via_router(
             "kept in the call store: re-run to send the remaining requests."
         )
 
-    hashed_votes = {}
+    hashed_votes, hashed_details, hashed_calls = {}, {}, {}
     for key, key_requests in by_key.items():
         result = results[key]
         if result.text is None:
             usage_tracker.record_request_without_answer()
             logger.error(f"No answer for an annotation request: {result.error}")
         for request in key_requests:
-            vote = {}
+            vote, details = {}, {}
             if result.ok:
-                vote = parse_vote_response(
-                    result.text, request.principles, request.flipped, usage_tracker
+                vote, details = parse_request_response(
+                    request, result.text, usage_tracker
                 )
-            for principle, hash_str in request.hashes.items():
-                hashed_votes[hash_str] = vote.get(principle, INVALID_VOTE)
-    return hashed_votes
+            _record_votes(
+                request,
+                vote,
+                details,
+                (key, result.usage) if result.ok else None,
+                hashed_votes,
+                hashed_details,
+                hashed_calls,
+            )
+    return hashed_votes, hashed_details, hashed_calls
+
+
+def _record_votes(
+    request, vote, details, call, hashed_votes, hashed_details, hashed_calls
+) -> None:
+    """Record the votes of a request, with their details and the call that gave
+    them, by vote hash.
+
+    Rows with the same texts and prompt have the same hashes, and may be two
+    calls (the other response order) with other answers: vote, details and call
+    of a hash are always those of the same request (the last one)."""
+    for principle, hash_str in request.hashes.items():
+        hashed_votes[hash_str] = vote.get(principle, INVALID_VOTE)
+        hashed_details.pop(hash_str, None)
+        hashed_calls.pop(hash_str, None)
+        if principle in details:
+            hashed_details[hash_str] = details[principle]
+        if call is not None:
+            hashed_calls[hash_str] = call
 
 
 def _log_usage(router, by_key, results, config, usage_tracker) -> None:

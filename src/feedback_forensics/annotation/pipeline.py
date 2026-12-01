@@ -13,7 +13,9 @@ Output directory layout (kept compatible with the former ICAI-based `ff-annotate
             040_votes_per_comparison.csv         votes per comparison
             041_votes_per_comparison_per_order.csv      (position debiasing only)
                                                  votes for each response order
-            070_annotations_train_ap.json        annotated dataset (AnnotatedPairs)
+            070_annotations_train_ap.json        annotated dataset (AnnotatedPairs
+                                                 format 2.1, see
+                                                 `feedback_forensics.data.ap_format`)
             080_api_usage_summary.json           tokens, cost and failed calls of
                                                  all runs with this output dir
                                                  (and of the last run: "this_run"),
@@ -33,12 +35,14 @@ from pathlib import Path
 import pandas as pd
 from loguru import logger
 
+from feedback_forensics.annotation.principles import load_traits_v2
 from feedback_forensics.annotation.usage import (
     UsageTracker,
     log_usage_summary,
     summarise_usage,
 )
 from feedback_forensics.annotation.voting import (
+    DEFAULT_PROMPT_VERSION,
     INVALID_VOTE,
     VotingConfig,
     get_votes_for_principles,
@@ -69,11 +73,11 @@ def annotate_dataset(
     position_debias: bool = False,
     max_concurrent_tasks: int = 400,
     max_principles_per_prompt: int = 40,
-    max_output_tokens: int = 3000,
+    max_output_tokens: int | None = None,
     reasoning_effort: str | None = None,
     log_api_calls: bool = False,
     dataset_name: str | None = None,
-    without_separate_prompt: bool = False,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
     cache_dir: str | Path | None = None,
     cache_seed: int = 1,
     cache_group: str | None = None,
@@ -96,20 +100,25 @@ def annotate_dataset(
         max_concurrent_tasks: Maximum number of concurrent API calls.
         max_principles_per_prompt: Maximum principles per annotation prompt.
         max_output_tokens: Maximum output tokens per annotation call (including
-            reasoning tokens of reasoning models).
+            reasoning tokens of reasoning models). Default: 12000 with the "v2"
+            prompt, 3000 with "v1".
         reasoning_effort: Reasoning effort for reasoning models (None: default).
         log_api_calls: Also log full request messages and responses
             in api_calls.jsonl (token usage and cost are always logged).
         dataset_name: Name of the resulting dataset.
-        without_separate_prompt: Annotate with the former annotation prompt, which shows
-            only the two texts (a `prompt` column is merged into both of them
-            as a chat conversation, so the prompt is sent twice per API call).
-            By default (False), the user prompt is stated once before the two
-            responses: the data then must have a `prompt` column, with a prompt
-            for every row that is not already part of the texts. Votes of the
-            two prompts are not comparable (published data and data annotated
-            with ICAI used the former prompt).
-
+        prompt_version: Annotation prompt. "v2" (default): the trait prompt
+            (`feedback_forensics.annotation.trait_prompt`), which states name,
+            relevance rule and example pair of the default "v2" traits (other
+            principles get a general rule), the user prompt once, and script
+            counts of both responses. The data must have a `prompt` column.
+            The annotator also gives a confidence and marks (quotes showing
+            the trait) per vote for a response, which are written to the
+            annotations of the annotated dataset. "v1": the former voting prompt
+            (as published data and ICAI), which only states the principles and
+            shows only the two texts: a `prompt` column is merged into both of
+            them as a chat conversation, so the prompt is sent twice per API
+            call. For data without prompts, or with the prompts contained in
+            the texts. Votes of the two prompts are not comparable.
         cache_dir: Directory of the call store, in which the annotator's
             answers are kept (default: `ff_cache` in the current directory).
             All calls are sent by the model-call router
@@ -138,7 +147,7 @@ def annotate_dataset(
         Path to the AnnotatedPairs JSON file with the annotations.
 
     Raises:
-        PromptDataError: (unless `without_separate_prompt`) if the data has no `prompt`
+        PromptDataError: ("v2" prompt) if the data has no `prompt`
             column, a row without prompt, or prompts already contained in the
             texts. Raised before any API call or file is written.
         AnnotationPendingError: requests are in batches that are still pending
@@ -161,7 +170,7 @@ def annotate_dataset(
         max_concurrent_tasks=max_concurrent_tasks,
         reasoning_effort=reasoning_effort,
         position_debias=position_debias,
-        without_separate_prompt=without_separate_prompt,
+        prompt_version=prompt_version,
         cache_dir=cache_dir,
         cache_seed=cache_seed,
         cache_group=cache_group or Path(datapath).stem,
@@ -172,7 +181,7 @@ def annotate_dataset(
     )
     check_model_settings(model, reasoning_effort)
     data = None
-    if not without_separate_prompt:
+    if config.prompt_version != "v1":
         data = load_preference_data(
             datapath, merge_prompts=False, use_metadata_prompts=True
         )
@@ -231,6 +240,23 @@ def annotate_dataset(
         else:
             # Remove per-order votes of an earlier position-debiased run
             (results_path / PER_ORDER_VOTES_FILENAME).unlink(missing_ok=True)
+        # Settings of the annotation: written to the annotated dataset as its
+        # annotation config. Also read by ff-model-comparison, to only reuse
+        # annotations created with the same settings (see
+        # `check_annotation_settings` there)
+        annotation_config = {
+            "annotator_model": model,
+            "position_debias": position_debias,
+            "max_output_tokens": config.max_output_tokens,
+            "reasoning_effort": reasoning_effort,
+        }
+        if config.prompt_version != "v1":
+            # Only recorded for newer prompts: files without it were annotated
+            # with the former ("v1") prompt
+            annotation_config["prompt_version"] = config.prompt_version
+        if cache_seed != 1:
+            annotation_config["cache_seed"] = cache_seed
+        trait_names = {t["instruction"]: t["name"] for t in load_traits_v2()}
 
         annotated_pairs = create_annotated_pairs(
             df=data,
@@ -241,22 +267,13 @@ def annotate_dataset(
             auto_detect_annotators=True,
             # Prompts stated separately are written to the `prompt` field. Else as
             # before (and ICAI): a `prompt` column is only kept in the metadata.
-            prompt_column="input" if without_separate_prompt else "prompt",
+            prompt_column="input" if config.prompt_version == "v1" else "prompt",
+            annotation_config=annotation_config,
+            principle_names={p: trait_names[p] for p in principles if p in trait_names},
+            votes_per_order=result.votes_per_order,
+            vote_details=result.details,
+            annotation_usage=result.usage,
         )
-        # Also read by ff-model-comparison, to only reuse annotations created
-        # with the same settings (see `check_annotation_settings` there)
-        annotated_pairs["metadata"]["annotation"] = {
-            "annotator_model": model,
-            "position_debias": position_debias,
-            "max_output_tokens": max_output_tokens,
-            "reasoning_effort": reasoning_effort,
-        }
-        if cache_seed != 1:
-            annotated_pairs["metadata"]["annotation"]["cache_seed"] = cache_seed
-        if not without_separate_prompt:
-            # Only recorded if stated separately: files without it were annotated
-            # with the former prompt (prompts merged into the texts)
-            annotated_pairs["metadata"]["annotation"]["separate_prompt"] = True
         all_votes = [v for votes in result.votes.values() for v in votes.values()]
         usage_summary = summarise_usage(
             usage_tracker,
@@ -343,9 +360,9 @@ def queue_annotation(
     model: str,
     position_debias: bool = False,
     max_principles_per_prompt: int = 40,
-    max_output_tokens: int = 3000,
+    max_output_tokens: int | None = None,
     reasoning_effort: str | None = None,
-    without_separate_prompt: bool = False,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
     cache_seed: int = 1,
     cache_group: str | None = None,
 ):
@@ -370,12 +387,12 @@ def queue_annotation(
         max_output_tokens=max_output_tokens,
         reasoning_effort=reasoning_effort,
         position_debias=position_debias,
-        without_separate_prompt=without_separate_prompt,
+        prompt_version=prompt_version,
         cache_dir=router.store.path,
         cache_seed=cache_seed,
         cache_group=cache_group or Path(datapath).stem,
     )
-    if without_separate_prompt:
+    if config.prompt_version == "v1":
         data = load_preference_data(datapath, merge_prompts=True)
     else:
         data = load_preference_data(

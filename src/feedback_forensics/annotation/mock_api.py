@@ -37,6 +37,15 @@ VOTING_PROMPT_REGEX = re.compile(
     r"should be selected:\n(?P<principles>.*)\n\nAnswer in json format",
     re.DOTALL,
 )
+# The "v2" annotation prompt (`trait_prompt`)
+TRAIT_PROMPT_REGEX = re.compile(
+    r"## Traits\n\n[^\n]*\n\n(?P<traits>.*)\n## User prompt\n\n"
+    r"<user_prompt>\n(?P<prompt>.*)\n</user_prompt>\n## Response A\n\n"
+    r"<response_a>\n(?P<a>.*)\n</response_a>\n## Response B\n\n"
+    r"<response_b>\n(?P<b>.*)\n</response_b>\n\n## Counts",
+    re.DOTALL,
+)
+TRAIT_PROMPT_PREFIX = "Select the response that "
 
 
 def _h(*parts: str) -> int:
@@ -109,6 +118,9 @@ def mock_response(messages: list[dict], position_bias: bool = False) -> tuple[st
     )
     match = VOTING_PROMPT_REGEX.search(user_content)
     if match is None:
+        match = TRAIT_PROMPT_REGEX.search(user_content)
+        if match is not None:
+            return mock_trait_response(match, position_bias)
         return "I only answer voting prompts.", "stop"
     sample_a, sample_b = match.group("a"), match.group("b")
     principles = ast.literal_eval(match.group("principles"))
@@ -134,6 +146,46 @@ def mock_response(messages: list[dict], position_bias: bool = False) -> tuple[st
             '"None"', "null"
         )
 
+    if pair_behaviour in MARKDOWN_RANGE:
+        return f"```json\n{text}\n```", "stop"
+    if pair_behaviour in TRUNCATED_RANGE:
+        return text[: len(text) // 2], "length"
+    return text, "stop"
+
+
+def mock_quote(sample: str) -> str:
+    """The quote the mock gives as mark of a response it votes for."""
+    return " ".join(sample.split()[:3])
+
+
+def mock_trait_response(match, position_bias: bool = False) -> tuple[str, str]:
+    """(response text, finish_reason) for a request with the "v2" prompt: the
+    same votes as for the former prompt (the principle of a trait line being
+    its instruction after "Select the response that "), in the format of that
+    prompt. "Neither" and unknown vote values are invalid in it; a response in
+    a Markdown code fence is valid."""
+    sample_a, sample_b = match.group("a"), match.group("b")
+    pair_behaviour = _h(pair_key(sample_a, sample_b)) % 100
+    if pair_behaviour in MALFORMED_RANGE:
+        return "Sorry, I cannot help with comparing these samples.", "stop"
+    quotes = {"A": [mock_quote(sample_a)], "B": [mock_quote(sample_b)]}
+    votes = {}
+    for line in match.group("traits").split("\n"):
+        trait_id, _, instruction = line.split(" | ")[:3]
+        principle = TRAIT_PROMPT_PREFIX + instruction
+        value = mock_vote_value(principle, sample_a, sample_b, position_bias)
+        if value is MISSING:
+            continue
+        if value == "None":
+            votes[trait_id] = ["None", "medium"]
+        elif value == "Both":
+            votes[trait_id] = ["Both", quotes["A"], quotes["B"], "low"]
+        elif value in ("A", "B"):
+            marks = [quotes["A"], []] if value == "A" else [[], quotes["B"]]
+            votes[trait_id] = [value, *marks, "high"]
+        else:  # "neither", "C"
+            votes[trait_id] = [value, [], [], "medium"]
+    text = json.dumps(votes)
     if pair_behaviour in MARKDOWN_RANGE:
         return f"```json\n{text}\n```", "stop"
     if pair_behaviour in TRUNCATED_RANGE:
@@ -328,7 +380,9 @@ class MockLLMServer:
             user_content = content_text(
                 next((m["content"] for m in messages if m["role"] == "user"), "")
             )
-            match = VOTING_PROMPT_REGEX.search(user_content)
+            match = VOTING_PROMPT_REGEX.search(
+                user_content
+            ) or TRAIT_PROMPT_REGEX.search(user_content)
             if match and _h(pair_key(match["a"], match["b"])) % 100 in FAIL_ONCE_RANGE:
                 with self._lock:
                     self.num_failed_attempts += 1

@@ -25,9 +25,10 @@ import pandas as pd
 import pytest
 
 from feedback_forensics.annotation import annotate_dataset, get_default_principles
+from feedback_forensics.data.ap_format import hash_string
 from feedback_forensics.annotation.mock_api import VOTING_PROMPT_REGEX
 from feedback_forensics.annotation.testutils import (
-    annotate_without_separate_prompt,
+    annotate_with_v1_prompt,
     MOCK_MODEL,
     make_pairs_df,
 )
@@ -69,7 +70,10 @@ def run_icai_annotation(datapath, output_dir, principles, model, base_url, cwd):
 
 
 def normalise_ap(ap: dict) -> dict:
-    """Remove metadata that legitimately differs (timestamps, names, descriptions)."""
+    """Remove metadata that legitimately differs (timestamps, names, descriptions),
+    and what format 2.1 has that ICAI's 2.0 did not: readable annotator ids
+    (2.0: hashes), annotation configs, names of principles and the usage of the
+    annotation calls."""
     ap = json.loads(json.dumps(ap))
     for key in (
         "created_at",
@@ -77,8 +81,27 @@ def normalise_ap(ap: dict) -> dict:
         "description",
         "annotation",
         "annotation_usage",
+        "annotation_configs",
+        "version",
     ):
         ap["metadata"].pop(key, None)
+    ids = {}
+    for annotator_id, annotator in ap["annotators"].items():
+        annotator.pop("config", None)
+        if annotator["type"] == "principle":
+            annotator.pop("name", None)
+            ids[annotator_id] = hash_string(annotator["description"])
+        elif annotator_id == ap["metadata"]["default_annotator"]:
+            ids[annotator_id] = hash_string(annotator["description"])
+        else:
+            ids[annotator_id] = hash_string(f"column_{annotator['name']}")
+    ap["metadata"]["default_annotator"] = ids[ap["metadata"]["default_annotator"]]
+    ap["annotators"] = {ids[k]: v for k, v in ap["annotators"].items()}
+    for comparison in ap["comparisons"]:
+        comparison.pop("annotation_usage", None)
+        comparison["annotations"] = {
+            ids[k]: v for k, v in comparison["annotations"].items()
+        }
     return ap
 
 
@@ -157,7 +180,7 @@ def test_native_annotation_identical_to_icai(tmp_path, mock_llm_server, case):
         datapath = tmp_path / "data.json"
         save_annotated_pairs_to_file(ap, datapath)
 
-    principles = get_default_principles()
+    principles = get_default_principles("v1")
     if case["extra_principles"]:
         principles += EXTRA_PRINCIPLES
 
@@ -172,7 +195,7 @@ def test_native_annotation_identical_to_icai(tmp_path, mock_llm_server, case):
 
     # Native FF
     ff_dir = tmp_path / "ff"
-    ff_ap_path = annotate_without_separate_prompt(
+    ff_ap_path = annotate_with_v1_prompt(
         datapath=datapath, principles=principles, model=MOCK_MODEL, output_dir=ff_dir
     )
     ff_requests = server.distinct_requests  # (some are asked a second time)

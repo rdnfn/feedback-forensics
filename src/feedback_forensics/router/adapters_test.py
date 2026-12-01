@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 
+from feedback_forensics.annotation import trait_prompt
 from feedback_forensics.annotation.voting import VotingConfig, _VoteRequest
 from feedback_forensics.router.adapters import call_from_vote_request
 from feedback_forensics.router.datatypes import Policy
@@ -15,7 +16,9 @@ PRINCIPLES = [f"Select the response that is more {x}" for x in ("concise", "form
 PROFILES = {HAIKU_5_5.model: HAIKU_5_5}
 
 
-def vote_request(prompt="What is a cache?", response="b", flipped=False):
+def vote_request(prompt=None, response="b", flipped=False):
+    """A request with the former ("v1") prompt, or (given a user prompt) with
+    the "v2" prompt."""
     hashes = {
         principle: f"hash-{i}-{flipped}" for i, principle in enumerate(PRINCIPLES)
     }
@@ -25,6 +28,7 @@ def vote_request(prompt="What is a cache?", response="b", flipped=False):
         flipped=flipped,
         hashes=hashes,
         prompt=prompt,
+        traits=None if prompt is None else trait_prompt.traits_for(PRINCIPLES),
     )
 
 
@@ -61,24 +65,36 @@ def test_call_matches_the_request_annotation_sends_today():
 
 
 def test_annotation_calls_fit_the_planner():
-    """Calls for the same user prompt share their start (the system message,
-    and the user prompt): the planner finds it without being told."""
+    """Calls with the "v2" prompt for the same user prompt share their start
+    (the system message, the traits, the user prompt and, if the reference
+    response is shown as A, that response): the planner finds it without being
+    told."""
     config = VotingConfig(model=MODEL)
     prompt = "Explain prompt caching. " * 150
-    calls = [
-        call_from_vote_request(vote_request(prompt, response, flipped=True), config)
-        for response in "bcdef"
-    ]
+
+    def calls_for(flipped):
+        return [
+            call_from_vote_request(vote_request(prompt, response, flipped), config)
+            for response in "bcdef"
+        ]
+
+    # Reference response shown as A: shared up to where response B starts
+    calls = calls_for(flipped=False)
     plan = make_plan(calls, PROFILES, Policy(), "live_ordered")
-    # (up to and including the line "Sample A:")
-    shared = calls[0].text.index("Sample A:") + len("Sample A:\n")
+    shared = calls[0].text.index("<response_b>\n") + len("<response_b>\n")
     assert {step.breakpoints for step in plan.steps} == {(shared,)}
     assert sum(step.after is None for step in plan.steps) == 1
-    # In today's prompt, the reference response (here sample B) and the rules
-    # follow the response that differs between the calls, where no cache can
-    # reach them: the layout check points at them
-    report = check_layout(calls, PROFILES)
-    finding = report.findings[0]
-    assert finding.calls == 5 and finding.preview.startswith("Sample B:\nReference")
-    rules = calls[0].text[calls[0].text.index("Given the samples data above") :]
-    assert finding.tokens > len(rules) / HAIKU_5_5.chars_per_token
+    # Only the short text after response B repeats behind what differs
+    finding = check_layout(calls, PROFILES).findings[0]
+    assert finding.calls == 5 and finding.preview.startswith("## Counts")
+
+    # Reference response shown as B: shared up to where response A starts. The
+    # reference follows the response that differs between the calls, where no
+    # cache can reach it: the layout check points at it
+    calls = calls_for(flipped=True)
+    plan = make_plan(calls, PROFILES, Policy(), "live_ordered")
+    shared = calls[0].text.index("<response_a>\n") + len("<response_a>\n")
+    assert {step.breakpoints for step in plan.steps} == {(shared,)}
+    finding = check_layout(calls, PROFILES).findings[0]
+    assert finding.calls == 5
+    assert finding.preview.startswith("<response_b>\nReference")

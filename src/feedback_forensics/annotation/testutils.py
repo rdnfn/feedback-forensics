@@ -190,9 +190,9 @@ def expected_vote(
     return expected_order_vote(principle, preferred, rejected, True)
 
 
-def annotate_without_separate_prompt(*args, **kwargs):
-    """`annotate_dataset` with the former annotation prompt (`without_separate_prompt`): for
+def annotate_with_v1_prompt(*args, **kwargs):
+    """`annotate_dataset` with the former annotation prompt ("v1"): for
     tests on data without prompts, and of behaviour unrelated to the prompt."""
     from feedback_forensics.annotation import annotate_dataset
 
-    return annotate_dataset(*args, without_separate_prompt=True, **kwargs)
+    return annotate_dataset(*args, prompt_version="v1", **kwargs)

@@ -5,12 +5,28 @@ standard annotation does not depend on the ICAI package. Hashing functions MUST 
 byte-for-byte identical to the ICAI implementation: comparison ids and annotator ids
 of existing published datasets depend on them (pinned by golden values in
 `ap_format_test.py`).
+
+Format 2.1 (written here; `annotated_pairs_example_v2_1.jsonc` is a commented
+example) adds to 2.0, which can still be read:
+
+- readable annotator ids, which are only unique within a file (2.0: hashes of the
+  annotator's description);
+- the id of a comparison is the hash of its prompt and responses (2.0: of its
+  responses, and of the prompt only if it was in the `input` column);
+- `metadata.annotation_configs` (name -> settings of an AI annotation), named by
+  the `config` of principle annotators (2.0: one `metadata.annotation`);
+- per annotation of a principle annotator: `confidence`, `marks` (what shows the
+  trait in each response, for votes for a response), and `per_order` (the annotation for each order
+  the responses were shown in, with position debiasing);
+- per comparison: `annotation_usage` (tokens and cost of its annotation calls,
+  per config).
 """
 
 import datetime
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
@@ -21,11 +37,16 @@ from loguru import logger
 DEFAULT_ANNOTATOR_DESCRIPTION = (
     "Default annotator from original dataset (from column `preferred_text`)"
 )
-FORMAT_VERSION = "2.0"
+FORMAT_VERSION = "2.1"
 DEFAULT_ANNOTATOR_TYPE = "unknown"
 DEFAULT_PREFERENCE_KEY = "pref"
 DEFAULT_PREFERENCE_COLUMN = "preferred_text"
 PRINCIPLE_ANNOTATOR_TYPE = "principle"
+PRINCIPLE_PREFIX = "Select the response that "
+MAX_ID_CHARS_FROM_PRINCIPLE = 60
+CONFIDENCE_LEVELS = ("low", "medium", "high")  # ascending
+# `config` of annotators that are not the result of a known AI annotation
+UNKNOWN_CONFIG = "unknown"
 DEFAULT_DATASET_DESCRIPTION = (
     "Annotated pairs dataset with annotations from Feedback Forensics"
 )
@@ -41,6 +62,233 @@ PREFERENCE_ALIAS_MAPPING = {
 # "position_inconsistent" is only produced by position-debiased annotation
 # (vote differs depending on which response is shown first).
 SPECIAL_VOTE_REASONS = ("invalid", "both", "neither", "position_inconsistent")
+
+
+def slugify(name: str) -> str:
+    """A name as part of a readable id: lower case, "-" for spaces, and only
+    letters, digits, "-", "_" and "."."""
+    slug = re.sub(r"\s+", "-", str(name).strip().lower())
+    slug = re.sub(r"[^a-z0-9._-]", "", slug)
+    return re.sub(r"-{2,}", "-", slug).strip("-") or "annotator"
+
+
+def unused_name(name: str, taken) -> str:
+    """The name, or (if it is taken) the name with "-v2", "-v3", ... added: the
+    first that is not taken. The "v" keeps the number apart from one that is
+    part of the name (e.g. the version of a model: "gpt-4-v2")."""
+    if name not in taken:
+        return name
+    number = 2
+    while f"{name}-v{number}" in taken:
+        number += 1
+    return f"{name}-v{number}"
+
+
+def get_config_name(settings: Mapping, taken=()) -> str:
+    """Name of an annotation config (see `metadata.annotation_configs`): the
+    name of its annotator model, with a number if that is taken."""
+    model = str(settings.get("annotator_model") or "config")
+    return unused_name(slugify(model.split("/")[-1]), taken)
+
+
+def get_principle_annotator_id(
+    principle: str, name: str | None, config_name: str | None, taken=()
+) -> str:
+    """Readable id of a principle annotator: its name (without one, the start of
+    its instruction) and the name of its annotation config ("name-config"),
+    with a number if that is taken. Ids are only unique within a file."""
+    if name is None:
+        name = principle.removeprefix(PRINCIPLE_PREFIX)[:MAX_ID_CHARS_FROM_PRINCIPLE]
+    slug = slugify(name)
+    if config_name is not None:
+        slug = f"{slug}-{config_name}"
+    return unused_name(slug, taken)
+
+
+def get_annotation_settings(annotated_pairs: Mapping) -> Dict | None:
+    """The settings of the AI annotation of a dataset: its annotation config
+    (format 2.1), or `metadata.annotation` (format 2.0). None if it has none.
+
+    Raises:
+        ValueError: The dataset has several annotation configs.
+    """
+    metadata = annotated_pairs["metadata"]
+    configs = metadata.get("annotation_configs")
+    if configs is None:
+        return metadata.get("annotation")
+    if len(configs) != 1:
+        raise ValueError(
+            f"Expected one annotation config, the dataset has {len(configs)}: "
+            f"{list(configs)}"
+        )
+    return dict(next(iter(configs.values())))
+
+
+def set_annotation_config(annotated_pairs: Dict, settings: Mapping) -> None:
+    """Give a dataset without annotation configs (format 2.0) the config of its
+    AI annotation (in place): the settings become its annotation config, which
+    its principle annotators then refer to. Ids are not changed. Datasets
+    with annotation configs are left as they are."""
+    metadata = annotated_pairs["metadata"]
+    if "annotation_configs" not in metadata:
+        name = get_config_name(settings)
+        metadata["annotation_configs"] = {name: dict(settings)}
+        for annotator in annotated_pairs["annotators"].values():
+            is_principle = annotator.get("type") == PRINCIPLE_ANNOTATOR_TYPE
+            if is_principle and annotator.get("config") in (None, UNKNOWN_CONFIG):
+                annotator["config"] = name
+        metadata["version"] = FORMAT_VERSION
+    metadata.pop("annotation", None)
+
+
+MARK_STATUSES = ("exact", "normalised", "edge", "other_response", "not_found")
+NO_PREF_REASONS = ("not_applicable", *SPECIAL_VOTE_REASONS)
+USAGE_KEYS = (
+    "calls",
+    "input_tokens",
+    "cached_tokens",
+    "cache_write_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+    "cost_usd",
+)
+
+
+def _check_marks(marks, texts: Mapping[str, str], where: str) -> List[str]:
+    if not isinstance(marks, dict) or set(marks) != {"a", "b"}:
+        return [f'{where}: marks must have the keys "a" and "b"']
+    problems = []
+    for side, side_marks in marks.items():
+        if side_marks == "*":
+            continue
+        if not isinstance(side_marks, list):
+            problems.append(f'{where}: marks of {side} must be "*" or a list')
+            continue
+        for mark in side_marks:
+            if not isinstance(mark, dict) or set(mark) != {
+                "quote",
+                "status",
+                "start",
+                "end",
+            }:
+                problems.append(f"{where}: a mark needs quote, status, start, end")
+            elif mark["status"] not in MARK_STATUSES:
+                problems.append(f"{where}: unknown mark status {mark['status']!r}")
+            elif mark["status"] in ("other_response", "not_found"):
+                if mark["start"] is not None or mark["end"] is not None:
+                    problems.append(
+                        f"{where}: a mark that was not found has a position"
+                    )
+            elif not (
+                isinstance(mark["start"], int)
+                and isinstance(mark["end"], int)
+                and 0 <= mark["start"] < mark["end"] <= len(texts[side])
+            ):
+                problems.append(f"{where}: position of a mark outside response {side}")
+    return problems
+
+
+def _check_principle_annotation(
+    annotation, texts: Mapping[str, str], where: str, in_order: bool = False
+) -> List[str]:
+    allowed = {DEFAULT_PREFERENCE_KEY, "no_pref_reason", "confidence", "marks"}
+    if not in_order:
+        allowed.add("per_order")
+    if not isinstance(annotation, dict) or DEFAULT_PREFERENCE_KEY not in annotation:
+        return [f'{where}: an annotation needs "pref"']
+    problems = []
+    if set(annotation) - allowed:
+        problems.append(f"{where}: unknown keys {sorted(set(annotation) - allowed)}")
+    pref = annotation[DEFAULT_PREFERENCE_KEY]
+    if pref not in ("a", "b", None):
+        problems.append(f'{where}: pref must be "a", "b" or null')
+    if (pref is None) != ("no_pref_reason" in annotation):
+        problems.append(
+            f"{where}: no_pref_reason is given if (and only if) pref is null"
+        )
+    elif pref is None and annotation["no_pref_reason"] not in NO_PREF_REASONS:
+        problems.append(
+            f"{where}: unknown no_pref_reason {annotation['no_pref_reason']!r}"
+        )
+    reason = annotation.get("no_pref_reason")
+    if reason in ("not_applicable", "invalid") and "marks" in annotation:
+        problems.append(f"{where}: marks without a vote for a response")
+    if reason == "invalid" and "confidence" in annotation:
+        problems.append(f"{where}: confidence without a vote")
+    if "confidence" in annotation and annotation["confidence"] not in (
+        *CONFIDENCE_LEVELS,
+        None,
+    ):
+        problems.append(f"{where}: unknown confidence {annotation['confidence']!r}")
+    if "marks" in annotation:
+        problems += _check_marks(annotation["marks"], texts, where)
+    if "per_order" in annotation:
+        per_order = annotation["per_order"]
+        if not isinstance(per_order, dict) or set(per_order) != {"a_first", "b_first"}:
+            problems.append(f'{where}: per_order must have "a_first" and "b_first"')
+        else:
+            for order, order_annotation in per_order.items():
+                problems += _check_principle_annotation(
+                    order_annotation, texts, f"{where}, {order}", in_order=True
+                )
+    return problems
+
+
+def check_annotated_pairs(annotated_pairs: Mapping) -> List[str]:
+    """Problems of a dataset in the AnnotatedPairs format 2.x (an empty list if
+    it is as the format says). `annotated_pairs_example_v2_1.jsonc` shows and
+    explains the format."""
+    problems = []
+    metadata = annotated_pairs.get("metadata", {})
+    annotators = annotated_pairs.get("annotators", {})
+    configs = metadata.get("annotation_configs", {})
+    if not str(metadata.get("version", "")).startswith("2."):
+        problems.append(f"metadata: version {metadata.get('version')!r} is not 2.x")
+    if metadata.get("default_annotator") not in annotators:
+        problems.append("metadata: default_annotator is not an annotator")
+    for annotator_id, annotator in annotators.items():
+        if "type" not in annotator:
+            problems.append(f"annotator {annotator_id}: no type")
+        if annotator.get("type") == PRINCIPLE_ANNOTATOR_TYPE:
+            if not annotator.get("description"):
+                problems.append(f"annotator {annotator_id}: no description")
+        if annotator.get("config", UNKNOWN_CONFIG) not in (*configs, UNKNOWN_CONFIG):
+            problems.append(f"annotator {annotator_id}: config is not in metadata")
+    ids = [
+        comparison.get("id") for comparison in annotated_pairs.get("comparisons", [])
+    ]
+    if len(set(ids)) != len(ids) or None in ids:
+        problems.append("comparisons: ids are missing or not unique")
+    for comparison in annotated_pairs.get("comparisons", []):
+        where = f"comparison {comparison.get('id')}"
+        try:
+            texts = {
+                "a": comparison["response_a"]["text"],
+                "b": comparison["response_b"]["text"],
+            }
+        except (KeyError, TypeError):
+            problems.append(f"{where}: needs response_a and response_b with a text")
+            continue
+        for annotator_id, annotation in comparison.get("annotations", {}).items():
+            if annotator_id not in annotators:
+                problems.append(f"{where}: unknown annotator {annotator_id}")
+            elif annotators[annotator_id].get("type") == PRINCIPLE_ANNOTATOR_TYPE:
+                problems += _check_principle_annotation(
+                    annotation, texts, f"{where}, {annotator_id}"
+                )
+            elif DEFAULT_PREFERENCE_KEY not in annotation:
+                problems.append(f'{where}, {annotator_id}: an annotation needs "pref"')
+        for config, usage in comparison.get("annotation_usage", {}).items():
+            if config not in configs:
+                problems.append(f"{where}: usage of unknown config {config}")
+            if not isinstance(usage, dict) or set(usage) - set(USAGE_KEYS):
+                problems.append(f"{where}: usage of {config} has unknown keys")
+        unknown = set(comparison.get("metadata", {})) - set(
+            metadata.get("available_metadata_keys_per_comparison", [])
+        )
+        if unknown:
+            problems.append(f"{where}: metadata keys not listed: {sorted(unknown)}")
+    return problems
 
 
 def hash_string(s: str) -> str:
@@ -68,29 +316,55 @@ def hash_comparison(
     return hash_string(combined)
 
 
+def vote_to_annotation(
+    vote: Union[bool, str, None], reference_preference: str
+) -> Dict[str, Optional[str]]:
+    """Convert a principle vote to an annotation in the standardized format.
+
+    Args:
+        vote: The vote:
+            - True: Principle agrees with reference preference
+            - False: Principle disagrees with reference preference
+            - None: Principle not applicable to this comparison
+            - one of SPECIAL_VOTE_REASONS (case-insensitive), e.g. "invalid"
+        reference_preference: The reference preference ("a" or "b")
+
+    Returns:
+        - For True/False votes: {"pref": "a" or "b"}
+        - For None votes: {"pref": None, "no_pref_reason": "not_applicable"}
+        - For special votes: {"pref": None, "no_pref_reason": <reason>}
+    """
+    if vote is None:
+        return {DEFAULT_PREFERENCE_KEY: None, "no_pref_reason": "not_applicable"}
+    if vote is True:
+        return {DEFAULT_PREFERENCE_KEY: reference_preference}
+    if vote is False:
+        return {DEFAULT_PREFERENCE_KEY: "b" if reference_preference == "a" else "a"}
+    if isinstance(vote, str) and vote.lower() in SPECIAL_VOTE_REASONS:
+        return {DEFAULT_PREFERENCE_KEY: None, "no_pref_reason": vote.lower()}
+    raise ValueError(f"Unexpected vote value: {vote} (type: {type(vote)})")
+
+
 def votes_to_annotations(
     votes: Mapping[int, Union[bool, str, None]],
     principle_index_to_text: Mapping[int, str],
     active_principles: Sequence[str],
     reference_preference: str,
+    annotator_ids: Mapping[str, str] | None = None,
 ) -> Dict[str, Dict[str, Optional[str]]]:
     """Convert principle votes to annotations in the standardized format.
 
     Args:
-        votes: Dictionary mapping principle IDs to their votes:
-            - True: Principle agrees with reference preference
-            - False: Principle disagrees with reference preference
-            - None: Principle not applicable to this comparison
-            - one of SPECIAL_VOTE_REASONS (case-insensitive), e.g. "invalid"
+        votes: Dictionary mapping principle IDs to their votes (see
+            `vote_to_annotation`)
         principle_index_to_text: Dictionary mapping principle IDs to their text
         active_principles: List of active principles to include
         reference_preference: The reference preference ("a" or "b")
+        annotator_ids: Annotator id of each principle (text). Default: the
+            hash of the principle (ids of format 2.0).
 
     Returns:
-        Dictionary mapping principle IDs (hashed) to dictionaries with preference information:
-        - For True/False votes: {"pref": "a" or "b"}
-        - For None votes: {"pref": None, "no_pref_reason": "not_applicable"}
-        - For special votes: {"pref": None, "no_pref_reason": <reason>}
+        Dictionary mapping annotator ids to annotations.
     """
     annotations = {}
 
@@ -99,78 +373,183 @@ def votes_to_annotations(
 
         # Only include principles that are active
         if principle_text in active_principles:
-            principle_id = hash_string(principle_text)
-
-            if vote is None:
-                annotations[principle_id] = {
-                    DEFAULT_PREFERENCE_KEY: None,
-                    "no_pref_reason": "not_applicable",
-                }
-            elif vote is True:
-                # Principle agrees with reference preference
-                annotations[principle_id] = {
-                    DEFAULT_PREFERENCE_KEY: reference_preference
-                }
-            elif vote is False:
-                # Principle disagrees with reference preference
-                annotations[principle_id] = {
-                    DEFAULT_PREFERENCE_KEY: (
-                        "b" if reference_preference == "a" else "a"
-                    )
-                }
-            elif isinstance(vote, str) and vote.lower() in SPECIAL_VOTE_REASONS:
-                annotations[principle_id] = {
-                    DEFAULT_PREFERENCE_KEY: None,
-                    "no_pref_reason": vote.lower(),
-                }
+            if annotator_ids is not None:
+                principle_id = annotator_ids[principle_text]
             else:
-                raise ValueError(
-                    f"Unexpected vote value: {vote} (type: {type(vote)}) for principle {principle_text}.\n\nTaken from votes: {votes} (type: {type(votes)})"
+                principle_id = hash_string(principle_text)
+            try:
+                annotations[principle_id] = vote_to_annotation(
+                    vote, reference_preference
                 )
+            except ValueError as e:
+                raise ValueError(
+                    f"{e} for principle {principle_text}.\n\nTaken from votes: {votes} (type: {type(votes)})"
+                ) from e
 
     return annotations
+
+
+def _marks_of_responses(marks: Mapping, reference_preference: str) -> Dict:
+    """Marks by response ("a", "b"), from marks by "preferred" / "rejected"."""
+    other = "b" if reference_preference == "a" else "a"
+    by_response = {
+        reference_preference: marks["preferred"],
+        other: marks["rejected"],
+    }
+    return {"a": by_response["a"], "b": by_response["b"]}
+
+
+def combine_marks(marks_per_order: Sequence[Mapping]) -> Dict:
+    """The marks of an annotation made in several response orders: for each
+    response the quotes of all orders (each position once, in text order;
+    quotes that were not found in the text last). "*" (the whole response) only
+    if no order gave a quote."""
+    combined = {}
+    for side in ("a", "b"):
+        quotes, seen, whole = [], set(), False
+        for marks in marks_per_order:
+            if marks[side] == "*":
+                whole = True
+                continue
+            for quote in marks[side]:
+                position = (quote["start"], quote["end"])
+                key = position if quote["start"] is not None else quote["quote"]
+                if key not in seen:
+                    seen.add(key)
+                    quotes.append(quote)
+        quotes.sort(key=lambda q: (q["start"] is None, q["start"] or 0, q["end"] or 0))
+        combined[side] = quotes if quotes else ("*" if whole else [])
+    return combined
+
+
+def add_vote_details(
+    annotation: Dict,
+    reference_preference: str,
+    details: Mapping | None = None,
+    votes_per_order: Mapping | None = None,
+    details_per_order: Mapping | None = None,
+) -> Dict:
+    """Add what the annotator gave besides the vote to an annotation (in place).
+
+    Args:
+        annotation: The annotation of a comparison by a principle annotator
+            (the vote, see `vote_to_annotation`).
+        reference_preference: The reference preference ("a" or "b").
+        details: Annotation in one response order: {"confidence", "marks":
+            {"preferred": ..., "rejected": ...}} ("marks" only for a vote for
+            a response), or None.
+        votes_per_order: Annotation in both orders (position debiasing): the
+            votes {"preferred_first": vote, "rejected_first": vote}.
+        details_per_order: The details of the votes per order (same keys;
+            orders without details are missing).
+
+    Adds `confidence` and `marks` (by response, "a" / "b"). With both orders,
+    also `per_order` (the annotation of each order, "a_first" / "b_first"), and
+    `confidence` and `marks` combine the orders: the lower confidence (only if
+    the orders agree on the vote), and the marks of both (see `combine_marks`).
+    """
+    if votes_per_order is None:
+        if details is not None:
+            annotation["confidence"] = details["confidence"]
+            if "marks" in details:
+                annotation["marks"] = _marks_of_responses(
+                    details["marks"], reference_preference
+                )
+        return annotation
+
+    per_order = {}
+    for order, vote in votes_per_order.items():
+        order_annotation = vote_to_annotation(vote, reference_preference)
+        order_details = (details_per_order or {}).get(order)
+        if order_details is not None:
+            order_annotation["confidence"] = order_details["confidence"]
+            if "marks" in order_details:
+                order_annotation["marks"] = _marks_of_responses(
+                    order_details["marks"], reference_preference
+                )
+        preferred_first = order == "preferred_first"
+        a_first = preferred_first == (reference_preference == "a")
+        per_order["a_first" if a_first else "b_first"] = order_annotation
+    per_order = {order: per_order[order] for order in sorted(per_order)}
+
+    # (the orders agree on the vote: for a response, both, or not relevant)
+    orders_agree = annotation.get("no_pref_reason") not in (
+        "position_inconsistent",
+        "invalid",
+    )
+    confidences = [
+        a["confidence"] for a in per_order.values() if a.get("confidence") is not None
+    ]
+    if orders_agree and confidences:
+        annotation["confidence"] = min(confidences, key=CONFIDENCE_LEVELS.index)
+    marks = [a["marks"] for a in per_order.values() if "marks" in a]
+    if marks:
+        annotation["marks"] = combine_marks(marks)
+    annotation["per_order"] = per_order
+    return annotation
 
 
 def add_annotators(
     output: Dict,
     principles: List[str] | None = None,
     additional_columns: List[str] | None = None,
-) -> None:
+    principle_names: Mapping[str, str] | None = None,
+    config_name: str | None = None,
+) -> Dict[str, Dict[str, str]]:
     """Add all annotators to the output structure (in-place).
 
     Adds annotator information to output["annotators"] and sets the default annotator.
+    Annotator ids are readable and only unique within the dataset: the name of
+    the annotator, for principle annotators followed by the name of their
+    annotation config, with a number if that id is taken.
 
     Args:
         output: The output dataset dictionary to modify in-place
         principles: principles to add as annotators
         additional_columns: additional columns from the data to include as annotators
+        principle_names: short names of principles (principle -> name), e.g.
+            the names of traits
+        config_name: name of the annotation config of the principle annotators
+            (see `metadata.annotation_configs`)
+
+    Returns:
+        The annotator ids: {"principles": {principle: id}, "columns": {column: id}}
     """
-    default_annotator_id = hash_string(DEFAULT_ANNOTATOR_DESCRIPTION)
-    output["annotators"][default_annotator_id] = {
+    annotators = output["annotators"]
+    default_annotator_id = unused_name(slugify(DEFAULT_PREFERENCE_COLUMN), annotators)
+    annotators[default_annotator_id] = {
         "name": DEFAULT_PREFERENCE_COLUMN,
         "description": DEFAULT_ANNOTATOR_DESCRIPTION,
         "type": DEFAULT_ANNOTATOR_TYPE,
+        "config": UNKNOWN_CONFIG,
     }
     output["metadata"]["default_annotator"] = default_annotator_id
+    ids = {"principles": {}, "columns": {}}
 
-    if principles is not None:
-        for principle in principles:
-            annotator_id = hash_string(principle)
-            output["annotators"][annotator_id] = {
-                "description": principle,
-                "type": PRINCIPLE_ANNOTATOR_TYPE,
-            }
+    for principle in principles or []:
+        name = (principle_names or {}).get(principle)
+        annotator_id = get_principle_annotator_id(
+            principle, name, config_name, annotators
+        )
+        annotator = {"description": principle, "type": PRINCIPLE_ANNOTATOR_TYPE}
+        if name is not None:
+            annotator = {"name": name, **annotator}
+        annotator["config"] = config_name or UNKNOWN_CONFIG
+        annotators[annotator_id] = annotator
+        ids["principles"][principle] = annotator_id
 
-    if additional_columns:
-        for col in additional_columns:
-            column_annotator_id = hash_string(f"column_{col}")
-            # Set type to "human" if "human" is in the column name
-            annotator_type = "human" if "human" in col.lower() else "unknown"
-            output["annotators"][column_annotator_id] = {
-                "name": col,
-                "description": f"Column from original dataset: {col}",
-                "type": annotator_type,
-            }
+    for col in additional_columns or []:
+        column_annotator_id = unused_name(slugify(col), annotators)
+        # Set type to "human" if "human" is in the column name
+        annotator_type = "human" if "human" in col.lower() else "unknown"
+        annotators[column_annotator_id] = {
+            "name": col,
+            "description": f"Column from original dataset: {col}",
+            "type": annotator_type,
+            "config": UNKNOWN_CONFIG,
+        }
+        ids["columns"][col] = column_annotator_id
+    return ids
 
 
 def detect_annotator_columns(df: pd.DataFrame) -> List[str]:
@@ -213,6 +592,11 @@ def create_annotated_pairs(
     ignored_columns: tuple = ("principles", "prompt_principles"),
     description: str = DEFAULT_DATASET_DESCRIPTION,
     prompt_column: str = "input",
+    annotation_config: Mapping | None = None,
+    principle_names: Mapping[str, str] | None = None,
+    votes_per_order: Mapping | None = None,
+    vote_details: Mapping | None = None,
+    annotation_usage: Mapping | None = None,
 ) -> Dict:
     """Create an AnnotatedPairs dataset from a dataframe and (optional) principle votes.
 
@@ -226,10 +610,25 @@ def create_annotated_pairs(
         prompt_column: Column written to the `prompt` field of each comparison.
             Default "input" (as ICAI): a `prompt` column is then only kept in
             the metadata. `annotate_dataset` passes "prompt" when it states the
-            prompt separately. Not part of the comparison ids.
+            prompt separately. The prompt written is part of the comparison ids.
         auto_detect_annotators: Whether to automatically detect annotator columns
         ignored_columns: Columns to not add as metadata
         description: Dataset description stored in the metadata
+        annotation_config: Settings of the AI annotation that created the votes
+            (annotator model etc.): written to `metadata.annotation_configs`
+            under a name (see `get_config_name`), which the principle
+            annotators refer to.
+        principle_names: Short names of principles (principle -> name)
+        votes_per_order: With position debiasing, the votes for each response
+            order: df index -> {"preferred_first": {principle id: vote},
+            "rejected_first": {...}}
+        vote_details: Confidence and marks of votes for a response: df index ->
+            {principle id: {"confidence", "marks": {"preferred", "rejected"}}},
+            with position debiasing df index -> {"preferred_first": {...},
+            "rejected_first": {...}}
+        annotation_usage: Tokens and cost of the annotation calls of each
+            comparison (df index -> dict), written to its `annotation_usage`
+            under the name of the config
 
     Returns:
         The annotated pairs format as a dictionary
@@ -267,10 +666,15 @@ def create_annotated_pairs(
         else list(principle_index_to_text.values())
     )
 
-    add_annotators(
+    config_name = None
+    if annotation_config is not None:
+        config_name = get_config_name(annotation_config)
+    annotator_ids = add_annotators(
         output,
         principles=active_principles,
         additional_columns=all_additional_columns,
+        principle_names=principle_names,
+        config_name=config_name,
     )
 
     # Metadata columns: not standard, not annotators, not ignored
@@ -282,6 +686,10 @@ def create_annotated_pairs(
         "input",
         DEFAULT_PREFERENCE_COLUMN,
     }
+    if prompt_column == "prompt":
+        # Written to the `prompt` field of the comparisons: not also to their
+        # metadata
+        standard_columns.add("prompt")
     metadata_columns = [
         col
         for col in df.columns
@@ -295,6 +703,11 @@ def create_annotated_pairs(
     if metadata_columns:
         output["metadata"]["available_metadata_keys_per_comparison"] = metadata_columns
         logger.info(f"Available metadata columns: {metadata_columns}")
+
+    if annotation_config is not None:
+        output["metadata"]["annotation_configs"] = {
+            config_name: dict(annotation_config)
+        }
 
     default_annotator_id = output["metadata"]["default_annotator"]
 
@@ -311,7 +724,10 @@ def create_annotated_pairs(
         if "model_b" in row and pd.notna(row["model_b"]):
             response_b["model"] = row["model_b"]
 
-        comparison_id = hash_comparison(response_a, response_b, row.get("input"))
+        # (the prompt of the comparison is part of its id: the same two responses
+        # to another prompt are another comparison)
+        prompt = row.get(prompt_column)
+        comparison_id = hash_comparison(response_a, response_b, prompt)
 
         annotations = {}
         reference_preference = row[DEFAULT_PREFERENCE_COLUMN]
@@ -331,7 +747,37 @@ def create_annotated_pairs(
                     principle_index_to_text=principle_index_to_text,
                     active_principles=active_principles,
                     reference_preference=reference_preference,
+                    annotator_ids=annotator_ids["principles"],
                 )
+                per_order = (votes_per_order or {}).get(idx)
+                details = (vote_details or {}).get(idx) or {}
+                for principle_idx in comparison_votes[idx]:
+                    principle = principle_index_to_text[principle_idx]
+                    if principle not in annotator_ids["principles"]:
+                        continue
+                    annotation = principle_annotations[
+                        annotator_ids["principles"][principle]
+                    ]
+                    if per_order is None:
+                        add_vote_details(
+                            annotation,
+                            reference_preference,
+                            details=details.get(principle_idx),
+                        )
+                    else:
+                        add_vote_details(
+                            annotation,
+                            reference_preference,
+                            votes_per_order={
+                                order: votes[principle_idx]
+                                for order, votes in per_order.items()
+                            },
+                            details_per_order={
+                                order: order_details[principle_idx]
+                                for order, order_details in details.items()
+                                if principle_idx in order_details
+                            },
+                        )
                 annotations.update(principle_annotations)
             else:
                 logger.warning(
@@ -340,7 +786,7 @@ def create_annotated_pairs(
 
         for col in all_additional_columns:
             if col in row and pd.notna(row[col]):
-                column_annotator_id = hash_string(f"column_{col}")
+                column_annotator_id = annotator_ids["columns"][col]
                 annotations[column_annotator_id] = {
                     DEFAULT_PREFERENCE_KEY: str(row[col])
                 }
@@ -349,11 +795,15 @@ def create_annotated_pairs(
             "id": comparison_id,
             # A `prompt` column is also kept in the metadata: where files have it
             # that were created with the default `prompt_column`
-            "prompt": row.get(prompt_column),
+            "prompt": prompt,
             "response_a": response_a,
             "response_b": response_b,
             "annotations": annotations,
         }
+        if annotation_usage is not None and idx in annotation_usage:
+            comparison["annotation_usage"] = {
+                config_name or "annotation": annotation_usage[idx]
+            }
 
         if metadata_columns:
             comparison["metadata"] = {}
@@ -421,8 +871,7 @@ def load_preference_data(
     Args:
         use_metadata_prompts: For AnnotatedPairs files: take the prompt of a
             comparison from its metadata if its `prompt` field is empty, as in
-            files created by `annotate_dataset` with `without_separate_prompt`
-            (or before prompts were stated separately). The prompt is never
+            files created by `annotate_dataset` with the former ("v1") prompt. The prompt is never
             extracted from the response texts.
 
     If a separate `prompt` column is present (and `merge_prompts`), the prompt is

@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 import feedback_forensics.tools.ff_modelgen as modelgen
+from feedback_forensics.data.ap_format import get_annotation_settings
 from feedback_forensics.annotation import annotate_dataset
 from feedback_forensics.annotation.mock_api import mock_response
 from feedback_forensics.annotation.testutils import make_pairs_df
@@ -108,7 +109,7 @@ def test_annotation(tmp_path, provider, monkeypatch):
             PRINCIPLES,
             ANNOTATOR,
             output_dir,
-            without_separate_prompt=True,
+            prompt_version="v1",
             **kwargs,
         )
         return read_votes(output_dir)
@@ -174,7 +175,7 @@ def test_model_comparison_through_the_router(tmp_path, provider, deadline):
     for name in ("openrouter_mock_model-x", "openrouter_mock_model-y"):
         ap = load_ap(tmp_path / "annotations" / f"{name}_ap.json")
         assert len(ap["comparisons"]) == len(PROMPTS)
-        assert ap["metadata"]["annotation"]["annotator_model"] == ANNOTATOR
+        assert get_annotation_settings(ap)["annotator_model"] == ANNOTATOR
     combined = load_ap(
         tmp_path / "annotations" / ff_model_comparison.COMBINED_AP_FILENAME
     )

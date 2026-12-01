@@ -11,6 +11,7 @@ import pytest
 from loguru import logger
 
 import feedback_forensics.tools.ff_modelgen as modelgen
+from feedback_forensics.data.ap_format import get_annotation_settings
 from feedback_forensics.annotation import annotate_dataset
 from feedback_forensics.annotation.testutils import mock_llm_server  # noqa: F401
 from feedback_forensics.data.operations import load_ap, save_ap
@@ -143,7 +144,7 @@ def test_rerun_with_same_settings_reuses_annotations(
         MODEL_X,
         MODEL_Y,
     }
-    assert combined["metadata"]["annotation"] == {
+    assert get_annotation_settings(combined) == {
         **settings,
         "max_output_tokens": 3000,
         "reasoning_effort": None,
@@ -353,14 +354,20 @@ def test_annotations_with_failed_calls_not_saved(
 
 def make_icai_era_annotations(output_path, server, monkeypatch) -> None:
     """Annotation files (of MODEL_X and MODEL_Y) as created by the former ICAI-based
-    pipeline: without `metadata.annotation`. The default annotator (an openrouter/
+    pipeline: format 2.0 without `metadata.annotation`. The default annotator (an openrouter/
     model) uses the mock API too."""
     compare(
         output_path, [MODEL_X, MODEL_Y], annotator_model="openrouter/mock/annotator-a"
     )
     for path in (output_path / "annotations").glob("*.json"):
         ap = load_ap(path)
-        del ap["metadata"]["annotation"]
+        # (format 2.0, without annotation settings)
+        del ap["metadata"]["annotation_configs"]
+        ap["metadata"]["version"] = "2.0"
+        for annotator in ap["annotators"].values():
+            annotator.pop("config", None)
+        for comparison in ap["comparisons"]:
+            del comparison["annotation_usage"]
         if path.name == "openrouter_mock_model-y_ap.json":
             ap["metadata"]["annotation"] = None  # also no information
         save_ap(ap, path)
@@ -400,7 +407,7 @@ def test_icai_era_annotations_reused_with_default_settings(
         MODEL_Y,
         MODEL_Z,
     }
-    assert combined["metadata"]["annotation"] == {
+    assert get_annotation_settings(combined) == {
         "annotator_model": "openrouter/google/gemini-2.5-flash",
         "position_debias": False,
         "max_output_tokens": 3000,
@@ -436,3 +443,41 @@ def test_icai_era_annotations_with_other_settings_fail_before_api_calls(
     assert server.requests == []
     assert len(generations) == num_generations
     assert not (tmp_path / "annotations" / "openrouter_mock_model-z_ap.json").exists()
+
+
+def test_v2_prompt_and_principles(tmp_path, mock_llm_server, generations):
+    """With prompt version "v2": the trait prompt and the "v2" principles, the
+    settings recorded, and no mixing with annotations of the former prompt."""
+    from feedback_forensics.annotation import get_default_principles, trait_prompt
+
+    server = mock_llm_server()
+    args = {"annotator_model": "openrouter/mock/annotator-a", "position_debias": True}
+    v2 = {"prompt_version": "v2", "reasoning_effort": "low"}
+    compare(tmp_path, [MODEL_X], **args, **v2)
+
+    principles = get_default_principles("v2")
+    assert len(server.requests) == 2 * len(PROMPTS)  # both response orders
+    for request in server.requests:
+        assert request["max_tokens"] == 12000
+        assert request["reasoning"] == {"effort": "low"}
+        content = request["messages"][1]["content"]
+        assert trait_prompt.trait_lines(trait_prompt.traits_for(principles)) in content
+        assert sum(f"<user_prompt>\n{prompt}\n" in content for prompt in PROMPTS) == 1
+    combined = load_ap(tmp_path / "annotations" / "combined_ap.json")
+    assert get_annotation_settings(combined) == {
+        **args,
+        "max_output_tokens": 12000,
+        "reasoning_effort": "low",
+        "prompt_version": "v2",
+    }
+    annotators = [a for a in combined["annotators"].values() if "principle" in str(a)]
+    assert len(annotators) == len(principles)
+
+    # The former prompt (the default) in the same output path: refused
+    with pytest.raises(ValueError, match="other annotation settings") as exc_info:
+        compare(tmp_path, [MODEL_X, MODEL_Y], **args, reasoning_effort="low")
+    assert "prompt_version='v2' (requested: 'v1')" in str(exc_info.value)
+    assert len(server.requests) == 2 * len(PROMPTS)
+
+    with pytest.raises(ValueError, match="Unknown prompt version"):
+        compare(tmp_path / "other", [MODEL_X], prompt_version="v9")

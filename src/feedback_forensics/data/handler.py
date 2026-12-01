@@ -54,11 +54,23 @@ def _get_annotator_df_col_names(
         if add_annotator:
             updated_annotator_visible_names.append(annotator_name)
 
-    # get column names for the remaining annotators
-    col_names = [
-        visible_to_col[annotator_name]
-        for annotator_name in updated_annotator_visible_names
-    ]
+    # get column names for the remaining annotators: an annotator must have the
+    # same column in every dataset (annotators with the same visible name can
+    # have other columns, e.g. column annotators with other ids)
+    col_names = []
+    for annotator_name in updated_annotator_visible_names:
+        cols = {
+            visible_to_col[annotator_name]
+            for visible_to_col in visible_to_cols.values()
+        }
+        if len(cols) > 1:
+            logger.warning(
+                f"Annotator '{annotator_name}' (visible name) is not the same "
+                f"annotator in all datasets (columns: {sorted(cols)}). Skipping "
+                "this annotator."
+            )
+            continue
+        col_names.append(cols.pop())
     return col_names
 
 
