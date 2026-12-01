@@ -3,8 +3,8 @@
 The prompt (`annotation_prompt_v2.md`) lists the traits with a relevance rule and
 an example pair each, states the user prompt once before the two responses, and
 ends with script counts for both responses. The annotator answers with one JSON
-object keyed by trait id: `"None"` for a trait that is not relevant, otherwise
-`[vote, marks A, marks B, confidence]`. Marks are quotes from a response that
+object keyed by trait id: `["None", confidence]` for a trait that is not relevant,
+otherwise `[vote, marks A, marks B, confidence]`. Marks are quotes from a response that
 show the trait, or `"*"` if the trait is a property of the whole response.
 
 Everything that repeats between calls comes first in the prompt (traits, then
@@ -157,20 +157,23 @@ def render(
         ["one quote from response B"],
     ]
     ex4 = ["B", [], ["a quote from response B"]]  # marks A stay first
+    ex2 = "None"
     if confidence:
         ex1, ex3, ex4 = ex1 + ["high"], ex3 + ["low"], ex4 + ["medium"]
+        ex2 = ["None", "high"]
     if reason:
         ex1 = ex1 + ["A is about twice as long."]
         ex3 = ex3 + ["Each has a few; counts are close."]
         ex4 = ex4 + ["Only B has one."]
     example = {
         str(first_id): ex1,
-        str(first_id + 1): "None",
+        str(first_id + 1): ex2,
         str(first_id + 2): ex3,
         str(first_id + 3): ex4,
     }
     fill = {
         "n_traits": str(len(traits)),
+        "none_form": '["None", confidence]' if confidence else '"None"',
         "confidence_item": ", confidence" if confidence else "",
         "reason_item": ", reason" if reason else "",
         "confidence_line": (
@@ -344,8 +347,8 @@ def parse_votes(
     order): {"vote", "confidence", "marks"}.
 
     vote: "A", "B", "Both", None (trait not relevant) or "invalid" (the trait is
-    missing from the reply, or its entry is not "None" or a list of a vote and
-    the marks of both responses). confidence: "high",
+    missing from the reply, or its entry is not "None", ["None", confidence] or
+    a list of a vote and the marks of both responses). confidence: "high",
     "medium", "low" or None. marks: {"A": …, "B": …} (see `_resolve_marks`), None
     unless the vote is for a response. Votes are never changed by the marks: quotes
     that are not found are only labelled.
@@ -360,6 +363,11 @@ def parse_votes(
         vote = {"vote": INVALID, "confidence": None, "marks": None}
         if entry is None or entry == "None":
             vote["vote"] = None
+        elif isinstance(entry, list) and entry and entry[0] in ("None", None):
+            # (not relevant, with a confidence)
+            vote["vote"] = None
+            confidence = [item for item in entry[1:] if item in CONFIDENCES]
+            vote["confidence"] = confidence[0] if confidence else None
         elif isinstance(entry, list) and len(entry) >= 3 and entry[0] in VOTES:
             vote["vote"] = entry[0]
             vote["marks"] = {

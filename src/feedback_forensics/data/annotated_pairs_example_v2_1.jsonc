@@ -70,7 +70,7 @@
         "warmth-towards-user-claude-haiku-5.5": {
           "pref": "a",
           // of the AI annotator: "high", "medium" or "low" (only with the "v2" prompt). With position
-          // debiasing: the lower of the two orders; absent if they do not agree on a response
+          // debiasing: the lower of the two orders; absent if they do not agree on the vote
           "confidence": "medium",
           // what shows the trait in each response: quotes, "*" (the whole response) or [] (nothing).
           // With position debiasing: the quotes of both orders (each position once, in text order;
@@ -143,14 +143,18 @@
           "pref": null,
           // "not_applicable", "both", "neither", "invalid" or "position_inconsistent"
           "no_pref_reason": "not_applicable",
+          // (also given for traits that are not relevant; they have no marks)
+          "confidence": "medium",
           "per_order": {
             "a_first": {
               "pref": null,
-              "no_pref_reason": "not_applicable"
+              "no_pref_reason": "not_applicable",
+              "confidence": "high"
             },
             "b_first": {
               "pref": null,
-              "no_pref_reason": "not_applicable"
+              "no_pref_reason": "not_applicable",
+              "confidence": "medium"
             }
           }
         }

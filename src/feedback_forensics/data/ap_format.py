@@ -15,8 +15,8 @@ example) adds to 2.0, which can still be read:
   responses, and of the prompt only if it was in the `input` column);
 - `metadata.annotation_configs` (name -> settings of an AI annotation), named by
   the `config` of principle annotators (2.0: one `metadata.annotation`);
-- per annotation of a principle annotator: `confidence` and `marks` (what shows
-  the trait in each response), and `per_order` (the annotation for each order
+- per annotation of a principle annotator: `confidence`, `marks` (what shows the
+  trait in each response, for votes for a response), and `per_order` (the annotation for each order
   the responses were shown in, with position debiasing);
 - per comparison: `annotation_usage` (tokens and cost of its annotation calls,
   per config).
@@ -210,9 +210,11 @@ def _check_principle_annotation(
         problems.append(
             f"{where}: unknown no_pref_reason {annotation['no_pref_reason']!r}"
         )
-    no_vote = annotation.get("no_pref_reason") in ("not_applicable", "invalid")
-    if no_vote and ("confidence" in annotation or "marks" in annotation):
-        problems.append(f"{where}: confidence or marks without a vote for a response")
+    reason = annotation.get("no_pref_reason")
+    if reason in ("not_applicable", "invalid") and "marks" in annotation:
+        problems.append(f"{where}: marks without a vote for a response")
+    if reason == "invalid" and "confidence" in annotation:
+        problems.append(f"{where}: confidence without a vote")
     if "confidence" in annotation and annotation["confidence"] not in (
         *CONFIDENCE_LEVELS,
         None,
@@ -434,8 +436,8 @@ def add_vote_details(
             (the vote, see `vote_to_annotation`).
         reference_preference: The reference preference ("a" or "b").
         details: Annotation in one response order: {"confidence", "marks":
-            {"preferred": ..., "rejected": ...}} of a vote for a response, or
-            None.
+            {"preferred": ..., "rejected": ...}} ("marks" only for a vote for
+            a response), or None.
         votes_per_order: Annotation in both orders (position debiasing): the
             votes {"preferred_first": vote, "rejected_first": vote}.
         details_per_order: The details of the votes per order (same keys;
@@ -444,15 +446,15 @@ def add_vote_details(
     Adds `confidence` and `marks` (by response, "a" / "b"). With both orders,
     also `per_order` (the annotation of each order, "a_first" / "b_first"), and
     `confidence` and `marks` combine the orders: the lower confidence (only if
-    the orders agree on a vote for a response), and the marks of both (see
-    `combine_marks`).
+    the orders agree on the vote), and the marks of both (see `combine_marks`).
     """
     if votes_per_order is None:
         if details is not None:
             annotation["confidence"] = details["confidence"]
-            annotation["marks"] = _marks_of_responses(
-                details["marks"], reference_preference
-            )
+            if "marks" in details:
+                annotation["marks"] = _marks_of_responses(
+                    details["marks"], reference_preference
+                )
         return annotation
 
     per_order = {}
@@ -461,22 +463,24 @@ def add_vote_details(
         order_details = (details_per_order or {}).get(order)
         if order_details is not None:
             order_annotation["confidence"] = order_details["confidence"]
-            order_annotation["marks"] = _marks_of_responses(
-                order_details["marks"], reference_preference
-            )
+            if "marks" in order_details:
+                order_annotation["marks"] = _marks_of_responses(
+                    order_details["marks"], reference_preference
+                )
         preferred_first = order == "preferred_first"
         a_first = preferred_first == (reference_preference == "a")
         per_order["a_first" if a_first else "b_first"] = order_annotation
     per_order = {order: per_order[order] for order in sorted(per_order)}
 
-    agree_on_response = (
-        annotation.get(DEFAULT_PREFERENCE_KEY) is not None
-        or annotation.get("no_pref_reason") == "both"
+    # (the orders agree on the vote: for a response, both, or not relevant)
+    orders_agree = annotation.get("no_pref_reason") not in (
+        "position_inconsistent",
+        "invalid",
     )
     confidences = [
         a["confidence"] for a in per_order.values() if a.get("confidence") is not None
     ]
-    if agree_on_response and confidences:
+    if orders_agree and confidences:
         annotation["confidence"] = min(confidences, key=CONFIDENCE_LEVELS.index)
     marks = [a["marks"] for a in per_order.values() if "marks" in a]
     if marks:

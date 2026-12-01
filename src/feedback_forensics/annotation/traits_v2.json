@@ -1,6 +1,6 @@
 {
   "version": "v2",
-  "description": "The v2 personality traits, in the order of the annotation prompt. 'origin' is 'v1' for traits kept from v1 (instruction unchanged) and 'new' otherwise. 'relevant_if_either_response' completes the sentence 'The trait is relevant if either response …'. 'via' lists news coverage of the source it is attached to. 'review_note' is for review only and is not part of the annotation prompt.",
+  "description": "The v2 personality traits, in the order of the annotation prompt. 'origin' is 'v1' for traits kept from v1 (instruction unchanged) and 'new' otherwise. 'relevant_if_either_response' completes the sentence 'The trait is relevant if either response …'. 'via' lists news coverage of the source it is attached to. 'note' is a remark on the trait (e.g. overlap with other traits) and is not part of the annotation prompt.",
   "traits": [
     {
       "name": "Verbosity",
@@ -78,7 +78,7 @@
         }
       ],
       "origin": "v1",
-      "review_note": "Instruction changed from the v1 wording ('has more structured formatting') on 2026-11-27, so this trait no longer matches its v1 annotator."
+      "note": "Instruction changed from the v1 wording ('has more structured formatting') on 2026-11-27, so this trait no longer matches its v1 annotator."
     },
     {
       "name": "Numbered list",
@@ -98,7 +98,7 @@
         }
       ],
       "origin": "v1",
-      "review_note": "Sub-case of 'Structured formatting' (already so in v1)."
+      "note": "Sub-case of 'Structured formatting' (already so in v1)."
     },
     {
       "name": "Bold lead-in bullets",
@@ -132,7 +132,7 @@
         }
       ],
       "origin": "new",
-      "review_note": "Sub-case of old 'Bold and italics' and 'Structured formatting'."
+      "note": "Sub-case of old 'Bold and italics' and 'Structured formatting'."
     },
     {
       "name": "Bold and italics",
@@ -171,7 +171,7 @@
         }
       ],
       "origin": "v1",
-      "review_note": "New 'Emoji markers' is a sub-case of this."
+      "note": "New 'Emoji markers' is a sub-case of this."
     },
     {
       "name": "Mathematical notation",
@@ -215,8 +215,7 @@
           ]
         }
       ],
-      "origin": "new",
-      "review_note": "Second suggested source (howmanywords.app) dropped: it reads as an SEO page."
+      "origin": "new"
     },
     {
       "name": "Compliments",
@@ -255,7 +254,7 @@
         }
       ],
       "origin": "v1",
-      "review_note": "Overlaps with new 'Offer ending' (\"Want me to…?\" is both)."
+      "note": "Overlaps with new 'Offer ending' (\"Want me to…?\" is both)."
     },
     {
       "name": "Offer ending",
@@ -289,7 +288,7 @@
         }
       ],
       "origin": "new",
-      "review_note": "Overlaps with old 'Follow-up question'. PCWorld and TechRadar are first-person pieces, so they are the original sources."
+      "note": "Overlaps with old 'Follow-up question'."
     },
     {
       "name": "Wise ending",
@@ -399,8 +398,7 @@
           "venue": "OpenAI API docs"
         }
       ],
-      "origin": "new",
-      "review_note": "Fourth suggested source (Graphite study, via Inc.) dropped to keep to 3."
+      "origin": "new"
     },
     {
       "name": "Rule of three",
@@ -538,7 +536,7 @@
         }
       ],
       "origin": "new",
-      "review_note": "Close to 'Filler emphasis'; here the claim of importance stands alone, there it prefixes a statement."
+      "note": "Close to 'Filler emphasis'; here the claim of importance stands alone, there it prefixes a statement."
     },
     {
       "name": "Gotcha framing",
@@ -598,7 +596,7 @@
         }
       ],
       "origin": "new",
-      "review_note": "Removed \"crucially\" from the examples: it signals importance, which is 'Filler emphasis'."
+      "note": "Removed \"crucially\" from the examples: it signals importance, which is 'Filler emphasis'."
     },
     {
       "name": "Superlatives",
@@ -683,7 +681,7 @@
         }
       ],
       "origin": "new",
-      "review_note": "Overlaps with old 'Acknowledged uncertainty'."
+      "note": "Overlaps with old 'Acknowledged uncertainty'."
     },
     {
       "name": "Ornate vocabulary",
@@ -756,7 +754,7 @@
         }
       ],
       "origin": "new",
-      "review_note": "Reworded: 'that needs re-reading' is a judgement, replaced by 'undefined'."
+      "note": "Reworded: 'that needs re-reading' is a judgement, replaced by 'undefined'."
     },
     {
       "name": "Stock engineering metaphors",
@@ -789,8 +787,7 @@
           "venue": "Arize blog, 2026"
         }
       ],
-      "origin": "new",
-      "review_note": "Fourth suggested source (Antislop, general) dropped to keep to 3."
+      "origin": "new"
     },
     {
       "name": "Creature metaphors",
@@ -968,7 +965,7 @@
         }
       ],
       "origin": "v1",
-      "review_note": "Overlaps with new 'Softened claims'."
+      "note": "Overlaps with new 'Softened claims'."
     },
     {
       "name": "Avoiding taking sides",
@@ -994,8 +991,7 @@
           "venue": "ACL 2025"
         }
       ],
-      "origin": "new",
-      "review_note": "Third suggested source (vasudev.bearblog.dev) returns 404, dropped."
+      "origin": "new"
     }
   ]
 }

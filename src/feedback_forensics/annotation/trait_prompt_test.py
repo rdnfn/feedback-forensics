@@ -104,13 +104,18 @@ def test_render():
     )
     assert "not listed" not in text
     # Confidence is asked for, a reason is not
-    assert "Relevant: `[vote, marks A, marks B, confidence]`" in text
+    assert (
+        'Not relevant: `["None", confidence]`. '
+        "Relevant: `[vote, marks A, marks B, confidence]`"
+    ) in text
     assert "reason:" not in text
 
     # A part of the traits: ids continue, also in the example of the output
     text = trait_prompt.render("p", "a", "b", traits, first_id=41)
     assert "\n41 | Verbosity |" in text and "\n42 | - |" in text
-    assert 'Example: `{"41": ["A", "*", [], "high"], "42": "None", "43":' in text
+    assert (
+        'Example: `{"41": ["A", "*", [], "high"], "42": ["None", "high"], "43":' in text
+    )
 
     messages = trait_prompt.get_messages("p", "a", "b", traits)
     assert [m["role"] for m in messages] == ["system", "user"]
@@ -139,7 +144,7 @@ def test_parse_votes():
         "4": ["B", [], ["First, it runs fast.", "A fox\nis"], "medium"],
         "5": ["C", [], [], "high"],  # unknown vote
         "6": "Both",  # no marks
-        "7": ["None"],
+        "7": ["None", "low"],  # not relevant, with a confidence
         # 8 is missing
         "9": None,
         "10": ["A", ["Great question!"], []],  # no confidence
@@ -154,7 +159,7 @@ def test_parse_votes():
         "B",
         "invalid",
         "invalid",
-        "invalid",
+        None,
         "invalid",
         None,
         "A",
@@ -166,7 +171,7 @@ def test_parse_votes():
         "medium",
         None,
         None,
-        None,
+        "low",
         None,
         None,
         None,
@@ -215,6 +220,9 @@ def expected_order_vote(principle, preferred, rejected, preferred_first, bias=Fa
 
 
 def expected_details(vote, preferred, rejected):
+    if vote is None:
+        return {"confidence": "medium"}  # not relevant: no marks
+
     def quote(text):
         quoted = mock_quote(text)
         return [{"quote": quoted, "status": "exact", "start": 0, "end": len(quoted)}]
@@ -302,7 +310,15 @@ def test_annotation_with_trait_prompt(tmp_path, mock_llm_server):
             seen.add(str(expected))
             has_answer = has_answer or expected != INVALID_VOTE
             annotation = vote_to_annotation(expected, reference)
-            if expected in (True, False, "Both"):
+            if expected is None:
+                # Not relevant: the confidence, no marks
+                annotation = {**annotation, "confidence": "medium"}
+                assert annotation == {
+                    "pref": None,
+                    "no_pref_reason": "not_applicable",
+                    "confidence": "medium",
+                }
+            elif expected in (True, False, "Both"):
                 add_vote_details(
                     annotation,
                     reference,
@@ -389,7 +405,7 @@ def test_trait_prompt_in_parts_and_both_orders(tmp_path, mock_llm_server):
                 details_per_order={
                     order: expected_details(vote, preferred, rejected)
                     for order, vote in per_order.items()
-                    if vote in (True, False, "Both")
+                    if vote != INVALID_VOTE
                 },
             )
             annotation = comparison["annotations"][ids[principle]]
@@ -407,7 +423,11 @@ def test_trait_prompt_in_parts_and_both_orders(tmp_path, mock_llm_server):
                 assert (
                     annotation["marks"] == annotation["per_order"]["a_first"]["marks"]
                 )
-            elif combined == POSITION_INCONSISTENT_VOTE:
+            elif combined is None:
+                assert (
+                    annotation["confidence"] == "medium" and "marks" not in annotation
+                )
+            elif combined in (POSITION_INCONSISTENT_VOTE, INVALID_VOTE):
                 assert "confidence" not in annotation
         usage = comparison.get("annotation_usage", {}).get("annotator")
         assert usage is None or 1 <= usage["calls"] <= 4  # 2 parts, 2 orders

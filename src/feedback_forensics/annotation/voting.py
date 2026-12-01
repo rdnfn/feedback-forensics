@@ -203,9 +203,10 @@ class VotingResult:
 
     votes: dict
     votes_per_order: dict | None = None
-    # "v2" prompt only: confidence and marks of the votes for a response,
-    # df index -> {principle id -> {"confidence", "marks": {"preferred": m,
-    # "rejected": m}}} (m: see `trait_prompt.parse_votes`). With position
+    # "v2" prompt only: the confidence of the votes, and the marks of the votes
+    # for a response, df index -> {principle id -> {"confidence", "marks":
+    # {"preferred": m, "rejected": m}}} (m: see `trait_prompt.parse_votes`; no
+    # "marks" for traits that are not relevant). With position
     # debiasing: df index -> {"preferred_first": {...}, "rejected_first": {...}}.
     details: dict | None = None
     # Token usage and cost of the calls that gave the votes of each comparison
@@ -649,8 +650,9 @@ def parse_request_response(
     request: _VoteRequest, content, usage_tracker: UsageTracker
 ) -> tuple[dict, dict]:
     """Parse the response to a vote request into votes relative to the preferred
-    response, and (for the "v2" prompt) the confidence and marks of the votes
-    for a response: (principle text -> vote, principle text -> details)."""
+    response, and (for the "v2" prompt) their details: the confidence, and for
+    votes for a response the marks: (principle text -> vote, principle text ->
+    details)."""
     if request.traits is None:
         vote = parse_vote_response(
             content, request.principles, request.flipped, usage_tracker
@@ -682,6 +684,8 @@ def parse_request_response(
             votes[principle] = INVALID_VOTE
         elif item["vote"] is None:
             votes[principle] = None
+            if item["confidence"] is not None:
+                details[principle] = {"confidence": item["confidence"]}
         else:
             votes[principle] = values[item["vote"]]
             details[principle] = {

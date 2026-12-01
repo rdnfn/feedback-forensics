@@ -20,7 +20,7 @@ Marks A hold only text from response A, marks B only text from B, whichever is v
 
 ## Output
 
-JSON only, every trait id. Not relevant: `"None"`. Relevant: `[vote, marks A, marks B{confidence_item}{reason_item}]`
+JSON only, every trait id. Not relevant: `{none_form}`. Relevant: `[vote, marks A, marks B{confidence_item}{reason_item}]`
 {confidence_line}{reason_line}Example: `{example}`
 
 ## Traits
@@ -66,7 +66,7 @@ The per-pair script counts are last, so they never break a shared prefix.
 Two switches, for ablation: confidence (default on) and reason (default off; on for Fable ground-truth
 runs). They only change the "Relevant:" line, the line(s) explaining the extra items, and the example:
   neither            [vote, marks A, marks B]
-  confidence         [vote, marks A, marks B, confidence]
+  confidence         [vote, marks A, marks B, confidence]   (and ["None", confidence] for not relevant)
   reason             [vote, marks A, marks B, reason]
   confidence+reason  [vote, marks A, marks B, confidence, reason]
 

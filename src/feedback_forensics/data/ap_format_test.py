@@ -224,8 +224,14 @@ def test_canonical_example_is_what_is_written():
         },
         vote_details={
             0: {
-                "preferred_first": {0: details("high", long_quote)},
-                "rejected_first": {0: details("medium", short_quote)},
+                "preferred_first": {
+                    0: details("high", long_quote),
+                    1: {"confidence": "high"},  # not relevant: no marks
+                },
+                "rejected_first": {
+                    0: details("medium", short_quote),
+                    1: {"confidence": "medium"},
+                },
             }
         },
         annotation_config=example["metadata"]["annotation_configs"][config_name],

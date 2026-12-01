@@ -177,7 +177,7 @@ def mock_trait_response(match, position_bias: bool = False) -> tuple[str, str]:
         if value is MISSING:
             continue
         if value == "None":
-            votes[trait_id] = "None"
+            votes[trait_id] = ["None", "medium"]
         elif value == "Both":
             votes[trait_id] = ["Both", quotes["A"], quotes["B"], "low"]
         elif value in ("A", "B"):
