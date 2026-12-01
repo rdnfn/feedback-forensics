@@ -18,10 +18,16 @@ name: Update Model Personality Comparison Dataset
 # annotation files are kept (in 'wip'), annotation files with failed calls are
 # not saved, so that the next run annotates them again.
 #
-# Annotation settings (annotator model, position debiasing) are fixed per
-# dataset version: existing annotations are reused, so the run fails before any
-# API call if they were created with other settings. To change the annotator,
-# create a new version (VERSION_PATH) without annotations.
+# Annotation settings (annotator model, reasoning effort, prompt version,
+# position debiasing) are fixed per dataset version: existing annotations are
+# reused, so the run fails before any API call if they were created with other
+# settings. To change them, create a new version (VERSION_PATH) without
+# annotations.
+#
+# v4 is annotated with the "v2" annotation prompt and its 37 traits (v1 to v3:
+# the former prompt and its 40 principles). The folder must exist in the
+# dataset with config/prompts.json; generations and the call store (ff_cache)
+# of an earlier version can be copied into it to reuse the model responses.
 
 on:
   # allow manual triggering
@@ -29,11 +35,14 @@ on:
 
 env:
   HF_DATASET: "rdnfn/ff-model-personality"
-  VERSION_PATH: "data/v3"
-  # Chosen by evaluation against the paper's human trait labels (used with
-  # position debiasing, i.e. each comparison is annotated in both response
-  # orders and only votes that agree are kept)
-  ANNOTATOR_MODEL: openrouter/google/gemini-3.5-flash-lite
+  VERSION_PATH: "data/v4"
+  # Annotation prompt and principles (see ff-annotate --prompt-version)
+  PROMPT_VERSION: v2
+  # The annotator and reasoning effort the v2 prompt and traits were developed
+  # with (used with position debiasing, i.e. each comparison is annotated in
+  # both response orders and only votes that agree are kept)
+  ANNOTATOR_MODEL: openrouter/anthropic/claude-haiku-5.5
+  REASONING_EFFORT: low
   # One model per line. Folded into a single space-separated string (env values
   # must be strings). No comments inside the list: they would become models.
   MODELS: >-
@@ -160,6 +169,8 @@ jobs:
             --deadline 1500 \
             --max-wait 150 \
             --annotator-model ${{ env.ANNOTATOR_MODEL }} \
+            --reasoning-effort ${{ env.REASONING_EFFORT }} \
+            --prompt-version ${{ env.PROMPT_VERSION }} \
             --position-debias
           code=$?
           # 3: calls are still in batches (collected by the follow-up run)

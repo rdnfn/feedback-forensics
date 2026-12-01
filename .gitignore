@@ -194,3 +194,6 @@ data/paper
 anon_utils
 # Call store of the model-call router (default location)
 /ff_cache/
+
+# Local instructions for Claude Code
+CLAUDE.local.md

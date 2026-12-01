@@ -533,3 +533,117 @@ class TestGenericMergeFunctions:
             mock_logger.warning.assert_called_with(
                 'Conflicting value for "key" key in test: "value1" vs "value2", using first dataset value'
             )
+
+
+HAIKU = {"annotator_model": "haiku", "prompt_version": "v2"}
+GEMINI = {"annotator_model": "gemini", "prompt_version": "v2"}
+VERBOSE = "Select the response that is more verbose"
+WARM = "Select the response that is warmer"
+
+
+def _dataset(default_id, configs, annotators, annotations, version="2.1"):
+    """A dataset with one comparison (the same in every dataset)."""
+    return {
+        "metadata": {
+            "version": version,
+            "dataset_name": "d",
+            "default_annotator": default_id,
+            **({"annotation_configs": configs} if configs else {}),
+        },
+        "annotators": {
+            default_id: {
+                "name": "preferred_text",
+                "description": "Default",
+                "type": "unknown",
+            },
+            **annotators,
+        },
+        "comparisons": [
+            {
+                "id": "c1",
+                "prompt": "p",
+                "response_a": {"text": "a"},
+                "response_b": {"text": "b"},
+                "annotations": {default_id: {"pref": "a"}, **annotations},
+            }
+        ],
+    }
+
+
+def _principle(description, config=None, name=None):
+    annotator = {"description": description, "type": "principle"}
+    if name is not None:
+        annotator["name"] = name
+    if config is not None:
+        annotator["config"] = config
+    return annotator
+
+
+def test_annotators_matched_by_content_not_id():
+    """Ids only need to be unique within a file: the same annotator can have
+    different ids in two files, and two annotators the same id."""
+    first = _dataset(
+        "preferred_text-1",
+        {"config1": HAIKU},
+        {
+            "verbosity-config1-1": _principle(VERBOSE, "config1", "Verbosity"),
+            "x-1": _principle(WARM, "config1"),
+        },
+        {"verbosity-config1-1": {"pref": "a"}, "x-1": {"pref": "b"}},
+    )
+    second = _dataset(
+        "default",  # other id, same annotator
+        # The settings of "config1" under another name, and other settings under
+        # the name "config1"
+        {"mine": HAIKU, "config1": GEMINI},
+        {
+            # same annotator as in the first dataset (same description and settings)
+            "x-1": _principle(VERBOSE, "mine"),
+            # same description, other settings: another annotator
+            "verbosity-config1-1": _principle(VERBOSE, "config1"),
+        },
+        {"x-1": {"pref": "a"}, "verbosity-config1-1": {"pref": "b"}},
+    )
+    original = repr(second)
+    merged = merge_ap(first, second)
+    assert repr(second) == original  # not changed in place
+
+    assert merged["metadata"]["annotation_configs"] == {
+        "config1": HAIKU,
+        "config1-2": GEMINI,
+    }
+    assert merged["metadata"]["default_annotator"] == "preferred_text-1"
+    assert merged["annotators"] == {
+        "preferred_text-1": first["annotators"]["preferred_text-1"],
+        "verbosity-config1-1": _principle(VERBOSE, "config1", "Verbosity"),
+        "x-1": _principle(WARM, "config1"),
+        "verbosity-config1-2": _principle(VERBOSE, "config1-2"),
+    }
+    assert merged["comparisons"][0]["annotations"] == {
+        "preferred_text-1": {"pref": "a"},
+        "verbosity-config1-1": {"pref": "a"},
+        "x-1": {"pref": "b"},
+        "verbosity-config1-2": {"pref": "b"},
+    }
+
+
+def test_merge_of_minor_versions_and_hash_ids():
+    """Files of format 2.0 (ids are hashes of the description, no configs) merge
+    as before, also with a file of a newer minor version."""
+    old = _dataset("ba751e7b", None, {"11bb8171": _principle(VERBOSE)}, {}, "2.0")
+    old["comparisons"][0]["annotations"]["11bb8171"] = {"pref": "a"}
+    new = _dataset(
+        "ba751e7b",
+        None,
+        {"11bb8171": _principle(VERBOSE, name="Verbosity"), "w-1": _principle(WARM)},
+        {"11bb8171": {"pref": "a"}, "w-1": {"pref": "b"}},
+    )
+    for first, second in ((old, new), (new, old)):
+        merged = merge_ap(first, second)
+        assert merged["metadata"]["version"] == "2.1"
+        assert set(merged["annotators"]) == {"ba751e7b", "11bb8171", "w-1"}
+        # (a field that only one of them has is kept)
+        assert merged["annotators"]["11bb8171"]["name"] == "Verbosity"
+        assert set(merged["comparisons"][0]["annotations"]) == set(merged["annotators"])
+    with pytest.raises(AssertionError, match="major version"):
+        merge_ap(old, _dataset("ba751e7b", None, {}, {}, "3.0"))

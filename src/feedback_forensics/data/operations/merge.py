@@ -2,9 +2,16 @@
 
 from typing import Dict, List, Optional, Any, Tuple
 from loguru import logger
+import copy
 import datetime
+import json
+import re
 
-from feedback_forensics.data.ap_format import hash_comparison
+from feedback_forensics.data.ap_format import (
+    UNKNOWN_CONFIG,
+    hash_comparison,
+    unused_name,
+)
 
 
 def merge_ap(
@@ -34,6 +41,11 @@ def merge_ap(
     logger.info(
         f"Second dataset: {len(second_data['comparisons'])} comparisons, {len(second_data['annotators'])} annotators"
     )
+
+    # Annotator ids and config names only need to be unique within a file: the
+    # second dataset is given those of the first where they mean the same, and
+    # new ones where they would clash
+    second_data = _align_with_first(first_data, second_data)
 
     paired, first_only, second_only = _categorize_comparisons(
         first_data["comparisons"], second_data["comparisons"]
@@ -77,6 +89,94 @@ def merge_ap(
     )
 
     return merged_data
+
+
+def _annotator_content(annotator: Dict, configs: Dict) -> str:
+    """What makes two annotators the same one: type and description (or, without
+    description, name), and the settings of the annotation config (the content
+    of the config, not its name)."""
+    config = annotator.get("config")
+    if config == UNKNOWN_CONFIG:
+        config = None  # (as annotators of format 2.0, which name no config)
+    content = {
+        "type": annotator.get("type"),
+        "description": annotator.get("description") or annotator.get("name"),
+        "config": configs.get(config, config) if config is not None else None,
+    }
+    return json.dumps(content, sort_keys=True, default=str)
+
+
+def _align_with_first(first_data: Dict, second_data: Dict) -> Dict:
+    """A copy of the second dataset in which annotators and annotation configs
+    have the ids and names they have in the first dataset.
+
+    Annotators are matched by content (see `_annotator_content`), configs by
+    their settings. An annotator or config of the second dataset that is not in
+    the first keeps its id or name, unless the first dataset uses it for
+    something else: then it gets a new one (see `unused_name`).
+    """
+    first_configs = first_data["metadata"].get("annotation_configs", {})
+    second_configs = second_data["metadata"].get("annotation_configs", {})
+
+    # Configs: name in the second dataset -> name in the merged dataset
+    config_names, taken = {}, set(first_configs)
+    by_settings = {
+        json.dumps(settings, sort_keys=True, default=str): name
+        for name, settings in reversed(list(first_configs.items()))
+    }
+    for name, settings in second_configs.items():
+        same = by_settings.get(json.dumps(settings, sort_keys=True, default=str))
+        config_names[name] = same if same is not None else unused_name(name, taken)
+        taken.add(config_names[name])
+
+    # Annotators: id in the second dataset -> id in the merged dataset
+    annotator_ids, taken = {}, set(first_data["annotators"])
+    by_content = {
+        _annotator_content(annotator, first_configs): annotator_id
+        for annotator_id, annotator in reversed(list(first_data["annotators"].items()))
+    }
+    for annotator_id, annotator in second_data["annotators"].items():
+        same = by_content.get(_annotator_content(annotator, second_configs))
+        if same is None:
+            same = unused_name(annotator_id, taken)
+        elif same in annotator_ids.values():
+            # (two annotators of the second dataset with the same content)
+            same = unused_name(annotator_id, taken)
+        annotator_ids[annotator_id] = same
+        taken.add(same)
+
+    if all(k == v for k, v in {**config_names, **annotator_ids}.items()):
+        return second_data
+
+    aligned = dict(second_data)
+    aligned["metadata"] = dict(second_data["metadata"])
+    if second_configs:
+        aligned["metadata"]["annotation_configs"] = {
+            config_names[name]: settings for name, settings in second_configs.items()
+        }
+    default_annotator = aligned["metadata"].get("default_annotator")
+    if default_annotator in annotator_ids:
+        aligned["metadata"]["default_annotator"] = annotator_ids[default_annotator]
+    aligned["annotators"] = {}
+    for annotator_id, annotator in second_data["annotators"].items():
+        annotator = dict(annotator)
+        if annotator.get("config") in config_names:
+            annotator["config"] = config_names[annotator["config"]]
+        aligned["annotators"][annotator_ids[annotator_id]] = annotator
+    aligned["comparisons"] = []
+    for comparison in second_data["comparisons"]:
+        comparison = copy.copy(comparison)
+        comparison["annotations"] = {
+            annotator_ids.get(annotator_id, annotator_id): annotation
+            for annotator_id, annotation in comparison.get("annotations", {}).items()
+        }
+        if "annotation_usage" in comparison:
+            comparison["annotation_usage"] = {
+                config_names.get(name, name): usage
+                for name, usage in comparison["annotation_usage"].items()
+            }
+        aligned["comparisons"].append(comparison)
+    return aligned
 
 
 def _categorize_comparisons(
@@ -136,6 +236,12 @@ def _merge_single_comparison(comp1: Dict, comp2: Dict) -> Dict:
         "response_a": _merge_response(comp1, comp2, "response_a"),
         "response_b": _merge_response(comp1, comp2, "response_b"),
         "annotations": _merge_annotations(comp1, comp2),
+        # (tokens and cost of the annotation calls, per annotation config)
+        "annotation_usage": {
+            **comp2.get("annotation_usage", {}),
+            **comp1.get("annotation_usage", {}),
+        }
+        or None,
         "metadata": _merge_comparison_metadata(comp1, comp2),
     }
 
@@ -227,8 +333,18 @@ def _merge_comparison_metadata(comp1: Dict, comp2: Dict) -> Dict:
 
 
 def _merge_annotators(ann1: Dict, ann2: Dict) -> Dict:
-    """Merge annotator definitions, first takes precedence."""
-    return _merge_dict(ann1, ann2, "annotator definitions dictionary", strict=False)
+    """Merge annotator definitions (with the same ids for the same annotators,
+    see `_align_with_first`). Fields of an annotator that only one dataset has
+    (e.g. a name) are kept; otherwise the first dataset takes precedence."""
+    merged = dict(ann1)
+    for annotator_id, annotator in ann2.items():
+        if annotator_id in merged:
+            merged[annotator_id] = _merge_dict(
+                merged[annotator_id], annotator, f"annotator {annotator_id}", False
+            )
+        else:
+            merged[annotator_id] = annotator
+    return merged
 
 
 def _merge_name_or_description(
@@ -258,11 +374,15 @@ def _merge_metadata(meta1: Dict, meta2: Dict) -> Dict:
     version1 = meta1.get("version", "2.0")
     version2 = meta2.get("version", "2.0")
     assert (
-        version1 == version2
-    ), f"Dataset versions must match: {version1} vs {version2}"
+        version1.split(".")[0] == version2.split(".")[0]
+    ), f"Dataset versions must have the same major version: {version1} vs {version2}"
+
+    def version_key(version):
+        return [int(part) if part.isdigit() else 0 for part in version.split(".")]
 
     merged_metadata = {
-        "version": version1,
+        # (minor versions only add fields: the newer one describes both)
+        "version": max(version1, version2, key=version_key),
         "created_at": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "dataset_name": _merge_name_or_description(
             meta1.get("dataset_name") or "Dataset1",
@@ -279,6 +399,15 @@ def _merge_metadata(meta1: Dict, meta2: Dict) -> Dict:
     for key, value in meta1.items():
         if key not in merged_metadata:
             merged_metadata[key] = value
+
+    # (the configs of the second dataset have the names of the first where they
+    # are the same, and other names where they are not: see `_align_with_first`)
+    configs = {
+        **meta2.get("annotation_configs", {}),
+        **meta1.get("annotation_configs", {}),
+    }
+    if configs:
+        merged_metadata["annotation_configs"] = configs
 
     # Annotation settings (see `annotate_dataset`) only apply to the merged dataset
     # if both datasets were annotated with the same settings

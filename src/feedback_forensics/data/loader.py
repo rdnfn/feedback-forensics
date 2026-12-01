@@ -1,10 +1,11 @@
 import pathlib
 import ast
+import json
 import time
 import msgspec.json as mjson
 import pandas as pd
 from loguru import logger
-from feedback_forensics.data.ap_format import hash_string
+from feedback_forensics.data.ap_format import UNKNOWN_CONFIG, hash_string
 from feedback_forensics.app.utils import get_csv_columns
 from feedback_forensics.app.constants import (
     DEFAULT_ANNOTATOR_COL_NAME,
@@ -158,6 +159,52 @@ def add_virtual_annotators(
     return votes_dict_with_annotators
 
 
+def get_annotator_keys(json_data: dict) -> dict:
+    """The key of each annotator of an AnnotatedPairs dataset in the app
+    (annotator id in the file -> key).
+
+    Annotator ids only need to be unique within a file, so they cannot be used
+    to tell which annotators of two datasets are the same. Keys can:
+
+    - the default annotator of the file (`metadata.default_annotator`) has the
+      key `DEFAULT_ANNOTATOR_HASH`;
+    - a principle annotator has the hash of its description (the id that files
+      had up to format 2.0), together with the settings of its annotation
+      config if it names one (`config`, see `metadata.annotation_configs`);
+    - other annotators keep their id.
+    """
+    metadata = json_data.get("metadata", {})
+    configs = metadata.get("annotation_configs", {})
+    default_annotator_id = metadata.get("default_annotator")
+    keys, taken = {}, set()
+    # (the default annotator first: its key is fixed)
+    annotators = sorted(
+        json_data["annotators"].items(),
+        key=lambda item: item[0] != default_annotator_id,
+    )
+    for annotator_id, info in annotators:
+        key = annotator_id
+        if annotator_id == default_annotator_id:
+            key = DEFAULT_ANNOTATOR_HASH
+        elif info.get("type") == "principle" and info.get("description"):
+            content = info["description"]
+            if info.get("config") not in (None, UNKNOWN_CONFIG):
+                config = configs.get(info["config"], info["config"])
+                content += "|" + json.dumps(config, sort_keys=True)
+            key = hash_string(content)
+        if key in taken:
+            logger.warning(
+                f"Annotator {annotator_id} would have the key of another annotator "
+                f"of the dataset ({key}): its id is used instead."
+            )
+            key, number = annotator_id, 2
+            while key in taken:
+                key, number = f"{annotator_id}-{number}", number + 1
+        taken.add(key)
+        keys[annotator_id] = key
+    return keys
+
+
 def get_votes_dict_from_annotated_pairs_json(results_path: pathlib.Path) -> dict:
     """
     Get the votes dataframe for a given json path
@@ -171,6 +218,11 @@ def get_votes_dict_from_annotated_pairs_json(results_path: pathlib.Path) -> dict
     major_version = format_version.split(".")[0]
     is_format_v2 = major_version == "2"
     logger.info(f"AnnotatedPairs format version: {format_version}")
+
+    # Principle annotators are keyed by their content, not by their id in the
+    # file (ids only need to be unique within a file): the same principle then
+    # has the same key in every dataset, as needed to compare datasets
+    annotator_keys = get_annotator_keys(json_data)
 
     # create dataframe from comparisons
     comparisons_data = []
@@ -205,6 +257,7 @@ def get_votes_dict_from_annotated_pairs_json(results_path: pathlib.Path) -> dict
 
         # Add annotations
         for annotator_id, annotation in comparison.get("annotations", {}).items():
+            annotator_id = annotator_keys.get(annotator_id, annotator_id)
             if "pref" in annotation:
                 # Convert "a"/"b" format to "text_a"/"text_b" format
                 pref_value = annotation["pref"]
@@ -242,13 +295,15 @@ def get_votes_dict_from_annotated_pairs_json(results_path: pathlib.Path) -> dict
     annotator_metadata = {}
     principle_annotator_cols = []
 
-    for annotator_id, annotator_info in json_data["annotators"].items():
+    default_annotator_id = json_data["metadata"].get("default_annotator")
+    for file_annotator_id, annotator_info in json_data["annotators"].items():
+        annotator_id = annotator_keys[file_annotator_id]
 
         # make df column categorical
         full_df[annotator_id] = full_df[annotator_id].astype("category")
 
         # add annotator metadata
-        if annotator_id == json_data["metadata"].get("default_annotator"):
+        if file_annotator_id == default_annotator_id:
             annotator_metadata[annotator_id] = {
                 "variant": "default_annotator",
                 "annotator_visible_name": PREFIX_DEFAULT_ANNOTATOR
@@ -297,6 +352,7 @@ def get_votes_dict_from_annotated_pairs_json(results_path: pathlib.Path) -> dict
         "df": full_df,
         "shown_annotator_rows": principle_annotator_cols,
         "annotator_metadata": annotator_metadata,
+        # (the key of the file's default annotator, see `get_annotator_keys`)
         "reference_annotator_col": DEFAULT_ANNOTATOR_HASH,
         "available_metadata_keys": available_metadata_keys,
     }

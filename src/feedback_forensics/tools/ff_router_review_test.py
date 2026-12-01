@@ -38,7 +38,7 @@ def summary(output_dir) -> dict:
 
 
 def annotate(tmp_path, name="out", **kwargs):
-    kwargs = {"without_separate_prompt": True, **kwargs}
+    kwargs = {"prompt_version": "v1", **kwargs}
     kwargs.setdefault("cache_dir", tmp_path / "cache")
     annotate_dataset(
         tmp_path / "data.csv", PRINCIPLES, ANNOTATOR, tmp_path / name, **kwargs
@@ -115,7 +115,7 @@ def test_failed_batch_is_not_reported_as_a_complete_annotation(
         str(tmp_path / "cli"),
     ]
     args += ["--cache-dir", str(tmp_path / "cache2"), "--deadline", "1500"]
-    args += ["--without-separate-prompt", "-v", "", "-p", json.dumps(PRINCIPLES)]
+    args += ["--prompt-version", "v1", "-v", "", "-p", json.dumps(PRINCIPLES)]
     # (with the default strategy: batches where there is time for them)
     assert ff_annotate.run(args) == 1
 
@@ -139,7 +139,7 @@ def test_cli_options_and_exit_code_for_pending_batches(tmp_path, provider, monke
         "-o",
         str(tmp_path / "out"),
     ]
-    args += ["--without-separate-prompt", "-v", "", "-p", json.dumps(PRINCIPLES)]
+    args += ["--prompt-version", "v1", "-v", "", "-p", json.dumps(PRINCIPLES)]
     batch = ["--cache-dir", "my_cache", "--cache-seed", "7", "--deadline", "1500"]
     # Submitted, not waited for: exit code 3
     assert (

@@ -38,9 +38,9 @@ def get_vote_hash(
     Args:
         shown_first: For position-debiased annotation, which response was shown
             as sample A ("preferred" or "rejected"). None for standard annotation.
-        prompt: User prompt stated separately in the request. None (hash as before
-            prompts were stated separately) for requests with the former prompt
-            (`without_separate_prompt`).
+        prompt: User prompt stated separately in the request ("v2" prompt). None
+            (hash as before prompts were stated separately) for requests with
+            the former ("v1") prompt.
     """
     content = dict(
         preferred=preferred,

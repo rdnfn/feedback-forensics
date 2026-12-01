@@ -73,7 +73,7 @@ class TestDatasetHandler:
         df = col_handler.df
         annotator_metadata = col_handler.annotator_metadata
 
-        assert "d36860d4" in df.columns  # default annotator
+        assert "ba751e7b" in df.columns  # key of the default annotator
         assert "2f45a6d0" in df.columns  # principle annotator
         assert "435cef52" in df.columns  # principle annotator
         assert len(annotator_metadata) == 3

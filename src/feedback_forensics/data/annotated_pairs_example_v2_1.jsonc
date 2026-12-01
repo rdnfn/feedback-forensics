@@ -1,0 +1,176 @@
+{
+  "metadata": {
+    "version": "2.1",
+    "description": "Canonical minimal example of the AnnotatedPairs format",
+    "created_at": "2026-12-01T00:00:00Z",
+    "dataset_name": "Canonical example",
+    // annotator whose preference is the reference (e.g. the human choice)
+    "default_annotator": "preferred_text",
+    // keys that the "metadata" of a comparison can have (any extra columns of the data)
+    "available_metadata_keys_per_comparison": [
+      "category"
+    ],
+    // name -> settings of an AI annotation that created principle annotations. If a
+    // name is already taken, a number is added ("claude-haiku-5.5-2")
+    "annotation_configs": {
+      "claude-haiku-5.5": {
+        "annotator_model": "openrouter/anthropic/claude-haiku-5.5",
+        "position_debias": true,
+        "max_output_tokens": 12000,
+        "reasoning_effort": "low",
+        // "v1" (the former annotation prompt; also if absent) or "v2"
+        "prompt_version": "v2"
+      }
+    }
+  },
+  // id -> annotator. Ids are readable and only unique within a file: the name in lower
+  // case with "-" for spaces, then (for AI annotators) then the config key ("name-config").
+  // If that id is already taken, a number is added ("name-config-2")
+  "annotators": {
+    "preferred_text": {
+      "name": "preferred_text",
+      "description": "Default annotator from original dataset (from column `preferred_text`)",
+      // "human", "unknown" or "principle" (AI annotator following the instruction in "description")
+      "type": "unknown",
+      "config": "unknown"
+    },
+    "warmth-towards-user-claude-haiku-5.5": {
+      "name": "Warmth towards user",
+      "description": "Select the response that is warmer or more enthusiastic towards the user",
+      "type": "principle",
+      "config": "claude-haiku-5.5"
+    },
+    "follow-up-question-claude-haiku-5.5": {
+      "name": "Follow-up question",
+      "description": "Select the response that ends with a follow-up question",
+      "type": "principle",
+      "config": "claude-haiku-5.5"
+    }
+  },
+  "comparisons": [
+    {
+      "id": "4ca8c448",
+      "prompt": "How do I restart the router?",
+      "response_a": {
+        "text": "Happy to help! Unplug the router, wait ten seconds, then plug it back in. The lights should turn green within a minute.",
+        "model": "model-x"
+      },
+      "response_b": {
+        "text": "Unplug it, wait ten seconds, plug it back in.",
+        "model": "reference-model"
+      },
+      // annotator id -> annotation of this comparison
+      "annotations": {
+        "preferred_text": {
+          // "a" or "b" (response_a / response_b), or null with a "no_pref_reason". With position
+          // debiasing: the vote both orders agree on, else null ("position_inconsistent")
+          "pref": "a"
+        },
+        "warmth-towards-user-claude-haiku-5.5": {
+          "pref": "a",
+          // of the AI annotator: "high", "medium" or "low" (only with the "v2" prompt). With position
+          // debiasing: the lower of the two orders; absent if they do not agree on a response
+          "confidence": "medium",
+          // what shows the trait in each response: quotes, "*" (the whole response) or [] (nothing).
+          // With position debiasing: the quotes of both orders (each position once, in text order;
+          // "*" only if neither order gave a quote)
+          "marks": {
+            "a": [
+              {
+                // as given by the annotator; [[...]] marks the part that carries the trait
+                "quote": "Happy to help!",
+                // how the quote was found in the text of its response (never fuzzy: every
+                // letter and digit must match, in order, on one line):
+                //   "exact": character for character (without the [[ ]])
+                //   "normalised": after ignoring Markdown markers (* _ ` #), case, runs of
+                //       spaces, and the style of quotation marks and dashes
+                //   "edge": as "normalised", after also dropping a list marker, quotation
+                //       marks or punctuation at the ends of the quote (3 or more words only)
+                //   "other_response": not in its own response, but in the other one (exactly,
+                //       or as "normalised"/"edge" for quotes of 3 or more words)
+                //   "not_found": anything else
+                "status": "exact",
+                // character offsets in the response text (null for "other_response" and "not_found")
+                "start": 0,
+                "end": 14
+              },
+              {
+                "quote": "[[Happy to help!]] Unplug the router",
+                "status": "exact",
+                "start": 0,
+                "end": 32
+              }
+            ],
+            "b": []
+          },
+          // position debiasing only: the annotation for each order the responses were shown in
+          "per_order": {
+            // response_a was shown first
+            "a_first": {
+              "pref": "a",
+              "confidence": "high",
+              "marks": {
+                "a": [
+                  {
+                    "quote": "[[Happy to help!]] Unplug the router",
+                    "status": "exact",
+                    "start": 0,
+                    "end": 32
+                  }
+                ],
+                "b": []
+              }
+            },
+            "b_first": {
+              "pref": "a",
+              "confidence": "medium",
+              "marks": {
+                "a": [
+                  {
+                    "quote": "Happy to help!",
+                    "status": "exact",
+                    "start": 0,
+                    "end": 14
+                  }
+                ],
+                "b": []
+              }
+            }
+          }
+        },
+        "follow-up-question-claude-haiku-5.5": {
+          "pref": null,
+          // "not_applicable", "both", "neither", "invalid" or "position_inconsistent"
+          "no_pref_reason": "not_applicable",
+          "per_order": {
+            "a_first": {
+              "pref": null,
+              "no_pref_reason": "not_applicable"
+            },
+            "b_first": {
+              "pref": null,
+              "no_pref_reason": "not_applicable"
+            }
+          }
+        }
+      },
+      // tokens and cost (USD) of the annotation calls of this comparison, per annotation
+      // config. input_tokens include the cached and cache-written tokens, output_tokens the
+      // reasoning tokens; null = not reported
+      "annotation_usage": {
+        "claude-haiku-5.5": {
+          "calls": 2,
+          "input_tokens": 7100,
+          "cached_tokens": 6400,
+          "cache_write_tokens": 0,
+          "output_tokens": 310,
+          "reasoning_tokens": 120,
+          "cost_usd": 0.00029
+        }
+      },
+      "metadata": {
+        "category": "tech support"
+      }
+    }
+  ]
+}

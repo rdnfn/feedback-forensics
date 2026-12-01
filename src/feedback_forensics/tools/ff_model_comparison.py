@@ -9,6 +9,10 @@ import feedback_forensics.tools.ff_modelgen as modelgen
 from loguru import logger
 import argparse
 import json
+from feedback_forensics.data.ap_format import (
+    get_annotation_settings as get_recorded_annotation_settings,
+    set_annotation_config,
+)
 from feedback_forensics.data.operations import load_ap, save_ap, merge_ap, csv_to_ap
 from feedback_forensics.annotation import (
     AnnotatorAccountError,
@@ -22,13 +26,15 @@ from feedback_forensics.annotation.pipeline import (
 from feedback_forensics.annotation.router_voting import router_policy
 from feedback_forensics.annotation.usage import combine_usage_summaries
 from feedback_forensics.annotation.voting import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
+    PROMPT_VERSIONS,
     AnnotationBatchError,
     AnnotationPendingError,
 )
 from feedback_forensics.models.openrouter import OpenRouterError
 from feedback_forensics.router import AccountError, Router
 from feedback_forensics.tools.ff_annotate import (
-    DEFAULT_ANNOTATOR_MODEL,
+    FORMER_DEFAULT_ANNOTATOR_MODEL as DEFAULT_ANNOTATOR_MODEL,
     EXIT_CODE_PENDING,
     non_negative_float,
 )
@@ -65,12 +71,12 @@ def _send_annotation_calls(
         config, requests = queue_annotation(
             router,
             csv_file,
-            get_default_principles(),
+            get_default_principles(_prompt_version(annotation_settings)),
             model=model,
             position_debias=annotation_settings["position_debias"],
             max_output_tokens=annotation_settings["max_output_tokens"],
             reasoning_effort=annotation_settings["reasoning_effort"],
-            without_separate_prompt=True,
+            prompt_version=_prompt_version(annotation_settings),
         )
         for key, key_requests in requests.items():
             requests_by_key.setdefault(key, []).extend(key_requests)
@@ -86,17 +92,37 @@ def _send_annotation_calls(
     return None
 
 
-def get_annotation_settings(annotator_model: str, position_debias: bool) -> dict:
+def get_annotation_settings(
+    annotator_model: str,
+    position_debias: bool,
+    prompt_version: str = "v1",
+    reasoning_effort: str | None = None,
+) -> dict:
     """Annotation settings of compare_models (as in `metadata.annotation` of ff-annotate
-    output). Only the annotator model and position debiasing are configurable: the
-    other settings are fixed to keep annotations of models added over time comparable.
+    output). They are fixed per output path (e.g. version of a dataset), to keep
+    annotations of models added over time comparable.
+
+    The prompt version also sets the principles (those of the same version) and
+    the maximum output tokens (the default of the prompt). As in ff-annotate
+    output, it is only recorded if it is not the former one ("v1").
     """
-    return {
+    if prompt_version not in PROMPT_VERSIONS:
+        raise ValueError(
+            f"Unknown prompt version: {prompt_version!r} (one of {PROMPT_VERSIONS})."
+        )
+    settings = {
         "annotator_model": annotator_model,
         "position_debias": position_debias,
-        "max_output_tokens": 3000,
-        "reasoning_effort": None,
+        "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS[prompt_version],
+        "reasoning_effort": reasoning_effort,
     }
+    if prompt_version != "v1":
+        settings["prompt_version"] = prompt_version
+    return settings
+
+
+def _prompt_version(settings: dict) -> str:
+    return settings.get("prompt_version", "v1")
 
 
 # Settings of annotation files without `metadata.annotation` (or null): created by
@@ -121,12 +147,18 @@ def check_annotation_settings(annotations_dir: pathlib.Path, settings: dict) -> 
     """
     mismatches = []
     for path in sorted(annotations_dir.glob("*.json")):
-        recorded = load_ap(path)["metadata"].get("annotation")
+        try:
+            recorded = get_recorded_annotation_settings(load_ap(path))
+        except ValueError as e:
+            mismatches.append(f"  - {path}: {e}")
+            continue
         if recorded is None:
             recorded = LEGACY_ANNOTATION_SETTINGS
+        # (files without prompt version were annotated with the former prompt)
+        recorded = {"prompt_version": "v1", **recorded}
         differences = [
             f"{key}={recorded.get(key)!r} (requested: {value!r})"
-            for key, value in settings.items()
+            for key, value in {"prompt_version": "v1", **settings}.items()
             if recorded.get(key) != value
         ]
         if differences:
@@ -246,6 +278,8 @@ def compare_models(
     cache_dir: str | None = None,
     deadline: float | None = None,
     max_wait: float | None = None,
+    prompt_version: str = "v1",
+    reasoning_effort: str | None = None,
 ):
     """Compare models' personalities.
 
@@ -275,6 +309,10 @@ def compare_models(
             in the next run.
         max_wait: Minutes each of generation and annotation waits for its
             batches in this run (default: until the deadline).
+        prompt_version: Annotation prompt and principles (see `annotate_dataset`
+            and `get_default_principles`): "v1" (the former ones) or "v2".
+        reasoning_effort: Reasoning effort of the annotator (None: provider
+            default).
 
     Returns:
         What is not done yet: {"pending": [...], "failed": [...],
@@ -300,7 +338,9 @@ def compare_models(
         cache_dir = str(pathlib.Path(output_path) / CACHE_DIRNAME)
 
     # Existing annotations are reused: check their settings before any API calls
-    annotation_settings = get_annotation_settings(annotator_model, position_debias)
+    annotation_settings = get_annotation_settings(
+        annotator_model, position_debias, prompt_version, reasoning_effort
+    )
     final_annotations_dir = pathlib.Path(output_path) / "annotations"
     check_annotation_settings(final_annotations_dir, annotation_settings)
     logger.info(f"Comparing models: {model_names} against {reference_models}")
@@ -399,15 +439,13 @@ def compare_models(
         final_annotation_path = get_final_annotation_path(csv_file)
         ap_path = annotate_dataset(
             datapath=csv_file,
-            principles=get_default_principles(),
+            principles=get_default_principles(_prompt_version(annotation_settings)),
             model=annotation_settings["annotator_model"],
             output_dir=tmp_output_dir,
             position_debias=annotation_settings["position_debias"],
             max_output_tokens=annotation_settings["max_output_tokens"],
             reasoning_effort=annotation_settings["reasoning_effort"],
-            # Fixed, as the other annotation settings: annotations of models added
-            # over time must stay comparable (existing ones used the former prompt)
-            without_separate_prompt=True,
+            prompt_version=_prompt_version(annotation_settings),
             cache_dir=cache_dir,
             # Its requests were sent before, with those of the other datasets:
             # only the answers in the call store are used
@@ -533,7 +571,7 @@ def compare_models(
     for ap in ap_files:
         # All files were created with these settings (checked above), also those
         # without recorded settings (ICAI-era)
-        ap["metadata"]["annotation"] = annotation_settings
+        set_annotation_config(ap, annotation_settings)
     combined_ap = ap_files[0]
     if len(ap_files) > 1:
         for ap_file in ap_files[1:]:
@@ -658,6 +696,25 @@ def run():
         "votes that agree (~2x annotation cost). See ff-annotate --help.",
     )
 
+    parser.add_argument(
+        "--prompt-version",
+        type=str,
+        choices=PROMPT_VERSIONS,
+        default="v1",
+        help=(
+            "Annotation prompt and principles: v1 (the former ones, default) or v2 "
+            "(see ff-annotate --help). Fixed per output path: existing annotations "
+            "made with the other version are not reused (the command fails)."
+        ),
+    )
+    parser.add_argument(
+        "--reasoning-effort",
+        type=str,
+        default=None,
+        choices=["minimal", "low", "medium", "high"],
+        help="Reasoning effort of the annotator (default: provider default).",
+    )
+
     args = parser.parse_args()
 
     # Parse prompts
@@ -700,6 +757,8 @@ def run():
             cache_dir=args.cache_dir,
             deadline=args.deadline,
             max_wait=args.max_wait,
+            prompt_version=args.prompt_version,
+            reasoning_effort=args.reasoning_effort,
         )
     except (
         AnnotationSettingsError,
