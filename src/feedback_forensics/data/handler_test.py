@@ -106,3 +106,75 @@ def test_get_annotator_df_col_names():
     assert "col1" in result
     assert "col2" in result
     assert "col3" not in result
+
+
+def test_datasets_of_both_formats_can_be_compared(tmp_path):
+    """A dataset of format 2.0 (hash ids, annotation settings in the metadata)
+    and one of format 2.1 (readable ids, annotation config) with the same
+    principles: the principles are the same annotators in the app, also if they
+    were annotated with other settings."""
+    import json
+
+    from feedback_forensics.data.ap_format import create_annotated_pairs, hash_string
+
+    principles = {
+        0: "Select the response that is more verbose",
+        1: "Select the response that is more polite",
+    }
+    settings = {"annotator_model": "openrouter/anthropic/claude-sonnet-4-5"}
+
+    def dataset(seed, config):
+        df = pd.DataFrame(
+            [
+                dict(
+                    text_a=f"A{seed}{i} long text",
+                    text_b=f"B{seed}{i}",
+                    preferred_text="text_a" if i % 2 else "text_b",
+                )
+                for i in range(6)
+            ]
+        )
+        votes = {i: {0: bool(i % 3), 1: None if i % 2 else False} for i in range(6)}
+        return create_annotated_pairs(
+            df, f"data {seed}", principles, votes, annotation_config=config
+        )
+
+    old = dataset("x", None)
+    ids = {}
+    for annotator_id, annotator in old["annotators"].items():
+        del annotator["config"]
+        ids[annotator_id] = hash_string(annotator["description"])
+    old["annotators"] = {ids[k]: v for k, v in old["annotators"].items()}
+    for comparison in old["comparisons"]:
+        comparison["annotations"] = {
+            ids[k]: v for k, v in comparison["annotations"].items()
+        }
+    old["metadata"].update(
+        default_annotator=ids[old["metadata"]["default_annotator"]],
+        version="2.0",
+        annotation=settings,
+    )
+    datasets = {
+        "old": old,
+        "new": dataset("y", settings),
+        "other settings": dataset("z", {**settings, "reasoning_effort": "low"}),
+    }
+    paths = {}
+    for name, data in datasets.items():
+        paths[name] = tmp_path / f"{name.replace(' ', '_')}_ap.json"
+        paths[name].write_text(json.dumps(data), encoding="utf-8")
+
+    for order in (["old", "new", "other settings"], ["other settings", "new", "old"]):
+        handler = DatasetHandler()
+        for name in order:
+            handler.add_data_from_path(paths[name], name)
+        names = handler.get_available_annotator_visible_names()
+        principle_names = [name for name in names if "is more" in name]
+        assert len(principle_names) == 2 and len(names) == 3
+        handler.set_annotator_rows(principle_names)
+        reference = handler.first_handler.reference_annotator_col
+        handler.set_annotator_cols(
+            [handler.first_handler.get_annotator_visible_name(reference)]
+        )
+        metrics = handler.get_annotator_metrics()
+        assert len(metrics) == 3  # one per dataset

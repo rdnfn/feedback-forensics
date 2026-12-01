@@ -269,8 +269,10 @@ def _normalise(text: str) -> tuple[str, list[int]]:
             while out and out[-1] == " ":
                 out.pop()
                 index.pop()
-        out.append(char.lower())
-        index.append(i)
+        # (a character can become several in lower case, e.g. "İ")
+        for lowered in char.lower():
+            out.append(lowered)
+            index.append(i)
     return "".join(out), index
 
 

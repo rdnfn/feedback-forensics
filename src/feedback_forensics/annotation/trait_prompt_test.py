@@ -423,3 +423,60 @@ def test_voting_config_prompt_version():
     )
     with pytest.raises(ValueError, match="Unknown prompt version"):
         VotingConfig(model=MOCK_MODEL, prompt_version="v3")
+
+
+def test_locate_with_characters_that_change_length_in_lower_case():
+    """ "İ" becomes two characters in lower case: positions after it must still be
+    those of the original text, and a quote at the end must be found."""
+    text = "İstanbul is a *big* city in **Turkey**"
+    start, end, status = trait_prompt.locate("is a big city", text)
+    assert (text[start:end], status) == ("is a *big* city", "normalised")
+    start, end, status = trait_prompt.locate("city in turkey", text)
+    assert (text[start:end], status) == ("city in **Turkey", "normalised")
+    start, end, status = trait_prompt.locate("i̇stanbul is", text)
+    assert (text[start:end], status) == ("İstanbul is", "normalised")
+    votes = trait_prompt.parse_votes(
+        '{"1": ["A", ["city in turkey"], [], "high"]}', 1, text, "other"
+    )
+    assert votes[0]["vote"] == "A"
+    assert votes[0]["marks"]["A"][0]["status"] == "normalised"
+
+
+def test_repeated_rows_keep_vote_and_details_of_one_call():
+    """Rows with the same texts and prompt have the same vote hashes and can be
+    two calls (other response order) with other answers: the details and the
+    usage of a vote are those of the call the vote is from, never of the other."""
+    from feedback_forensics.annotation.router_voting import _record_votes
+    from feedback_forensics.annotation.voting import _VoteRequest
+
+    hashes = {"principle one": "h1", "principle two": "h2"}
+    first = _VoteRequest("preferred", "rejected", False, hashes, "prompt")
+    second = _VoteRequest("preferred", "rejected", True, hashes, "prompt")
+    marks = {"confidence": "high", "marks": {"preferred": "*", "rejected": []}}
+    votes, details, calls = {}, {}, {}
+    _record_votes(
+        first,
+        {"principle one": True, "principle two": True},
+        {"principle one": marks, "principle two": marks},
+        ("call 1", "usage 1"),
+        votes,
+        details,
+        calls,
+    )
+    assert details == {"h1": marks, "h2": marks}
+    # The other order: not relevant for one principle, no answer for the other
+    _record_votes(first, {"principle one": None}, {}, None, votes, details, calls)
+    assert votes == {"h1": None, "h2": INVALID_VOTE}
+    assert details == {} and calls == {}
+    _record_votes(
+        second,
+        {"principle one": False},
+        {"principle one": marks},
+        ("call 2", "u"),
+        votes,
+        details,
+        calls,
+    )
+    assert votes == {"h1": False, "h2": INVALID_VOTE}
+    assert details == {"h1": marks}
+    assert calls == {"h1": ("call 2", "u"), "h2": ("call 2", "u")}

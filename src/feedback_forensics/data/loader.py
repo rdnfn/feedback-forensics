@@ -159,6 +159,16 @@ def add_virtual_annotators(
     return votes_dict_with_annotators
 
 
+def get_principles_with_several_configs(json_data: dict) -> set:
+    """The principles (descriptions) that a dataset has several annotators for,
+    e.g. the same principle annotated with two annotation configs."""
+    counts = {}
+    for info in json_data["annotators"].values():
+        if info.get("type") == "principle" and info.get("description"):
+            counts[info["description"]] = counts.get(info["description"], 0) + 1
+    return {description for description, count in counts.items() if count > 1}
+
+
 def get_annotator_keys(json_data: dict) -> dict:
     """The key of each annotator of an AnnotatedPairs dataset in the app
     (annotator id in the file -> key).
@@ -169,13 +179,17 @@ def get_annotator_keys(json_data: dict) -> dict:
     - the default annotator of the file (`metadata.default_annotator`) has the
       key `DEFAULT_ANNOTATOR_HASH`;
     - a principle annotator has the hash of its description (the id that files
-      had up to format 2.0), together with the settings of its annotation
-      config if it names one (`config`, see `metadata.annotation_configs`);
+      had up to format 2.0): a principle then has the same key in every
+      dataset, whatever it was annotated with, so that datasets can be compared
+      by principle. Only where a dataset has a principle under several
+      annotation configs (see `get_principles_with_several_configs`), their
+      keys also cover the settings of the config;
     - other annotators keep their id.
     """
     metadata = json_data.get("metadata", {})
     configs = metadata.get("annotation_configs", {})
     default_annotator_id = metadata.get("default_annotator")
+    several_configs = get_principles_with_several_configs(json_data)
     keys, taken = {}, set()
     # (the default annotator first: its key is fixed)
     annotators = sorted(
@@ -188,8 +202,8 @@ def get_annotator_keys(json_data: dict) -> dict:
             key = DEFAULT_ANNOTATOR_HASH
         elif info.get("type") == "principle" and info.get("description"):
             content = info["description"]
-            if info.get("config") not in (None, UNKNOWN_CONFIG):
-                config = configs.get(info["config"], info["config"])
+            if info["description"] in several_configs:
+                config = configs.get(info.get("config"), info.get("config"))
                 content += "|" + json.dumps(config, sort_keys=True)
             key = hash_string(content)
         if key in taken:
@@ -296,6 +310,7 @@ def get_votes_dict_from_annotated_pairs_json(results_path: pathlib.Path) -> dict
     principle_annotator_cols = []
 
     default_annotator_id = json_data["metadata"].get("default_annotator")
+    several_configs = get_principles_with_several_configs(json_data)
     for file_annotator_id, annotator_info in json_data["annotators"].items():
         annotator_id = annotator_keys[file_annotator_id]
 
@@ -317,6 +332,10 @@ def get_votes_dict_from_annotated_pairs_json(results_path: pathlib.Path) -> dict
                 .replace("Select the response that", "")
                 .strip(" .")
             )
+            if annotator_info["description"] in several_configs:
+                # Told apart by the name of their annotation config
+                config_name = annotator_info.get("config", UNKNOWN_CONFIG)
+                short_principle_text += f" ({config_name})"
 
             annotator_metadata[annotator_id] = {
                 "variant": "icai_principle",

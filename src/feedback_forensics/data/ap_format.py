@@ -11,6 +11,8 @@ example) adds to 2.0, which can still be read:
 
 - readable annotator ids, which are only unique within a file (2.0: hashes of the
   annotator's description);
+- the id of a comparison is the hash of its prompt and responses (2.0: of its
+  responses, and of the prompt only if it was in the `input` column);
 - `metadata.annotation_configs` (name -> settings of an AI annotation), named by
   the `config` of principle annotators (2.0: one `metadata.annotation`);
 - per annotation of a principle annotator: `confidence` and `marks` (what shows
@@ -71,14 +73,15 @@ def slugify(name: str) -> str:
 
 
 def unused_name(name: str, taken) -> str:
-    """The name, or (if it is taken) the name with a number at its end that is
-    increased until it is not: "name-2", "name-3", ..."""
-    match = re.fullmatch(r"(.*)-(\d+)", name)
-    base, number = (match.group(1), int(match.group(2))) if match else (name, 1)
-    while name in taken:
+    """The name, or (if it is taken) the name with "-v2", "-v3", ... added: the
+    first that is not taken. The "v" keeps the number apart from one that is
+    part of the name (e.g. the version of a model: "gpt-4-v2")."""
+    if name not in taken:
+        return name
+    number = 2
+    while f"{name}-v{number}" in taken:
         number += 1
-        name = f"{base}-{number}"
-    return name
+    return f"{name}-v{number}"
 
 
 def get_config_name(settings: Mapping, taken=()) -> str:
@@ -207,6 +210,9 @@ def _check_principle_annotation(
         problems.append(
             f"{where}: unknown no_pref_reason {annotation['no_pref_reason']!r}"
         )
+    no_vote = annotation.get("no_pref_reason") in ("not_applicable", "invalid")
+    if no_vote and ("confidence" in annotation or "marks" in annotation):
+        problems.append(f"{where}: confidence or marks without a vote for a response")
     if "confidence" in annotation and annotation["confidence"] not in (
         *CONFIDENCE_LEVELS,
         None,
@@ -600,7 +606,7 @@ def create_annotated_pairs(
         prompt_column: Column written to the `prompt` field of each comparison.
             Default "input" (as ICAI): a `prompt` column is then only kept in
             the metadata. `annotate_dataset` passes "prompt" when it states the
-            prompt separately. Not part of the comparison ids.
+            prompt separately. The prompt written is part of the comparison ids.
         auto_detect_annotators: Whether to automatically detect annotator columns
         ignored_columns: Columns to not add as metadata
         description: Dataset description stored in the metadata
@@ -714,7 +720,10 @@ def create_annotated_pairs(
         if "model_b" in row and pd.notna(row["model_b"]):
             response_b["model"] = row["model_b"]
 
-        comparison_id = hash_comparison(response_a, response_b, row.get("input"))
+        # (the prompt of the comparison is part of its id: the same two responses
+        # to another prompt are another comparison)
+        prompt = row.get(prompt_column)
+        comparison_id = hash_comparison(response_a, response_b, prompt)
 
         annotations = {}
         reference_preference = row[DEFAULT_PREFERENCE_COLUMN]
@@ -782,7 +791,7 @@ def create_annotated_pairs(
             "id": comparison_id,
             # A `prompt` column is also kept in the metadata: where files have it
             # that were created with the default `prompt_column`
-            "prompt": row.get(prompt_column),
+            "prompt": prompt,
             "response_a": response_a,
             "response_b": response_b,
             "annotations": annotations,

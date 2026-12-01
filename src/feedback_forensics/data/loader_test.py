@@ -360,32 +360,58 @@ def test_annotators_keyed_by_content(tmp_path):
     description = example["annotators"][warmth]["description"]
     keys = get_annotator_keys(example)
     assert keys["preferred_text"] == DEFAULT_ANNOTATOR_HASH
-    assert keys[warmth] == hash_string(
-        description + "|" + json.dumps(settings, sort_keys=True)
-    )
+    # A principle has the hash of its description, whatever its config: the
+    # same key as in files of format 2.0, and as in datasets with other configs
+    assert keys[warmth] == hash_string(description)
     assert len(set(keys.values())) == len(example["annotators"]) == 3
 
-    # Other ids and another name for the same config: the same keys
+    # Other ids, another config (name and settings): the same keys
     other = json.loads(json.dumps(example))
-    other["metadata"]["annotation_configs"] = {"my-config": dict(settings)}
+    other["metadata"]["annotation_configs"] = {
+        "my-config": {**settings, "reasoning_effort": "high"}
+    }
     other["metadata"]["default_annotator"] = "reference"
     renamed = {"preferred_text": "reference", warmth: "w"}
     other["annotators"] = {
         renamed.get(annotator_id, annotator_id): (
-            {**annotator, "config": "my-config"} if "config" in annotator else annotator
+            {**annotator, "config": "my-config"}
+            if annotator["type"] == "principle"
+            else annotator
         )
         for annotator_id, annotator in example["annotators"].items()
     }
     other_keys = get_annotator_keys(other)
     assert other_keys["reference"] == DEFAULT_ANNOTATOR_HASH
     assert other_keys["w"] == keys[warmth]
-    # Other settings: another annotator
-    other["metadata"]["annotation_configs"]["my-config"]["reasoning_effort"] = "high"
-    assert get_annotator_keys(other)["w"] != keys[warmth]
-    # Without config (as files up to format 2.0): the hash of the description
-    for annotator in other["annotators"].values():
-        annotator.pop("config", None)
-    assert get_annotator_keys(other)["w"] == hash_string(description)
+
+    # One dataset with the principle under two configs: two annotators, told
+    # apart by the settings of their configs (not by the names of the configs)
+    both = json.loads(json.dumps(example))
+    both["metadata"]["annotation_configs"]["my-config"] = {
+        **settings,
+        "reasoning_effort": "high",
+    }
+    both["annotators"]["w"] = {**example["annotators"][warmth], "config": "my-config"}
+    both["comparisons"][0]["annotations"]["w"] = {"pref": "b"}
+    both_keys = get_annotator_keys(both)
+    assert both_keys[warmth] == hash_string(
+        description + "|" + json.dumps(settings, sort_keys=True)
+    )
+    assert both_keys["w"] not in (both_keys[warmth], hash_string(description))
+    assert len(set(both_keys.values())) == 4
+    path = tmp_path / "both_ap.json"
+    path.write_text(json.dumps(both), encoding="utf-8")
+    both_votes = get_votes_dict_from_annotated_pairs_json(path)
+    names = {
+        key: metadata["annotator_visible_name"]
+        for key, metadata in both_votes["annotator_metadata"].items()
+    }
+    # (the name of the config is shown where it is needed to tell them apart)
+    assert names[both_keys[warmth]].endswith(f"towards the user ({config})")
+    assert names[both_keys["w"]].endswith("towards the user (my-config)")
+    assert not names[both_keys[f"follow-up-question-{config}"]].endswith(")")
+    assert len(set(names.values())) == 4
+    assert both_votes["df"].loc[0, both_keys["w"]] == "text_b"
 
     # Loading: columns and annotator metadata have the keys, and the reference
     # annotator is the default annotator of the file

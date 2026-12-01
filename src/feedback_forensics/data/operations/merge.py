@@ -9,6 +9,8 @@ import re
 
 from feedback_forensics.data.ap_format import (
     UNKNOWN_CONFIG,
+    _get_ap_prompt,
+    set_annotation_config,
     hash_comparison,
     unused_name,
 )
@@ -41,6 +43,12 @@ def merge_ap(
     logger.info(
         f"Second dataset: {len(second_data['comparisons'])} comparisons, {len(second_data['annotators'])} annotators"
     )
+
+    # Datasets of format 2.0 with annotation settings (`metadata.annotation`)
+    # get them as annotation config, as in format 2.1: their principle
+    # annotators are then the same as those of a 2.1 dataset with these settings
+    first_data = _with_annotation_config(first_data)
+    second_data = _with_annotation_config(second_data)
 
     # Annotator ids and config names only need to be unique within a file: the
     # second dataset is given those of the first where they mean the same, and
@@ -89,6 +97,23 @@ def merge_ap(
     )
 
     return merged_data
+
+
+def _with_annotation_config(data: Dict) -> Dict:
+    """The dataset, with the annotation settings of format 2.0
+    (`metadata.annotation`) as annotation config (a copy, if it has such
+    settings and no configs: see `set_annotation_config`)."""
+    metadata = data["metadata"]
+    if "annotation_configs" in metadata or not metadata.get("annotation"):
+        return data
+    upgraded = dict(data)
+    upgraded["metadata"] = dict(metadata)
+    upgraded["annotators"] = {
+        annotator_id: dict(annotator)
+        for annotator_id, annotator in data["annotators"].items()
+    }
+    set_annotation_config(upgraded, metadata["annotation"])
+    return upgraded
 
 
 def _annotator_content(annotator: Dict, configs: Dict) -> str:
@@ -190,30 +215,8 @@ def _categorize_comparisons(
         - first_only: List of indices only in first dataset
         - second_only: List of indices only in second dataset
     """
-    first_id_map = {}
-    second_id_map = {}
-
-    for i, comp in enumerate(comps1):
-        comp_id = comp.get("id")
-        if comp_id is None:
-            comp_id = hash_comparison(
-                comp.get("response_a", {}),
-                comp.get("response_b", {}),
-                comp.get("prompt"),
-            )
-            comp["id"] = comp_id
-        first_id_map[comp_id] = i
-
-    for i, comp in enumerate(comps2):
-        comp_id = comp.get("id")
-        if comp_id is None:
-            comp_id = hash_comparison(
-                comp.get("response_a", {}),
-                comp.get("response_b", {}),
-                comp.get("prompt"),
-            )
-            comp["id"] = comp_id
-        second_id_map[comp_id] = i
+    first_id_map, first_leftover = _index_by_id(comps1)
+    second_id_map, second_leftover = _index_by_id(comps2)
 
     paired = []
     first_ids = set(first_id_map.keys())
@@ -224,14 +227,86 @@ def _categorize_comparisons(
 
     first_only = [first_id_map[comp_id] for comp_id in first_ids - second_ids]
     second_only = [second_id_map[comp_id] for comp_id in second_ids - first_ids]
+    first_only += first_leftover
+    second_only += second_leftover
+
+    # The same comparison can have different ids in two files: since format 2.1
+    # the id covers the prompt, before only if the prompt was in the `input`
+    # column. Comparisons left over are therefore paired by their content
+    # (prompt and responses), where that content is unique in both files.
+    first_by_content = _unique_by_content(comps1, first_only)
+    second_by_content = _unique_by_content(comps2, second_only)
+    for content in first_by_content.keys() & second_by_content.keys():
+        paired.append((first_by_content[content], second_by_content[content]))
+    matched_first = {first for first, _ in paired}
+    matched_second = {second for _, second in paired}
+    first_only = [i for i in first_only if i not in matched_first]
+    second_only = [i for i in second_only if i not in matched_second]
 
     return (paired, first_only, second_only)
+
+
+def _index_by_id(comparisons: List[Dict]) -> Tuple[Dict[str, int], List[int]]:
+    """(id -> index, other indices) of the comparisons of a dataset.
+
+    Comparisons without id get one (in place, by their content). Of several
+    comparisons with the same id and content, the last one counts (duplicates).
+    Comparisons with the same id but other content (ids up to format 2.0 did
+    not cover the prompt) are not indexed by id: they are the other indices,
+    to be paired by content."""
+    by_id: Dict[str, Dict[str, int]] = {}
+    for index, comparison in enumerate(comparisons):
+        if comparison.get("id") is None:
+            comparison["id"] = hash_comparison(
+                comparison.get("response_a", {}),
+                comparison.get("response_b", {}),
+                comparison.get("prompt"),
+            )
+        by_id.setdefault(comparison["id"], {})[_content_id(comparison)] = index
+    id_map, other = {}, []
+    for comp_id, by_content in by_id.items():
+        if len(by_content) == 1:
+            id_map[comp_id] = next(iter(by_content.values()))
+        else:
+            other += list(by_content.values())
+    return id_map, other
+
+
+def _content_id(comparison: Dict) -> str:
+    """Id of a comparison by its content: the hash of its prompt (also if it is
+    only in the metadata, as in files annotated with the former prompt) and
+    its responses. The id of comparisons in format 2.1."""
+    return hash_comparison(
+        comparison.get("response_a", {}),
+        comparison.get("response_b", {}),
+        _get_ap_prompt(comparison),
+    )
+
+
+def _unique_by_content(comparisons: List[Dict], indices: List[int]) -> Dict[str, int]:
+    """Content id -> index, for the comparisons (of the given indices) whose
+    content no other comparison of the dataset has."""
+    counts: Dict[str, int] = {}
+    for comparison in comparisons:
+        content = _content_id(comparison)
+        counts[content] = counts.get(content, 0) + 1
+    by_content = {}
+    for index in indices:
+        content = _content_id(comparisons[index])
+        if counts[content] == 1:
+            by_content[content] = index
+    return by_content
 
 
 def _merge_single_comparison(comp1: Dict, comp2: Dict) -> Dict:
     """Merge two comparisons, first takes precedence in conflicts."""
     merged = {
-        "id": comp1.get("id") or comp2.get("id"),
+        # (paired by content with different ids: the id by content, as format 2.1)
+        "id": (
+            _content_id({**comp1, "prompt": _merge_prompt(comp1, comp2)})
+            if comp1.get("id") and comp2.get("id") and comp1["id"] != comp2["id"]
+            else comp1.get("id") or comp2.get("id")
+        ),
         "prompt": _merge_prompt(comp1, comp2),
         "response_a": _merge_response(comp1, comp2, "response_a"),
         "response_b": _merge_response(comp1, comp2, "response_b"),

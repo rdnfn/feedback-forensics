@@ -11,7 +11,7 @@
       "category"
     ],
     // name -> settings of an AI annotation that created principle annotations. If a
-    // name is already taken, a number is added ("claude-haiku-5.5-2")
+    // name is already taken, "-v2", "-v3", ... is added ("claude-haiku-5.5-v2")
     "annotation_configs": {
       "claude-haiku-5.5": {
         "annotator_model": "openrouter/anthropic/claude-haiku-5.5",
@@ -25,7 +25,7 @@
   },
   // id -> annotator. Ids are readable and only unique within a file: the name in lower
   // case with "-" for spaces, then (for AI annotators) then the config key ("name-config").
-  // If that id is already taken, a number is added ("name-config-2")
+  // If that id is already taken, "-v2", "-v3", ... is added ("name-config-v2")
   "annotators": {
     "preferred_text": {
       "name": "preferred_text",
@@ -49,7 +49,8 @@
   },
   "comparisons": [
     {
-      "id": "4ca8c448",
+      // hash of the prompt and the two responses
+      "id": "6983fc17",
       "prompt": "How do I restart the router?",
       "response_a": {
         "text": "Happy to help! Unplug the router, wait ten seconds, then plug it back in. The lights should turn green within a minute.",

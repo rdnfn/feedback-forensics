@@ -162,13 +162,35 @@ async def get_votes_via_router(
                 vote, details = parse_request_response(
                     request, result.text, usage_tracker
                 )
-            for principle, hash_str in request.hashes.items():
-                hashed_votes[hash_str] = vote.get(principle, INVALID_VOTE)
-                if principle in details:
-                    hashed_details[hash_str] = details[principle]
-                if result.ok:
-                    hashed_calls[hash_str] = (key, result.usage)
+            _record_votes(
+                request,
+                vote,
+                details,
+                (key, result.usage) if result.ok else None,
+                hashed_votes,
+                hashed_details,
+                hashed_calls,
+            )
     return hashed_votes, hashed_details, hashed_calls
+
+
+def _record_votes(
+    request, vote, details, call, hashed_votes, hashed_details, hashed_calls
+) -> None:
+    """Record the votes of a request, with their details and the call that gave
+    them, by vote hash.
+
+    Rows with the same texts and prompt have the same hashes, and may be two
+    calls (the other response order) with other answers: vote, details and call
+    of a hash are always those of the same request (the last one)."""
+    for principle, hash_str in request.hashes.items():
+        hashed_votes[hash_str] = vote.get(principle, INVALID_VOTE)
+        hashed_details.pop(hash_str, None)
+        hashed_calls.pop(hash_str, None)
+        if principle in details:
+            hashed_details[hash_str] = details[principle]
+        if call is not None:
+            hashed_calls[hash_str] = call
 
 
 def _log_usage(router, by_key, results, config, usage_tracker) -> None:
