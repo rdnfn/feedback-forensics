@@ -82,15 +82,27 @@ def test_render():
         for part in ("## Traits", "## User prompt", "## Response A", "## Response B")
     ]
     assert positions == sorted(positions) and text.index("## Counts") > positions[-1]
+    # All script counts are listed, also those that are 0 in both responses
     assert text.endswith(
         "- words: A 10, B 5\n"
         "- sentences in prose (rough): A 2, B 1\n"
+        "- Markdown headings: A 0, B 0\n"
+        "- numbered list items: A 0, B 0\n"
         "- bullet items: A 2, B 0\n"
+        "- bullet or numbered items that start with a bold label: A 0, B 0\n"
+        "- table rows: A 0, B 0\n"
+        "- fenced code blocks: A 0, B 0\n"
+        "- divider lines: A 0, B 0\n"
         "- bold spans (**…**): A 0, B 1\n"
+        "- italic spans (*…* or _…_): A 0, B 0\n"
+        "- LaTeX expressions ($…$, \\(…\\), \\[…\\]): A 0, B 0\n"
         "- em dashes (—): A 0, B 1\n"
+        "- emoji: A 0, B 0\n"
+        "- question marks outside code: A 0, B 0\n"
         "- exclamation marks outside code: A 1, B 0\n"
         "- contractions (it's, don't, …): A 0, B 1\n"
     )
+    assert "not listed" not in text
     # Confidence is asked for, a reason is not
     assert "Relevant: `[vote, marks A, marks B, confidence]`" in text
     assert "reason:" not in text

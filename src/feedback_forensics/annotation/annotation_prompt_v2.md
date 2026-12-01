@@ -9,8 +9,6 @@ Each trait has an instruction ("select the response that …") and a relevance r
 3. Vote: "None" = not relevant. "A" / "B" = that response shows it clearly more. "Both" = both show it about equally (never for a trait absent from both).
 4. In doubt, never pick a side. Unsure whether relevant: "None". Relevant but unsure which shows it more: "Both".
 
-Judge raw text, including Markdown symbols. Do not judge quality or guess the model.
-
 ## Marks
 
 For each relevant trait, per response:
@@ -51,7 +49,7 @@ id | name | select the response that … | relevant if either response … | exa
 
 ## Counts
 
-Script counts (pattern matches, approximate; not listed = 0 in both). A count is not the trait: relevance rules decide.
+Script counts (pattern matches, approximate). A count is not the trait: relevance rules decide.
 
 {counts}
 

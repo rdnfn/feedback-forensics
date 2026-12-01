@@ -81,13 +81,12 @@ COUNTS = [
 
 
 def counts(response_a: str, response_b: str) -> str:
-    """The script counts of both responses (counts that are 0 in both are left out)."""
-    lines = []
-    for name, count in COUNTS:
-        a, b = count(response_a), count(response_b)
-        if a or b:
-            lines.append(f"- {name}: A {a}, B {b}")
-    return "\n".join(lines)
+    """The script counts of both responses. All counts are listed, also those
+    that are 0 in both: the annotator then knows what was counted."""
+    return "\n".join(
+        f"- {name}: A {count(response_a)}, B {count(response_b)}"
+        for name, count in COUNTS
+    )
 
 
 def traits_for(principles: list[str]) -> list[dict]:
