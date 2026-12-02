@@ -1,6 +1,6 @@
 """The "v2" annotation prompt and the parsing of its answers.
 
-The prompt (`annotation_prompt_v2.md`) lists the traits with a relevance rule and
+The prompt (`prompts/annotation_prompt_v2.md`) lists the traits with a relevance rule and
 an example pair each, states the user prompt once before the two responses, and
 ends with script counts for both responses. The annotator answers with one JSON
 object keyed by trait id: `["None", confidence]` for a trait that is not relevant,
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from feedback_forensics.annotation.principles import load_traits_v2
 
-TEMPLATE_PATH = Path(__file__).parent / "annotation_prompt_v2.md"
+TEMPLATE_PATH = Path(__file__).parent / "prompts" / "annotation_prompt_v2.md"
 SYSTEM_PROMPT = "You compare two AI responses on writing traits. Reply with JSON only."
 PREFIX = "Select the response that "
 CACHE_MARK = "<<cache>>\n"

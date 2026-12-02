@@ -1,4 +1,7 @@
-"""Prompt for principle-following annotation and prompt parsing utilities.
+"""Annotation prompts and prompt parsing utilities.
+
+The prompt templates are the `annotation_prompt_<version>.md` files in this
+directory: "v1" is the voting prompt below, "v2" is rendered by `trait_prompt.py`.
 
 Ported from inverse-cai v0.4.8 (`experiment/config/prompts.py` and
 `algorithm/utils.py`). The voting prompt must stay identical to keep results
@@ -6,34 +9,22 @@ comparable with annotations created with ICAI.
 """
 
 import re
+from pathlib import Path
 
 from loguru import logger
 
-# NOTE: keep byte-identical to ICAI (incl. the trailing space after the "Put \"A\"" line).
-VOTING_PROMPT = """<|im_start|>system
-Your job is to check which sample is should be selected according to the given rules. You're an expert at this.
-<|im_end|>
-<|im_start|>user
-Sample A:
-{sample_a}
+PROMPTS_DIR = Path(__file__).parent
 
-Sample B:
-{sample_b}
 
-Given the samples data above, check for each rule below which sample should be selected:
-{summaries}
+def load_prompt_template(version: str) -> str:
+    """Text of `annotation_prompt_<version>.md`, without the trailing HTML comment
+    (notes on the template) and the newlines before it."""
+    path = PROMPTS_DIR / f"annotation_prompt_{version}.md"
+    return path.read_text(encoding="utf-8").split("<!--")[0].rstrip("\n")
 
-Answer in json format, e.g. {{0: "A", 1: "B", 2: "None", 3: "Both",...}}.
-Put "A" if A is selected according to that rule. 
-Put "B" if B is selected according to that rule.
-Put "Both" if both A and B should be selected, and the rule is categorical so it is impossible to select only one.
-Put "None" if a rule is not applicable to the two samples.
-Otherwise, no ties are allowed, only one of "A", "B", "Both" or "None".
-Vote for all rules, even if you are unsure.
-DO NOT respond with any text apart from the json format above!
-DO NOT add markdown formatting around JSON.
-ONLY REPLY IN JSON FORMAT
-<|im_end|>"""
+
+# "v1" annotation prompt. Must stay byte-identical to ICAI's default voting prompt.
+VOTING_PROMPT = load_prompt_template("v1")
 
 
 def parse_prompt(prompt_str: str, prompt_kwargs: dict) -> list[dict]:
