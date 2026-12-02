@@ -49,7 +49,7 @@ discovery = [
 ]
 dev = [
     "pytest>=6.0",
-    "black==26.3.1",
+    "black==26.10.1",
     "bump-my-version",
     "huggingface_hub",
     "inverse-cai", # for the ICAI equivalence test of the native annotation
