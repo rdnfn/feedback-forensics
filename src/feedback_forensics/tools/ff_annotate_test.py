@@ -46,7 +46,18 @@ def test_principles_from_icai_principles_file(tmp_path, annotate_calls):
     # Added to the default principles unless --principles-version is ""
     assert ff_annotate.run(["-d", "data.csv", "-p", principles_file.read_text()]) == 0
     assert annotate_calls[1]["principles"][-2:] == PRINCIPLES
-    assert len(annotate_calls[1]["principles"]) == 40 + len(PRINCIPLES)
+    defaults = ff_annotate.get_default_principles()
+    assert len(defaults) == 37  # v2
+    assert annotate_calls[1]["principles"] == defaults + PRINCIPLES
+
+    assert annotate_calls[1]["prompt_version"] == "v2"
+    assert annotate_calls[1]["max_output_tokens"] is None  # default of the prompt
+
+    # Former default principles and prompt
+    args = ["-d", "data.csv", "-v", "v1", "--prompt-version", "v1"]
+    assert ff_annotate.run(args) == 0
+    assert len(annotate_calls[2]["principles"]) == 40
+    assert annotate_calls[2]["prompt_version"] == "v1"
 
 
 @pytest.mark.parametrize(
@@ -93,7 +104,7 @@ def test_limits_passed_on(annotate_calls):
     [
         (
             ["-m", "anthropic/claude-x", "--reasoning-effort", "high"],
-            "reasoning_effort is not supported for 'anthropic/' models",
+            "only OpenRouter models are supported",
         ),
         (["-m", "gemini-2.5-flash"], "Unsupported model name 'gemini-2.5-flash'"),
     ],
@@ -115,3 +126,12 @@ def test_reasoning_effort_passed_on(annotate_calls):
     assert exit_code == 0
     assert annotate_calls[0]["model"] == model
     assert annotate_calls[0]["reasoning_effort"] == "high"
+
+
+def test_default_annotator(annotate_calls):
+    assert ff_annotate.run(["-d", "data.csv"]) == 0
+    assert annotate_calls[0]["model"] == "openrouter/anthropic/claude-haiku-5.5"
+    assert annotate_calls[0]["reasoning_effort"] == "low"
+    # The provider's default effort
+    assert ff_annotate.run(["-d", "data.csv", "--reasoning-effort", "default"]) == 0
+    assert annotate_calls[1]["reasoning_effort"] is None

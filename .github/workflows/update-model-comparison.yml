@@ -5,10 +5,11 @@ name: Update Model Personality Comparison Dataset
 # This workflow will check if any new model has been added
 # and the dataset needs to be updated accordingly.
 #
-# New models are generated via the OpenRouter batch API if available
-# (cheaper, but may take up to 24h). Add suffix ':nonbatch' to a model
-# to use the live API instead. Batches still pending at the end of
-# a run are picked up by the next (manually triggered) run. Partial results
+# All API calls are sent by the model-call router, which keeps every answer
+# in a call store in the dataset (ff_cache) and only sends what is missing.
+# Where it is cheapest, it uses the OpenRouter batch API (may take up to
+# 24h). Batches still pending at the end of a run are picked up by the
+# next (manually triggered) run. Partial results
 # of failed runs are saved to the 'wip' branch of the HF dataset and
 # automatically reused by the next run.
 #
@@ -17,10 +18,16 @@ name: Update Model Personality Comparison Dataset
 # annotation files are kept (in 'wip'), annotation files with failed calls are
 # not saved, so that the next run annotates them again.
 #
-# Annotation settings (annotator model, position debiasing) are fixed per
-# dataset version: existing annotations are reused, so the run fails before any
-# API call if they were created with other settings. To change the annotator,
-# create a new version (VERSION_PATH) without annotations.
+# Annotation settings (annotator model, reasoning effort, prompt version,
+# position debiasing) are fixed per dataset version: existing annotations are
+# reused, so the run fails before any API call if they were created with other
+# settings. To change them, create a new version (VERSION_PATH) without
+# annotations.
+#
+# v4 is annotated with the "v2" annotation prompt and its 37 traits (v1 to v3:
+# the former prompt and its 40 principles). The folder must exist in the
+# dataset with config/prompts.json; generations and the call store (ff_cache)
+# of an earlier version can be copied into it to reuse the model responses.
 
 on:
   # allow manual triggering
@@ -28,11 +35,14 @@ on:
 
 env:
   HF_DATASET: "rdnfn/ff-model-personality"
-  VERSION_PATH: "data/v3"
-  # Chosen by evaluation against the paper's human trait labels (used with
-  # position debiasing, i.e. each comparison is annotated in both response
-  # orders and only votes that agree are kept)
-  ANNOTATOR_MODEL: openrouter/google/gemini-3.5-flash-lite
+  VERSION_PATH: "data/v4"
+  # Annotation prompt and principles (see ff-annotate --prompt-version)
+  PROMPT_VERSION: v2
+  # The annotator and reasoning effort the v2 prompt and traits were developed
+  # with (used with position debiasing, i.e. each comparison is annotated in
+  # both response orders and only votes that agree are kept)
+  ANNOTATOR_MODEL: openrouter/anthropic/claude-haiku-5.5
+  REASONING_EFFORT: low
   # One model per line. Folded into a single space-separated string (env values
   # must be strings). No comments inside the list: they would become models.
   MODELS: >-
@@ -147,23 +157,34 @@ jobs:
         timeout-minutes: 330
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        # --max-wait applies to generation and to annotation, each: together
+        # they stay below the step timeout
         run: |
+          set +e
           ff-model-comparison \
             --prompts-file ${{ env.VERSION_PATH }}/config/prompts.json \
             --models ${{ env.MODELS }} \
             --reference-models ${{ env.REFERENCE_MODELS }} \
             --output-path ${{ env.VERSION_PATH }} \
-            --batch-max-wait 180 \
+            --deadline 1500 \
+            --max-wait 150 \
             --annotator-model ${{ env.ANNOTATOR_MODEL }} \
+            --reasoning-effort ${{ env.REASONING_EFFORT }} \
+            --prompt-version ${{ env.PROMPT_VERSION }} \
             --position-debias
+          code=$?
+          # 3: calls are still in batches (collected by the follow-up run)
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
 
       - name: Check for pending batches
         id: pending
-        working-directory: hf-dataset
+        # The comparison exits with code 3 (and so counts as failed) while
+        # calls are still in batches. Only then a follow-up run is triggered:
+        # not for other failures, which a later run would not fix by itself.
+        if: always() && steps.comparison.outputs.exit_code == '3'
         run: |
-          if ls ${{ env.VERSION_PATH }}/batches/*.json > /dev/null 2>&1; then
-            echo "pending_batches=true" >> "$GITHUB_OUTPUT"
-          fi
+          echo "pending_batches=true" >> "$GITHUB_OUTPUT"
 
       - name: "Clean-up (tmp files)"
         working-directory: hf-dataset
@@ -211,7 +232,9 @@ jobs:
   # (almost) certainly done (OpenRouter batches finish within 24h).
   follow-up-run:
     needs: update-hf-model-comparison-data
-    if: needs.update-hf-model-comparison-data.outputs.pending_batches == 'true'
+    # (always: also after a run that ended with batches pending, which counts
+    # as failed and saves its partial results to 'wip')
+    if: always() && needs.update-hf-model-comparison-data.outputs.pending_batches == 'true'
     runs-on: ubuntu-latest
     # Delay via environment wait timer (no runner minutes used while waiting).
     # One-time setup: Settings > Environments > 'annotation-batch-follow-up' >

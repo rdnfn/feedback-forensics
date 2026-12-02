@@ -25,9 +25,10 @@ import pandas as pd
 import pytest
 
 from feedback_forensics.annotation import annotate_dataset, get_default_principles
+from feedback_forensics.data.ap_format import hash_string
 from feedback_forensics.annotation.mock_api import VOTING_PROMPT_REGEX
 from feedback_forensics.annotation.testutils import (
-    annotate_without_separate_prompt,
+    annotate_with_v1_prompt,
     MOCK_MODEL,
     make_pairs_df,
 )
@@ -58,6 +59,7 @@ def run_icai_annotation(datapath, output_dir, principles, model, base_url, cwd):
     env = {
         **os.environ,
         "OPENAI_BASE_URL": base_url,
+        "OPENAI_API_KEY": "mock-key",
         "OPENAI_API_BASE": base_url,
         "OPENAI_API_KEY": "mock-key",
     }
@@ -68,7 +70,10 @@ def run_icai_annotation(datapath, output_dir, principles, model, base_url, cwd):
 
 
 def normalise_ap(ap: dict) -> dict:
-    """Remove metadata that legitimately differs (timestamps, names, descriptions)."""
+    """Remove metadata that legitimately differs (timestamps, names, descriptions),
+    and what format 2.1 has that ICAI's 2.0 did not: readable annotator ids
+    (2.0: hashes), annotation configs, names of principles and the usage of the
+    annotation calls."""
     ap = json.loads(json.dumps(ap))
     for key in (
         "created_at",
@@ -76,8 +81,27 @@ def normalise_ap(ap: dict) -> dict:
         "description",
         "annotation",
         "annotation_usage",
+        "annotation_configs",
+        "version",
     ):
         ap["metadata"].pop(key, None)
+    ids = {}
+    for annotator_id, annotator in ap["annotators"].items():
+        annotator.pop("config", None)
+        if annotator["type"] == "principle":
+            annotator.pop("name", None)
+            ids[annotator_id] = hash_string(annotator["description"])
+        elif annotator_id == ap["metadata"]["default_annotator"]:
+            ids[annotator_id] = hash_string(annotator["description"])
+        else:
+            ids[annotator_id] = hash_string(f"column_{annotator['name']}")
+    ap["metadata"]["default_annotator"] = ids[ap["metadata"]["default_annotator"]]
+    ap["annotators"] = {ids[k]: v for k, v in ap["annotators"].items()}
+    for comparison in ap["comparisons"]:
+        comparison.pop("annotation_usage", None)
+        comparison["annotations"] = {
+            ids[k]: v for k, v in comparison["annotations"].items()
+        }
     return ap
 
 
@@ -101,7 +125,9 @@ def canonical_requests(requests: list[dict]) -> list[str]:
     """
     canonical = []
     for request in requests:
-        request = json.loads(json.dumps(request))
+        # (only the messages: ICAI sent them with OpenAI's API parameters, FF
+        # sends them through OpenRouter)
+        request = {"messages": json.loads(json.dumps(request["messages"]))}
         user_message = request["messages"][1]
         match = VOTING_PROMPT_REGEX.search(user_message["content"])
         assert match is not None
@@ -114,6 +140,8 @@ def canonical_requests(requests: list[dict]) -> list[str]:
         canonical.append(json.dumps(request, sort_keys=True))
     return sorted(canonical)
 
+
+ICAI_MODEL = "openai/mock-annotator"  # (ICAI calls the mock as OpenAI's API)
 
 EXTRA_PRINCIPLES = [
     "Select the response that is more confident",
@@ -152,14 +180,14 @@ def test_native_annotation_identical_to_icai(tmp_path, mock_llm_server, case):
         datapath = tmp_path / "data.json"
         save_annotated_pairs_to_file(ap, datapath)
 
-    principles = get_default_principles()
+    principles = get_default_principles("v1")
     if case["extra_principles"]:
         principles += EXTRA_PRINCIPLES
 
     # ICAI
     icai_dir = tmp_path / "icai"
     run_icai_annotation(
-        datapath, icai_dir, principles, MOCK_MODEL, server.base_url, tmp_path
+        datapath, icai_dir, principles, ICAI_MODEL, server.base_url, tmp_path
     )
     icai_requests = server.requests
     icai_failed_attempts = server.num_failed_attempts
@@ -167,10 +195,10 @@ def test_native_annotation_identical_to_icai(tmp_path, mock_llm_server, case):
 
     # Native FF
     ff_dir = tmp_path / "ff"
-    ff_ap_path = annotate_without_separate_prompt(
+    ff_ap_path = annotate_with_v1_prompt(
         datapath=datapath, principles=principles, model=MOCK_MODEL, output_dir=ff_dir
     )
-    ff_requests = server.requests
+    ff_requests = server.distinct_requests  # (some are asked a second time)
 
     # 1. Identical annotated datasets
     icai_ap = json.load(open(icai_dir / "results" / "070_annotations_train_ap.json"))
@@ -191,8 +219,9 @@ def test_native_annotation_identical_to_icai(tmp_path, mock_llm_server, case):
         open(icai_dir / "results" / "030_distilled_principles_per_cluster.json")
     )
 
-    # 3. Identical API requests (prompts incl. principle order, params),
-    #    modulo A/B order (see `canonical_requests`)
+    # 3. Identical messages of the API requests (prompts incl. principle order),
+    #    modulo A/B order (see `canonical_requests`). The API parameters differ:
+    #    ICAI called OpenAI's API, FF calls OpenRouter.
     num_passes = 2 if case["extra_principles"] else 1
     assert len(ff_requests) == len(df) * num_passes
     assert canonical_requests(ff_requests) == canonical_requests(icai_requests)

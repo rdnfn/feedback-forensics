@@ -2,39 +2,49 @@
 
 Uses generations created by ff_modelgen."""
 
-import asyncio
 import pathlib
-import time
 import pandas as pd
-import requests
 import shutil
 import feedback_forensics.tools.ff_modelgen as modelgen
 from loguru import logger
 import argparse
 import json
+from feedback_forensics.data.ap_format import (
+    get_annotation_settings as get_recorded_annotation_settings,
+    set_annotation_config,
+)
 from feedback_forensics.data.operations import load_ap, save_ap, merge_ap, csv_to_ap
 from feedback_forensics.annotation import (
     AnnotatorAccountError,
     annotate_dataset,
     get_default_principles,
 )
-from feedback_forensics.annotation.batch import (
-    BatchError,
-    BatchPendingError,
-    BatchUnavailableError,
+from feedback_forensics.annotation.pipeline import (
+    USAGE_SUMMARY_FILENAME,
+    queue_annotation,
 )
-from feedback_forensics.annotation.pipeline import USAGE_SUMMARY_FILENAME
+from feedback_forensics.annotation.router_voting import router_policy
 from feedback_forensics.annotation.usage import combine_usage_summaries
+from feedback_forensics.annotation.voting import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
+    PROMPT_VERSIONS,
+    AnnotationBatchError,
+    AnnotationPendingError,
+)
+from feedback_forensics.models.openrouter import OpenRouterError
+from feedback_forensics.router import AccountError, Router
 from feedback_forensics.tools.ff_annotate import (
-    DEFAULT_ANNOTATOR_MODEL,
-    EXIT_CODE_BATCH_PENDING,
+    FORMER_DEFAULT_ANNOTATOR_MODEL as DEFAULT_ANNOTATOR_MODEL,
+    EXIT_CODE_PENDING,
+    non_negative_float,
 )
 
+CACHE_DIRNAME = "ff_cache"  # call store, in the output path
 COMBINED_AP_FILENAME = "combined_ap.json"
 
 
-class BatchSubmissionError(RuntimeError):
-    """Batch of at least one model could not be submitted (others were collected)."""
+class GenerationMissingError(RuntimeError):
+    """A reference model has no generations."""
 
 
 class AnnotationFailedError(RuntimeError):
@@ -43,17 +53,76 @@ class AnnotationFailedError(RuntimeError):
     not saved, as later runs would reuse them."""
 
 
-def get_annotation_settings(annotator_model: str, position_debias: bool) -> dict:
+def _send_annotation_calls(
+    csv_files: list, annotation_settings: dict, cache_dir: str, deadline, max_wait
+) -> AccountError | None:
+    """Send the annotation requests of all given pairwise datasets through the
+    model-call router, in one run: it then sees what they share (e.g. the same
+    prompt, answered by each model). Problems (pending batches, failed calls)
+    are not raised here: they show when each dataset is annotated from the call
+    store afterwards. Returns the error if the API key or account was rejected
+    (the calls were then stopped)."""
+    if not csv_files:
+        return None
+    model = annotation_settings["annotator_model"]
+    router = Router.for_models(cache_dir, [model])
+    requests_by_key = {}
+    for csv_file in csv_files:
+        config, requests = queue_annotation(
+            router,
+            csv_file,
+            get_default_principles(_prompt_version(annotation_settings)),
+            model=model,
+            position_debias=annotation_settings["position_debias"],
+            max_output_tokens=annotation_settings["max_output_tokens"],
+            reasoning_effort=annotation_settings["reasoning_effort"],
+            prompt_version=_prompt_version(annotation_settings),
+        )
+        for key, key_requests in requests.items():
+            requests_by_key.setdefault(key, []).extend(key_requests)
+    config.deadline, config.max_wait = deadline, max_wait
+    try:
+        report = router.run(router_policy(config, requests_by_key))
+    except AccountError as e:
+        logger.error(
+            f"Annotation calls stopped, the API rejected the API key or account: {e}"
+        )
+        return e
+    logger.info(f"Annotation calls of {len(csv_files)} datasets: {report}")
+    return None
+
+
+def get_annotation_settings(
+    annotator_model: str,
+    position_debias: bool,
+    prompt_version: str = "v1",
+    reasoning_effort: str | None = None,
+) -> dict:
     """Annotation settings of compare_models (as in `metadata.annotation` of ff-annotate
-    output). Only the annotator model and position debiasing are configurable: the
-    other settings are fixed to keep annotations of models added over time comparable.
+    output). They are fixed per output path (e.g. version of a dataset), to keep
+    annotations of models added over time comparable.
+
+    The prompt version also sets the principles (those of the same version) and
+    the maximum output tokens (the default of the prompt). As in ff-annotate
+    output, it is only recorded if it is not the former one ("v1").
     """
-    return {
+    if prompt_version not in PROMPT_VERSIONS:
+        raise ValueError(
+            f"Unknown prompt version: {prompt_version!r} (one of {PROMPT_VERSIONS})."
+        )
+    settings = {
         "annotator_model": annotator_model,
         "position_debias": position_debias,
-        "max_output_tokens": 3000,
-        "reasoning_effort": None,
+        "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS[prompt_version],
+        "reasoning_effort": reasoning_effort,
     }
+    if prompt_version != "v1":
+        settings["prompt_version"] = prompt_version
+    return settings
+
+
+def _prompt_version(settings: dict) -> str:
+    return settings.get("prompt_version", "v1")
 
 
 # Settings of annotation files without `metadata.annotation` (or null): created by
@@ -78,12 +147,18 @@ def check_annotation_settings(annotations_dir: pathlib.Path, settings: dict) -> 
     """
     mismatches = []
     for path in sorted(annotations_dir.glob("*.json")):
-        recorded = load_ap(path)["metadata"].get("annotation")
+        try:
+            recorded = get_recorded_annotation_settings(load_ap(path))
+        except ValueError as e:
+            mismatches.append(f"  - {path}: {e}")
+            continue
         if recorded is None:
             recorded = LEGACY_ANNOTATION_SETTINGS
+        # (files without prompt version were annotated with the former prompt)
+        recorded = {"prompt_version": "v1", **recorded}
         differences = [
             f"{key}={recorded.get(key)!r} (requested: {value!r})"
-            for key, value in settings.items()
+            for key, value in {"prompt_version": "v1", **settings}.items()
             if recorded.get(key) != value
         ]
         if differences:
@@ -110,6 +185,7 @@ def create_pairwise_datasets(
     reference_models: list[str],
     generations: dict[str, pd.DataFrame],
     output_path: str = "output/tmp/pairwise_datasets",
+    keep: set[str] | None = None,
 ):
     """Create pairwise dataset for each model against the reference models.
 
@@ -118,6 +194,9 @@ def create_pairwise_datasets(
         reference_models (list[str]): List of reference model names to compare against.
         generations (dict[str, pd.DataFrame]): Dictionary of generations for each model.
         output_path (str): Path to save the pairwise datasets.
+        keep: File names of existing datasets to keep as they are (default:
+            all). Others are created again, from the generations there are now
+            (e.g. after generations that failed before were completed).
     """
     save_path = pathlib.Path(output_path)
     save_path.mkdir(parents=True, exist_ok=True)
@@ -128,7 +207,7 @@ def create_pairwise_datasets(
             continue  # Skip self-comparison
 
         filename = f"{model_name.replace('/', '_')}.csv"
-        if (save_path / filename).exists():
+        if (save_path / filename).exists() and (keep is None or filename in keep):
             logger.info(
                 f"Pairwise dataset already exists for {model_name}. Skipping..."
             )
@@ -194,10 +273,13 @@ def compare_models(
     model_names: list[str],
     reference_models: list[str],
     output_path: str = "output/",
-    batch_max_wait: float = 24 * 60,
     annotator_model: str = DEFAULT_ANNOTATOR_MODEL,
     position_debias: bool = False,
-    batch_annotation: bool = False,
+    cache_dir: str | None = None,
+    deadline: float | None = None,
+    max_wait: float | None = None,
+    prompt_version: str = "v1",
+    reasoning_effort: str | None = None,
 ):
     """Compare models' personalities.
 
@@ -205,58 +287,62 @@ def compare_models(
     Then creates pairwise dataset for each model against the reference models.
     Then annotates the pairwise datasets with principle-following AI annotators.
 
+    All API calls are sent by the model-call router (`feedback_forensics.router`):
+    the generation calls of all models are queued and run at once, then the
+    annotation calls of all pairwise datasets. It reuses the answers in its
+    call store, so re-running only sends what is missing.
+
     Args:
         prompts: List of prompts to compare.
-        model_names: List of model names to compare. New OpenRouter models are
-            generated via batch API if available, unless suffix ':nonbatch' is
-            added (e.g. 'openrouter/openai/gpt-6-sol:nonbatch').
+        model_names: List of model names to compare ('openrouter/provider/model').
         reference_models: List of reference model names to compare against.
         output_path: Path to save the results.
-        batch_max_wait: Minutes to wait for batches. Models with batches still
-            pending afterwards are skipped (and picked up again in next run).
-            With batch_annotation, the same time is waited again for the
-            annotation batches.
         annotator_model: Model used to annotate the pairwise datasets.
         position_debias: Annotate in both response orders, only keep agreeing votes.
-        batch_annotation: Annotate via OpenRouter's batch API, at reduced price
-            (live API is used if annotator model has no batch variant). Models
-            with annotation batches still pending after batch_max_wait are
-            skipped (and picked up again in next run).
+        cache_dir: Directory of the call store (default: `ff_cache` in the
+            output path, so that it is kept with the data, e.g. in the
+            repository of a Hugging Face dataset).
+        deadline: Minutes each of generation and annotation may take. None:
+            results are needed now. With time (about a day), OpenRouter's batch
+            API is used, at reduced price, where that is cheapest. Models with
+            calls still in batches afterwards are skipped, and picked up again
+            in the next run.
+        max_wait: Minutes each of generation and annotation waits for its
+            batches in this run (default: until the deadline).
+        prompt_version: Annotation prompt and principles (see `annotate_dataset`
+            and `get_default_principles`): "v1" (the former ones) or "v2".
+        reasoning_effort: Reasoning effort of the annotator (None: provider
+            default).
 
     Returns:
-        Pairwise datasets (file names) not annotated in this run, by reason:
-        {"pending": [...], "failed": [...]}. 'pending': annotation batch still
-        pending, 'failed': batch annotation failed (see log). They are missing
-        in the combined dataset until annotated by a later run.
+        What is not done yet: {"pending": [...], "failed": [...],
+        "pending_models": [...]}. 'pending': pairwise datasets (file names)
+        whose annotation calls are in batches still pending. 'failed': those
+        whose annotation batch did not complete or could not be submitted (see
+        log). 'pending_models': models whose generations are still under way
+        (in batches), which were skipped; if a reference model is among them,
+        nothing is compared yet. All of these are missing in the combined
+        dataset until a later run completes them.
 
     Raises:
         AnnotationSettingsError: if existing annotations in the output path were
             created with other annotation settings (checked before any API calls).
-        BatchSubmissionError: if a batch could not be submitted.
-        modelgen.LiveGenerationAccountError: if live generation was rejected due
-            to the API key or account (e.g. out of credits). As for failed batch
-            submissions, generations are kept and nothing is annotated.
+        modelgen.GenerationAccountError: if generation was rejected due to the
+            API key or account (e.g. out of credits). Generations are kept and
+            nothing is annotated.
         AnnotationFailedError: if annotation API calls failed for at least one
             pairwise dataset. Its annotations are not saved to `annotations/`
             (where later runs would reuse them), those of other datasets are.
     """
+    if cache_dir is None:
+        cache_dir = str(pathlib.Path(output_path) / CACHE_DIRNAME)
 
     # Existing annotations are reused: check their settings before any API calls
-    annotation_settings = get_annotation_settings(annotator_model, position_debias)
+    annotation_settings = get_annotation_settings(
+        annotator_model, position_debias, prompt_version, reasoning_effort
+    )
     final_annotations_dir = pathlib.Path(output_path) / "annotations"
     check_annotation_settings(final_annotations_dir, annotation_settings)
-    if batch_annotation and not annotator_model.startswith("openrouter/"):
-        # As for generation (OpenRouter models without batch variant: see annotate)
-        logger.warning(
-            f"No batch API available for annotator model {annotator_model}, "
-            "annotating via live API."
-        )
-        batch_annotation = False
-
-    batch_models = modelgen.get_batch_models(model_names, output_path)
-    model_names = [modelgen.strip_nonbatch_suffix(m) for m in model_names]
-    reference_models = [modelgen.strip_nonbatch_suffix(m) for m in reference_models]
-
     logger.info(f"Comparing models: {model_names} against {reference_models}")
     logger.info(f"Number of prompts: {len(prompts)}")
 
@@ -275,86 +361,56 @@ def compare_models(
     ### STAGE 1: Generation ###
     logger.info(f"Stage 1: Creating generations for {model_names}")
 
-    # Submit batches first, so they are processed while live generations run.
-    # A failed submission (e.g. API key spend limit reached) must not prevent
-    # collecting the other (already paid) batches, so run only fails after these
-    # are collected.
-    deadline = time.time() + batch_max_wait * 60
-    failed_submissions = {}
-    for model_name in batch_models:
-        try:
-            modelgen.submit_batch(prompts, model_name, output_path)
-        except (modelgen.OpenRouterError, requests.RequestException) as e:
-            logger.error(f"Could not submit batch for {model_name}: {e}")
-            failed_submissions[model_name] = e
+    pending_models = modelgen.generate(
+        prompts,
+        model_names,
+        output_path,
+        cache_dir=cache_dir,
+        deadline=deadline,
+        max_wait=max_wait,
+    )
 
-    # Create generations for each model
-    pending_models = []
-    live_account_error = None
-    for model_name in model_names:
-        if model_name in failed_submissions:
-            # (may have state file without batch id, recovered by next run)
-            continue
-        if model_name in batch_models and not modelgen.collect_batch(
-            prompts, model_name, output_path, deadline=deadline
-        ):
-            pending_models.append(model_name)
-            continue
-        if live_account_error is not None:
-            # Live generation would be rejected again (batches above are still
-            # collected: already paid)
-            continue
-        logger.info(f"Creating generations for {model_name}")
-        # Second pass retries prompts that failed in first pass
-        # (for batch models: requests that failed within batch)
-        try:
-            for _ in range(2):
-                asyncio.run(
-                    modelgen.run_model_on_prompts_async(
-                        prompts, model_name, output_path, max_concurrent=10
-                    )
-                )
-        except modelgen.LiveGenerationAccountError as e:
-            logger.error(f"{e}\nSkipping live generation of the remaining models.")
-            live_account_error = e
-
-    # Collect batches of models no longer compared, so that paid results are saved
-    # (and their state files do not trigger follow-up runs forever)
-    for model_name in modelgen.get_pending_batch_models(output_path):
-        if model_name not in model_names:
-            logger.warning(f"Collecting batch of model {model_name} not in models.")
-            modelgen.collect_batch(prompts, model_name, output_path, deadline=deadline)
-
-    # Fail before annotation, which would likely fail for the same reason
-    if failed_submissions:
-        raise BatchSubmissionError(
-            f"Batch submission failed for {list(failed_submissions)} "
-            f"({'; '.join(str(e) for e in failed_submissions.values())}). "
-            "Other generations were saved, run again once the cause is fixed."
-        )
-    if live_account_error is not None:
-        # (its message tells what was saved and, if known, how to fix the cause)
-        raise live_account_error
-
+    not_annotated = {"pending": [], "failed": [], "pending_models": pending_models}
     if pending_models:
         logger.warning(
-            f"Batches still pending for {pending_models}. "
+            f"Generations still under way (in batches) for {pending_models}. "
             "Skipping these models until next run."
         )
-        assert not set(pending_models) & set(
-            reference_models
-        ), "Batch for reference model still pending, run again later."
+        if set(pending_models) & set(reference_models):
+            logger.warning(
+                "A reference model is among them: nothing can be compared yet, "
+                "run again later."
+            )
+            return not_annotated
         model_names = [m for m in model_names if m not in pending_models]
 
     # Load generations for each model
     generations = {}
-    for model_name in model_names:
-        generations[model_name] = modelgen.load_generations(output_path, model_name)
+    for model_name in list(model_names):
+        try:
+            generations[model_name] = modelgen.load_generations(output_path, model_name)
+        except FileNotFoundError:
+            # (e.g. all its calls failed, or OpenRouter no longer lists it)
+            if model_name in reference_models:
+                raise GenerationMissingError(
+                    f"There are no generations of reference model {model_name} "
+                    "(see the errors above): nothing can be compared."
+                ) from None
+            logger.error(f"No generations of {model_name}: skipping this model.")
+            model_names.remove(model_name)
 
     ### STAGE 2: pairwise dataset creation ###
     logger.info("Stage 2: Creating pairwise datasets")
     pairwise_path = pathlib.Path(output_path) / "tmp" / "pairwise_datasets"
-    create_pairwise_datasets(model_names, reference_models, generations, pairwise_path)
+    # Datasets that are already annotated are kept. The others are created
+    # again: generations that were missing in an earlier run may be there now.
+    annotated = {
+        path.name.removesuffix("_ap.json") + ".csv"
+        for path in final_annotations_dir.glob("*_ap.json")
+    }
+    create_pairwise_datasets(
+        model_names, reference_models, generations, pairwise_path, keep=annotated
+    )
 
     ### STAGE 3: annotation ###
     logger.info("Stage 3: Annotating pairwise datasets")
@@ -373,7 +429,7 @@ def compare_models(
     unsaved = {}
     account_error = None
 
-    def annotate(csv_file: pathlib.Path, batch_max_wait: float) -> str | None:
+    def annotate(csv_file: pathlib.Path) -> str | None:
         """Annotate dataset and save the annotation to the final output path.
 
         Returns:
@@ -381,49 +437,40 @@ def compare_models(
         """
         tmp_output_dir = annotation_tmp_dir / csv_file.stem
         final_annotation_path = get_final_annotation_path(csv_file)
-        kwargs = dict(
+        ap_path = annotate_dataset(
             datapath=csv_file,
-            principles=get_default_principles(),
+            principles=get_default_principles(_prompt_version(annotation_settings)),
             model=annotation_settings["annotator_model"],
             output_dir=tmp_output_dir,
             position_debias=annotation_settings["position_debias"],
             max_output_tokens=annotation_settings["max_output_tokens"],
             reasoning_effort=annotation_settings["reasoning_effort"],
-            # Fixed, as the other annotation settings: annotations of models added
-            # over time must stay comparable (existing ones used the former prompt)
-            without_separate_prompt=True,
+            prompt_version=_prompt_version(annotation_settings),
+            cache_dir=cache_dir,
+            # Its requests were sent before, with those of the other datasets:
+            # only the answers in the call store are used
+            send=False,
+            deadline=deadline,
         )
-        try:
-            ap_path = annotate_dataset(
-                **kwargs, batch=batch_annotation, batch_max_wait=batch_max_wait
-            )
-        except BatchUnavailableError:
-            # Only raised once no batch of the dataset is pending anymore (e.g.
-            # submitted before the batch variant was removed)
-            logger.warning(
-                f"No batch variant available for annotator model {annotator_model}"
-                f", annotating {csv_file} via live API."
-            )
-            ap_path = annotate_dataset(**kwargs)
 
         with open(ap_path.parent / USAGE_SUMMARY_FILENAME) as f:
             this_run = json.load(f)["this_run"]
-        # Requests that failed within a batch were repeated via the live API:
-        # only those that failed there as well are without response
-        failed = this_run["num_failed_calls"] - this_run.get(
-            "num_failed_batch_calls", 0
-        )
+        # Requests without any answer after all retries (not those whose
+        # answers have no valid vote)
+        failed = this_run["num_requests_without_answer"]
         truncated = this_run["num_truncated_calls"]
         unparsable = this_run["num_unparsable_responses"]
+        if failed and stopped is not None:
+            return f"stopped by API key or account error (HTTP {stopped.status_code})"
         if failed:
             # Failed calls (no response after retries, e.g. provider errors) are
             # not the annotator's behaviour: repeated by the next run
             logger.error(
-                f"While annotating {csv_file}, {failed} of {this_run['num_calls']} "
-                f"API calls failed (no response after retries, votes invalid). Not "
-                f"saving its annotations to {final_annotation_path}."
+                f"While annotating {csv_file}, {failed} requests got no answer "
+                f"(after retries, votes invalid). Not saving its annotations to "
+                f"{final_annotation_path}."
             )
-            return f"{failed} of {this_run['num_calls']} API calls failed"
+            return f"{failed} requests got no answer"
 
         # Move the annotation to the final output path
         shutil.copyfile(src=ap_path, dst=final_annotation_path)
@@ -435,18 +482,15 @@ def compare_models(
                 f"truncated and {unparsable} had an unparsable response (votes "
                 f"invalid). Later runs reuse its annotations: to repeat these "
                 f"calls, delete {final_annotation_path} and re-run (other calls "
-                f"are not repeated as long as {tmp_output_dir} is kept)."
+                f"are not repeated: their answers are in the call store)."
             )
         return None
 
-    not_annotated = {"pending": [], "failed": []}
-
-    def try_annotate(csv_file: pathlib.Path, batch_max_wait: float) -> str | None:
+    def try_annotate(csv_file: pathlib.Path) -> str | None:
         """Annotate dataset, returns reason if not annotated: "pending" or
         "failed" (see not_annotated), or "unsaved" (see unsaved).
 
-        Batch errors of one dataset (e.g. failed batch, or batches pending while
-        annotating without batch API) must not stop the annotation of the others.
+        Pending batches of one dataset must not stop the annotation of the others.
         """
         nonlocal account_error
         final_annotation_path = get_final_annotation_path(csv_file)
@@ -455,11 +499,11 @@ def compare_models(
             unsaved[final_annotation_path] = "not annotated (stopped before)"
             return "unsaved"
         try:
-            reason = annotate(csv_file, batch_max_wait)
-        except BatchPendingError as e:
+            reason = annotate(csv_file)
+        except AnnotationPendingError as e:
             logger.warning(f"{e} Skipping {csv_file} until next run.")
             return "pending"
-        except BatchError as e:
+        except AnnotationBatchError as e:
             logger.error(f"Could not annotate {csv_file}, skipping it: {e}")
             return "failed"
         except AnnotatorAccountError as e:
@@ -474,28 +518,22 @@ def compare_models(
             return "unsaved"
         return None
 
-    # Datasets not annotated when submitting (-> reason): not tried again
-    not_submitted = {}
-    if batch_annotation:
-        # Submit the batches of all datasets first, so they are processed in
-        # parallel (annotates datasets whose batches have already completed)
-        for csv_file in csv_files:
-            if not get_final_annotation_path(csv_file).exists():
-                logger.info(f"Submitting annotation batch for {csv_file}")
-                reason = try_annotate(csv_file, batch_max_wait=0)
-                if reason in ("failed", "unsaved"):
-                    not_submitted[csv_file] = reason
-    annotation_deadline = time.time() + batch_max_wait * 60
+    # Queue the requests of all datasets and run the router once. Annotating
+    # each dataset below finds its answers in the call store.
+    stopped = _send_annotation_calls(
+        [f for f in csv_files if not get_final_annotation_path(f).exists()],
+        annotation_settings,
+        cache_dir,
+        deadline,
+        max_wait,
+    )
 
     for csv_file in csv_files:
         logger.info(f"Annotating {csv_file}")
         if get_final_annotation_path(csv_file).exists():
             logger.info(f"Annotation already exists for {csv_file}. Skipping...")
             continue
-        reason = not_submitted.get(csv_file) or try_annotate(
-            csv_file,
-            batch_max_wait=max(0.0, (annotation_deadline - time.time()) / 60),
-        )
+        reason = try_annotate(csv_file)
         if reason in not_annotated:
             not_annotated[reason].append(csv_file.name)
 
@@ -507,8 +545,8 @@ def compare_models(
             + "\n".join(f"  - {path}: {reason}" for path, reason in unsaved.items())
             + "\nComplete annotations and all generations were saved. Run again "
             "once the cause is fixed (e.g. credits added): only these are "
-            f"annotated then (calls that succeeded are not repeated as long as "
-            f"{annotation_tmp_dir} is kept)."
+            f"annotated then (calls that succeeded are not repeated: their "
+            f"answers are in the call store, {cache_dir})."
         )
 
     # Merge annotations
@@ -533,7 +571,7 @@ def compare_models(
     for ap in ap_files:
         # All files were created with these settings (checked above), also those
         # without recorded settings (ICAI-era)
-        ap["metadata"]["annotation"] = annotation_settings
+        set_annotation_config(ap, annotation_settings)
     combined_ap = ap_files[0]
     if len(ap_files) > 1:
         for ap_file in ap_files[1:]:
@@ -613,26 +651,36 @@ def run():
     )
 
     parser.add_argument(
-        "--batch-max-wait",
-        type=float,
-        default=24 * 60,
+        "--cache-dir",
+        type=str,
+        default=None,
         help=(
-            "Minutes to wait for batch generations (used by default for new "
-            "OpenRouter models, disable per model with ':nonbatch' suffix). "
-            "Models with pending batches are picked up again in next run "
-            "(default: 1440). Also applies to --batch-annotation."
+            "Directory of the call store, in which all answers of the models are "
+            f"kept (default: {CACHE_DIRNAME} in the output path). Re-running "
+            "reuses them: only missing calls are sent. It can be kept in a git "
+            "repository, e.g. that of the dataset."
         ),
     )
     parser.add_argument(
-        "--batch-annotation",
-        action="store_true",
+        "--deadline",
+        type=non_negative_float,
+        default=None,
         help=(
-            "Annotate via OpenRouter's batch API, at reduced price but with results "
-            "taking up to 24 hours (live API is used if annotator model has no "
-            "batch variant). Models whose annotation batch is still pending after "
-            "--batch-max-wait are picked up again in next run: the command then "
-            f"exits with code {EXIT_CODE_BATCH_PENDING} (1 if batch annotation "
-            "failed for a model)."
+            "Minutes each of generation and annotation may take (default: results "
+            "are needed now). With time for it (about a day, e.g. 1500), "
+            "OpenRouter's batch API is used, at reduced price, where that is "
+            "cheapest. Models with calls still in batches afterwards (generation "
+            "or annotation) are picked up again in the next run: the command "
+            f"then exits with code {EXIT_CODE_PENDING}."
+        ),
+    )
+    parser.add_argument(
+        "--max-wait",
+        type=non_negative_float,
+        default=None,
+        help=(
+            "Minutes each of generation and annotation waits for its batches in "
+            "this run (default: until --deadline)."
         ),
     )
     parser.add_argument(
@@ -646,6 +694,25 @@ def run():
         action="store_true",
         help="Annotate each comparison in both response orders and only keep "
         "votes that agree (~2x annotation cost). See ff-annotate --help.",
+    )
+
+    parser.add_argument(
+        "--prompt-version",
+        type=str,
+        choices=PROMPT_VERSIONS,
+        default="v1",
+        help=(
+            "Annotation prompt and principles: v1 (the former ones, default) or v2 "
+            "(see ff-annotate --help). Fixed per output path: existing annotations "
+            "made with the other version are not reused (the command fails)."
+        ),
+    )
+    parser.add_argument(
+        "--reasoning-effort",
+        type=str,
+        default=None,
+        choices=["minimal", "low", "medium", "high"],
+        help="Reasoning effort of the annotator (default: provider default).",
     )
 
     args = parser.parse_args()
@@ -673,38 +740,49 @@ def run():
         logger.error("No prompts provided")
         return 1
 
+    if args.max_wait is not None and args.deadline is None:
+        parser.error(
+            "--max-wait needs --deadline: without a deadline, results are needed "
+            "now and no batches are sent."
+        )
+
     try:
         not_annotated = compare_models(
             prompts=prompts,
             model_names=args.models,
             reference_models=args.reference_models,
             output_path=args.output_path,
-            batch_max_wait=args.batch_max_wait,
             annotator_model=args.annotator_model,
             position_debias=args.position_debias,
-            batch_annotation=args.batch_annotation,
+            cache_dir=args.cache_dir,
+            deadline=args.deadline,
+            max_wait=args.max_wait,
+            prompt_version=args.prompt_version,
+            reasoning_effort=args.reasoning_effort,
         )
     except (
         AnnotationSettingsError,
         AnnotationFailedError,
-        BatchSubmissionError,
-        modelgen.OpenRouterError,
-        modelgen.LiveGenerationAccountError,
+        OpenRouterError,
+        modelgen.GenerationAccountError,
+        GenerationMissingError,
     ) as e:
         # Messages state the problem (and fix, if known): shown without traceback
         logger.error(str(e))
         return 1
     if not_annotated["failed"]:
         logger.error(
-            f"Batch annotation failed for {not_annotated['failed']} (see above)."
+            f"Annotation batches did not complete for {not_annotated['failed']} "
+            "(see above). Run this command again to send the remaining calls."
         )
         return 1
-    if not_annotated["pending"]:
+    if not_annotated["pending"] or not_annotated["pending_models"]:
         logger.warning(
-            f"Annotation batches still pending for {not_annotated['pending']}. "
-            "Run this command again later to complete the comparison."
+            f"Still in batches: annotation calls for {not_annotated['pending']}, "
+            f"generations of {not_annotated['pending_models']}. Run this command "
+            "again later to complete the comparison."
         )
-        return EXIT_CODE_BATCH_PENDING
+        return EXIT_CODE_PENDING
     logger.success(
         f"Model personality comparison data generated successfully! To see results, run\n   feedback-forensics -d {args.output_path}/annotations/combined_ap.json"
     )

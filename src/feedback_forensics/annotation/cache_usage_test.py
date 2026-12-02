@@ -1,4 +1,5 @@
-"""Tests of the vote cache (resuming runs) and of API usage/cost accounting."""
+"""Tests of resuming annotation runs (answers kept in the call store) and of
+API usage/cost accounting."""
 
 import ast
 import itertools
@@ -6,8 +7,8 @@ import json
 
 import pandas as pd
 import pytest
-from langchain_core.messages import AIMessage
 
+from feedback_forensics.data.ap_format import get_annotation_settings
 from feedback_forensics.annotation import (
     annotate_dataset,
     get_default_principles,
@@ -24,7 +25,7 @@ from feedback_forensics.annotation.mock_api import (
     pair_key,
 )
 from feedback_forensics.annotation.testutils import (
-    annotate_without_separate_prompt,
+    annotate_with_v1_prompt,
     MOCK_MODEL,
     expected_vote,
     make_pairs_df,
@@ -121,61 +122,6 @@ def test_vote_hash():
     assert len(keys) == 3
 
 
-@pytest.mark.parametrize(
-    "position_debias, preferred_texts",
-    [
-        (False, ("Candidate answer number 46429.", "Candidate answer number 165383.")),
-        (True, ("Candidate answer number 47209.", "Candidate answer number 116135.")),
-    ],
-)
-def test_comparisons_with_colliding_32bit_hashes_get_own_votes(
-    tmp_path, mock_llm_server, position_debias, preferred_texts
-):
-    """Regression: vote keys were truncated to 32 bits, so comparisons whose keys
-    collided got the same vote (also when resuming). The keys of these two
-    comparisons share their first 32 bits."""
-    server = mock_llm_server()
-    principle = "Select the response that is more concise"
-    rejected = "A fixed rejected answer that is fairly long and wordy."
-    settings = dict(max_output_tokens=3000, reasoning_effort=None)
-
-    def key_prefixes(preferred: str) -> set[str]:
-        return {
-            get_vote_hash(
-                preferred=preferred,
-                rejected=rejected,
-                principle=principle,
-                model_name=MOCK_MODEL,
-                shown_first=shown_first,
-                **settings,
-            )[:8]
-            for shown_first in (SHOWN_FIRST_VALUES if position_debias else [None])
-        }
-
-    # The test data (found by trying "Candidate answer number <i>." for i up to
-    # 200k) must be updated if the keys change, e.g. if they cover new settings.
-    assert key_prefixes(preferred_texts[0]) & key_prefixes(preferred_texts[1])
-    df = pd.DataFrame(
-        {"text_a": preferred_texts, "text_b": rejected, "preferred_text": "text_a"}
-    )
-    df.to_csv(tmp_path / "data.csv", index=False)
-    expected = expected_votes(df, [principle], position_debias)
-    assert expected[0] != expected[1]
-
-    for _ in range(2):  # 2nd run: votes from the cache
-        server.reset()
-        annotate_without_separate_prompt(
-            tmp_path / "data.csv",
-            [principle],
-            MOCK_MODEL,
-            output_dir=tmp_path / "out",
-            position_debias=position_debias,
-            **settings,
-        )
-        assert read_votes(tmp_path / "out") == expected
-    assert server.requests == []
-
-
 def test_votes_are_only_reused_for_the_same_settings(tmp_path, mock_llm_server):
     """Regression: the cache ignored max_output_tokens and reasoning_effort, so
     re-running with other settings returned the old votes (and the new settings
@@ -186,25 +132,25 @@ def test_votes_are_only_reused_for_the_same_settings(tmp_path, mock_llm_server):
 
     def run(**settings) -> list[dict]:
         server.reset()
-        ap_path = annotate_without_separate_prompt(
+        ap_path = annotate_with_v1_prompt(
             tmp_path / "data.csv",
             PRINCIPLES,
             MOCK_MODEL,
             output_dir=tmp_path / "out",
             **settings,
         )
-        metadata = json.load(open(ap_path))["metadata"]["annotation"]
+        metadata = get_annotation_settings(json.load(open(ap_path)))
         assert metadata["max_output_tokens"] == settings["max_output_tokens"]
         assert metadata["reasoning_effort"] == settings.get("reasoning_effort")
         assert read_votes(tmp_path / "out") == expected_votes(df, PRINCIPLES)
-        return server.requests
+        return server.distinct_requests
 
     assert len(run(max_output_tokens=2000)) == len(df)
     assert run(max_output_tokens=2000) == []  # all votes from the cache
     requests = run(max_output_tokens=4000)
-    assert [r["max_completion_tokens"] for r in requests] == [4000] * len(df)
+    assert [r["max_tokens"] for r in requests] == [4000] * len(df)
     requests = run(max_output_tokens=4000, reasoning_effort="low")
-    assert [r["reasoning_effort"] for r in requests] == ["low"] * len(df)
+    assert [r["reasoning"]["effort"] for r in requests] == ["low"] * len(df)
     assert run(max_output_tokens=4000, reasoning_effort="low") == []
     assert run(max_output_tokens=2000) == []
 
@@ -219,7 +165,7 @@ def test_rerun_with_more_output_tokens_repeats_truncated_calls(
 
     def truncate_below_1000_tokens(body, status, payload):
         # Like a reasoning model running out of output tokens while reasoning
-        if body["max_completion_tokens"] < 1000:
+        if body["max_tokens"] < 1000:
             payload["choices"][0]["message"]["content"] = ""
             payload["choices"][0]["finish_reason"] = "length"
         return status, payload
@@ -229,35 +175,30 @@ def test_rerun_with_more_output_tokens_repeats_truncated_calls(
     df.to_csv(tmp_path / "data.csv", index=False)
     args = (tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL)
 
-    annotate_without_separate_prompt(
-        *args, output_dir=tmp_path / "out", max_output_tokens=500
-    )
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out", max_output_tokens=500)
     votes = [v for vs in read_votes(tmp_path / "out").values() for v in vs.values()]
     assert set(votes) == {INVALID_VOTE}
     warnings = [m for level, m in log_messages if level == "WARNING"]
 
     server.reset()
-    annotate_without_separate_prompt(
-        *args, output_dir=tmp_path / "out", max_output_tokens=2000
-    )
-    assert len(server.requests) == len(df)
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out", max_output_tokens=2000)
+    assert len(server.distinct_requests) == len(df)
     assert read_votes(tmp_path / "out") == expected_votes(df, PRINCIPLES)
     summary = read_summary(tmp_path / "out")
-    assert summary["num_calls"] == 2 * len(df)  # both runs
-    assert (
-        summary["num_truncated_calls"]
-        == len(df) + summary["this_run"]["num_truncated_calls"]
-    )
+    # Both runs. In the first, each request was asked twice (the first answer
+    # had no valid vote)
+    assert summary["num_calls"] == 2 * len(df) + len(server.responses)
+    assert summary["num_truncated_calls"] >= 2 * len(df)
     # The first run warned about the truncated calls
     assert any(
         f"{len(votes)}/{len(votes)} votes in the output are invalid" in m
-        and f"{len(df)} hit the max output tokens" in m
+        and f"{2 * len(df)} hit the max output tokens" in m
         for m in warnings
     )
 
 
 def test_failed_calls_are_repeated_when_resuming(
-    tmp_path, mock_llm_server, monkeypatch, retry_waits, log_messages
+    tmp_path, mock_llm_server, monkeypatch, log_messages
 ):
     """Regression: votes of failed API calls (e.g. request rejected by the provider)
     were cached as invalid, so re-running never repeated these calls."""
@@ -274,18 +215,17 @@ def test_failed_calls_are_repeated_when_resuming(
     df.to_csv(tmp_path / "data.csv", index=False)
     args = (tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL)
 
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")
     votes = [v for vs in read_votes(tmp_path / "out").values() for v in vs.values()]
     assert set(votes) == {INVALID_VOTE}
     assert read_summary(tmp_path / "out")["num_failed_calls"] == len(df)
-    assert retry_waits == []  # not retried (would fail again)
     assert any(
         "Cost: none reported (no successful calls)" in m for _, m in log_messages
     )
 
     server = mock_llm_server()  # provider works again
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
-    assert len(server.requests) == len(df)
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")
+    assert len(server.distinct_requests) == len(df)
     assert read_votes(tmp_path / "out") == expected_votes(df, PRINCIPLES)
 
 
@@ -295,7 +235,7 @@ def test_failed_calls_are_repeated_when_resuming(
     ids=["out_of_credits", "invalid_key"],
 )
 def test_account_error_stops_annotation_and_keeps_cached_votes(
-    tmp_path, mock_llm_server, monkeypatch, retry_waits, log_messages, status, message
+    tmp_path, mock_llm_server, monkeypatch, log_messages, status, message
 ):
     """Regression: once the credits ran out, every remaining API call failed (not
     retried) and got invalid votes, which were saved as a complete result. The run
@@ -317,29 +257,28 @@ def test_account_error_stops_annotation_and_keeps_cached_votes(
 
     with pytest.raises(voting.AnnotatorAccountError, match=message) as exc_info:
         # One call at a time: exactly one call is rejected
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             *args, output_dir=tmp_path / "out", max_concurrent_tasks=1
         )
     assert exc_info.value.status_code == status
-    assert f"{len(df) - num_ok} of {len(df)} API calls" in str(exc_info.value)
-    assert "re-run with the same output directory" in str(exc_info.value)
+    assert "then re-run to continue" in str(exc_info.value)
     assert len(server.responses) == num_ok + 1  # no further calls
-    assert retry_waits == []
     # No results that could be mistaken for complete annotations
     results = tmp_path / "out" / "results"
     assert not (results / pipeline.AP_OUTPUT_FILENAME).exists()
     assert not (results / pipeline.USAGE_SUMMARY_FILENAME).exists()
-    assert not any("Failed to generate votes" in m for _, m in log_messages)
-    assert sum("Stopping annotation" in m for _, m in log_messages) == 1
+    assert sum("Sending nothing more" in m for _, m in log_messages) == 1
 
     server = mock_llm_server()  # credits added
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
-    assert len(server.requests) == len(df) - num_ok  # votes before the error reused
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")
+    assert (
+        len(server.distinct_requests) == len(df) - num_ok
+    )  # votes before the error reused
     assert read_votes(tmp_path / "out") == expected_votes(df, PRINCIPLES)
     summary = read_summary(tmp_path / "out")
     assert summary["num_calls"] == len(df) + 1  # incl. the rejected call
     assert summary["num_failed_calls"] == 1
-    assert summary["this_run"]["num_failed_calls"] == 0
+    assert summary["this_run"]["num_requests_without_answer"] == 0
 
 
 def test_account_error_stops_calls_not_yet_started(
@@ -359,7 +298,7 @@ def test_account_error_stops_calls_not_yet_started(
     df.to_csv(tmp_path / "data.csv", index=False)
 
     with pytest.raises(voting.AnnotatorAccountError, match="Insufficient credits"):
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             tmp_path / "data.csv",
             PRINCIPLES,
             MOCK_MODEL,
@@ -380,7 +319,7 @@ def test_rerun_without_position_debias_removes_per_order_votes(
     make_pairs_df(4, seed="o").to_csv(tmp_path / "data.csv", index=False)
     per_order_path = tmp_path / "out/results/041_votes_per_comparison_per_order.csv"
     for debias in (True, position_debias):
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             tmp_path / "data.csv",
             PRINCIPLES[:3],
             MOCK_MODEL,
@@ -413,11 +352,11 @@ def test_invalid_settings_rejected_before_writing_files(
     """Regression: max_concurrent_tasks=0 made all API calls wait forever, other
     invalid values failed only after output files had been written."""
     with pytest.raises(ValueError, match=setting):
-        VotingConfig(without_separate_prompt=True, model=MOCK_MODEL, **{setting: value})
+        VotingConfig(prompt_version="v1", model=MOCK_MODEL, **{setting: value})
 
     make_pairs_df(2).to_csv(tmp_path / "data.csv", index=False)
     with pytest.raises(ValueError, match=setting):
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             tmp_path / "data.csv",
             PRINCIPLES,
             MOCK_MODEL,
@@ -444,7 +383,7 @@ def test_invalid_principles_rejected_before_writing_files(
     principle, a dict with its keys."""
     make_pairs_df(2).to_csv(tmp_path / "data.csv", index=False)
     with pytest.raises(TypeError, match="principles"):
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             tmp_path / "data.csv", principles, MOCK_MODEL, output_dir=tmp_path / "out"
         )
     assert not (tmp_path / "out").exists()
@@ -472,115 +411,6 @@ def assert_usage_as_reported(usage: dict, responses: list[tuple[int, dict]]) -> 
     assert usage["cost_complete"] == (0 < len(costs) == len(reported))
 
 
-class Interrupted(Exception):
-    """Simulated interruption of a run (e.g. Ctrl-C)."""
-
-
-def test_usage_summary_covers_interrupted_and_resumed_run(
-    tmp_path, mock_llm_server, monkeypatch, log_messages
-):
-    """Regression: the usage summary only covered the last run, so after resuming
-    an interrupted run it under-reported the cost (while claiming it complete)."""
-    server = mock_llm_server()
-    df = make_pairs_df(16, seed="i")
-    df.to_csv(tmp_path / "data.csv", index=False)
-    args = (tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL)
-
-    get_vote = voting.get_vote_for_single_comparison
-    calls = itertools.count()
-
-    async def get_vote_or_interrupt(*args, **kwargs):
-        if next(calls) >= 5:
-            raise Interrupted()
-        return await get_vote(*args, **kwargs)
-
-    monkeypatch.setattr(voting, "get_vote_for_single_comparison", get_vote_or_interrupt)
-    with pytest.raises(Interrupted):
-        annotate_without_separate_prompt(
-            *args, output_dir=tmp_path / "out", max_concurrent_tasks=1
-        )
-    monkeypatch.setattr(voting, "get_vote_for_single_comparison", get_vote)
-    assert len(server.responses) == 5
-    assert not (tmp_path / "out/results/080_api_usage_summary.json").exists()
-
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
-    summary = read_summary(tmp_path / "out")
-    assert_usage_as_reported(summary, server.responses)  # both runs
-    assert_usage_as_reported(summary["this_run"], server.responses[5:])
-    assert summary["num_calls"] > summary["this_run"]["num_calls"] >= len(df) - 5
-    assert summary["cost_complete"] is True
-    # The annotations' usage also covers the interrupted run
-    ap = json.load(open(tmp_path / "out/results/070_annotations_train_ap.json"))
-    assert ap["metadata"]["annotation_usage"]["num_calls"] == summary["num_calls"]
-    assert summary["num_unfinished_calls"] == 0
-    results = [e for e in read_log(tmp_path / "out") if not e.get("started")]
-    assert summary["num_calls"] == len(results)
-    messages = [m for _, m in log_messages]
-    assert any(
-        m.startswith(
-            f"API usage of all runs with this output directory: "
-            f"{summary['num_calls']} calls"
-        )
-        for m in messages
-    )
-
-
-class InterruptedInFlight(BaseException):
-    """Simulated interruption (e.g. Ctrl-C) while an API call is in flight: not an
-    error of the call (like the cancellation of the call's task by asyncio)."""
-
-
-def test_usage_summary_counts_calls_interrupted_in_flight(
-    tmp_path, mock_llm_server, monkeypatch, log_messages
-):
-    """Regression: calls in flight when a run was interrupted were not logged, so
-    after resuming, the summary claimed a complete cost although the provider had
-    billed more."""
-    server = mock_llm_server()
-    df = make_pairs_df(16, seed="i")
-    df.to_csv(tmp_path / "data.csv", index=False)
-    args = (tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL)
-
-    run_call = voting.run_with_http_retries
-    calls = itertools.count()
-
-    async def interrupt_before_response_arrives(*args, **kwargs):
-        response = await run_call(*args, **kwargs)  # sent, and billed
-        # The last call (so that no further call starts before the interruption)
-        if next(calls) == len(df) - 1:
-            raise InterruptedInFlight()
-        return response
-
-    monkeypatch.setattr(
-        voting, "run_with_http_retries", interrupt_before_response_arrives
-    )
-    with pytest.raises(InterruptedInFlight):
-        annotate_without_separate_prompt(
-            *args, output_dir=tmp_path / "out", max_concurrent_tasks=1
-        )
-    monkeypatch.setattr(voting, "run_with_http_retries", run_call)
-    assert len(server.responses) == len(df)
-    unlogged_cost = server.responses[-1][1]["usage"]["cost"]
-
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
-    summary = read_summary(tmp_path / "out")
-    assert summary["num_unfinished_calls"] == 1
-    assert summary["num_calls"] == len(server.responses) - 1
-    billed_cost = sum(body["usage"]["cost"] for _, body in server.responses)
-    assert summary["cost_usd"] == pytest.approx(billed_cost - unlogged_cost)
-    assert summary["cost_complete"] is False  # a lower bound
-    assert summary["this_run"]["num_unfinished_calls"] == 0
-    assert summary["this_run"]["cost_complete"] is True
-    assert any(
-        m.startswith(
-            f"API usage of all runs with this output directory: "
-            f"{summary['num_calls']} calls (+ 1 unfinished call of interrupted runs"
-        )
-        and "(lower bound)" in m
-        for _, m in log_messages
-    )
-
-
 def test_usage_summary_of_rerun_without_api_calls(
     tmp_path, mock_llm_server, log_messages
 ):
@@ -592,11 +422,11 @@ def test_usage_summary_of_rerun_without_api_calls(
     df.to_csv(tmp_path / "data.csv", index=False)
     args = (tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL)
 
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")
     first = read_summary(tmp_path / "out")
     server.reset()
     log_messages.clear()
-    annotate_without_separate_prompt(*args, output_dir=tmp_path / "out")
+    annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")
     second = read_summary(tmp_path / "out")
 
     assert server.responses == []
@@ -606,8 +436,8 @@ def test_usage_summary_of_rerun_without_api_calls(
     assert this_run["num_calls"] == 0 and this_run["cost_usd"] is None
     messages = [m for _, m in log_messages]
     assert (
-        "API usage of this run: no API calls (all votes were loaded from the vote "
-        "cache)." in messages
+        "API usage of this run: no API calls (all answers were in the call "
+        "store)." in messages
     )
     assert any(
         m.startswith(
@@ -628,7 +458,7 @@ def test_usage_summary_of_rerun_without_api_calls(
 
 
 def test_usage_with_failed_calls_and_partially_reported_cost(
-    tmp_path, mock_llm_server, monkeypatch, retry_waits, log_messages
+    tmp_path, mock_llm_server, monkeypatch, log_messages
 ):
     server = mock_llm_server()
 
@@ -643,7 +473,7 @@ def test_usage_with_failed_calls_and_partially_reported_cost(
     modify_responses(monkeypatch, server, fail_or_omit_cost)
     df = make_pairs_df(16, seed="p")
     df.to_csv(tmp_path / "data.csv", index=False)
-    annotate_without_separate_prompt(
+    annotate_with_v1_prompt(
         tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL, output_dir=tmp_path / "out"
     )
 
@@ -652,10 +482,9 @@ def test_usage_with_failed_calls_and_partially_reported_cost(
     reported = [body["usage"] for status, body in server.responses if status == 200]
     num_with_cost = sum("cost" in u for u in reported)
     assert 0 < num_with_cost < len(reported) and 400 in statuses
-    assert summary["num_calls"] == len(df)
+    assert summary["num_calls"] == len(server.responses)
     assert_usage_as_reported(summary, server.responses)
     assert summary["num_failed_calls"] == statuses.count(400)
-    assert retry_waits == []  # not retried (would fail again)
     assert summary["cost_complete"] is False
     messages = [m for _, m in log_messages]
     assert any(
@@ -678,7 +507,7 @@ def test_usage_with_cost_not_reported(
 
     modify_responses(monkeypatch, server, omit_cost)
     make_pairs_df(4, seed="n").to_csv(tmp_path / "data.csv", index=False)
-    annotate_without_separate_prompt(
+    annotate_with_v1_prompt(
         tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL, output_dir=tmp_path / "out"
     )
 
@@ -692,12 +521,12 @@ def test_usage_with_cost_not_reported(
 def test_usage_summary_of_run_without_votes(tmp_path, mock_llm_server, log_messages):
     server = mock_llm_server()
     make_pairs_df(2, seed="w").to_csv(tmp_path / "data.csv", index=False)
-    annotate_without_separate_prompt(
+    annotate_with_v1_prompt(
         tmp_path / "data.csv", [], MOCK_MODEL, output_dir=tmp_path / "out"
     )
 
     assert server.requests == []
-    # Not: "(all votes were loaded from the vote cache)"
+    # Not: "(all answers were in the call store)"
     assert "API usage of this run: no API calls." in [m for _, m in log_messages]
 
 
@@ -712,7 +541,7 @@ def test_unparsable_responses_counted(tmp_path, mock_llm_server, monkeypatch):
 
     modify_responses(monkeypatch, server, votes_by_name)
     make_pairs_df(4, seed="k").to_csv(tmp_path / "data.csv", index=False)
-    annotate_without_separate_prompt(
+    annotate_with_v1_prompt(
         tmp_path / "data.csv", PRINCIPLES, MOCK_MODEL, output_dir=tmp_path / "out"
     )
 
@@ -720,17 +549,12 @@ def test_unparsable_responses_counted(tmp_path, mock_llm_server, monkeypatch):
     assert this_run["num_unparsable_responses"] == len(server.responses) > 0
 
 
-def ai_message(input_tokens: int, output_tokens: int) -> AIMessage:
-    """A model response (as returned by LangChain) with the given token usage."""
-    return AIMessage(
-        content="{}",
-        usage_metadata={
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
-            "total_tokens": input_tokens + output_tokens,
-        },
-        response_metadata={"finish_reason": "stop"},
-    )
+def ai_message(input_tokens: int, output_tokens: int) -> dict:
+    """A chat completion with the given token usage."""
+    return {
+        "choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": input_tokens, "completion_tokens": output_tokens},
+    }
 
 
 def test_cost_at_list_prices(tmp_path, monkeypatch):

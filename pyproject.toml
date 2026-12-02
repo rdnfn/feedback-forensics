@@ -14,18 +14,12 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 dependencies = [
-  "langchain",
   "python-dotenv",
-  "langchain-openai",
-  "langchain-anthropic",
-  "openai", # LLM API errors (annotation retries)
-  "httpx", # HTTP client for LLM API calls
-  "backoff", # retries of LLM API calls
-  "filelock", # annotation vote cache
+  "httpx", # HTTP client for LLM API calls (model-call router)
+  "filelock", # one run at a time per call store (model-call router)
   "tqdm",
-  "requests", # OpenRouter list prices (annotation cost logging)
+  "requests", # OpenRouter batch API and model list
   "scikit-learn",
-  "anthropic",
   "loguru",
   "pandas",
   "datasets", # To fetch huggingface datasets
@@ -37,8 +31,6 @@ dependencies = [
   "msgspec",
   "ijson",
   "adjustText",
-  "aiofiles", # for ff_modelgen tool
-  "requests", # for ff_modelgen batch generation
 ]
 
 [project.optional-dependencies]
@@ -109,6 +101,9 @@ ff-human-annotation = "feedback_forensics.tools.ff_human_annotation:run"
 pythonpath = "."
 testpaths = ["src"]
 python_files = ["*_test.py"]
+markers = [
+    "real_api: makes real (paid) API calls; only run with --real-api",
+]
 
 [tool.black]
 line-length = 88

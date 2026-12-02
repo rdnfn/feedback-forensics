@@ -1,7 +1,7 @@
 """Access to the OpenRouter API beyond chat completions (models, batches).
 
-Shared by batch generation (`feedback_forensics.tools.ff_modelgen`) and batch
-annotation (`feedback_forensics.annotation.batch`).
+Used by the model-call router (`feedback_forensics.router.transports`) for
+batches, and for the list prices of models.
 """
 
 import json

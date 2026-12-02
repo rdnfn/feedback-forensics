@@ -10,14 +10,25 @@ from feedback_forensics.annotation import (
     PromptDataError,
     annotate_dataset,
 )
-from feedback_forensics.annotation.batch import BatchError, BatchPendingError
+from feedback_forensics.annotation.pipeline import OldOutputDirError
+from feedback_forensics.annotation.voting import (
+    DEFAULT_PROMPT_VERSION,
+    PROMPT_VERSIONS,
+    AnnotationBatchError,
+    AnnotationPendingError,
+)
 from feedback_forensics.annotation.pipeline import default_output_dir
-from feedback_forensics.annotation.principles import get_default_principles
+from feedback_forensics.annotation.principles import (
+    DEFAULT_PRINCIPLES_VERSION,
+    get_default_principles,
+)
 from feedback_forensics.models.main import check_model_settings
-from feedback_forensics.models.openrouter import check_batch_model
 
-DEFAULT_ANNOTATOR_MODEL = "openrouter/google/gemini-2.5-flash"
-EXIT_CODE_BATCH_PENDING = 3
+DEFAULT_ANNOTATOR_MODEL = "openrouter/anthropic/claude-haiku-5.5"
+DEFAULT_REASONING_EFFORT = "low"
+# Annotator of earlier releases (still the default of ff-model-comparison)
+FORMER_DEFAULT_ANNOTATOR_MODEL = "openrouter/google/gemini-2.5-flash"
+EXIT_CODE_PENDING = 3
 
 __all__ = ["run", "get_default_principles"]
 
@@ -70,9 +81,10 @@ def get_parser() -> argparse.ArgumentParser:
         "-v",
         "--principles-version",
         type=str,
-        default="v1",
+        default=DEFAULT_PRINCIPLES_VERSION,
         help=(
-            "Version of standard principles to test (default: v1). "
+            "Version of standard principles to test: v2 (37 traits) or v1 (the 40 "
+            f"traits of earlier releases). Default: {DEFAULT_PRINCIPLES_VERSION}. "
             "A principle is an instruction for the AI annotator to "
             "select a text according to a given personality trait."
         ),
@@ -117,22 +129,22 @@ def get_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-output-tokens",
         type=positive_int,
-        default=3000,
+        default=None,
         help=(
             "Maximum output tokens per annotation call, including reasoning tokens "
-            "of reasoning models (default: 3000). Calls hitting the limit produce "
+            "of reasoning models (default: 12000 with prompt version v2, 3000 with "
+            "v1). Calls hitting the limit produce "
             "invalid votes and are reported at the end of the run."
         ),
     )
     parser.add_argument(
         "--reasoning-effort",
         type=str,
-        default=None,
-        choices=["minimal", "low", "medium", "high"],
+        default=DEFAULT_REASONING_EFFORT,
+        choices=["minimal", "low", "medium", "high", "default"],
         help=(
-            "Reasoning effort for reasoning models (default: provider default). "
-            "Not supported for anthropic/ models: use openrouter/anthropic/... "
-            "instead."
+            "Reasoning effort for reasoning models (default: "
+            f"{DEFAULT_REASONING_EFFORT}). 'default': the provider's default."
         ),
     )
     parser.add_argument(
@@ -150,35 +162,61 @@ def get_parser() -> argparse.ArgumentParser:
         help="Maximum number of concurrent API calls (default: 400)",
     )
     parser.add_argument(
-        "--without-separate-prompt",
-        action="store_true",
+        "--prompt-version",
+        type=str,
+        choices=PROMPT_VERSIONS,
+        default=DEFAULT_PROMPT_VERSION,
         help=(
-            "Annotate with the former annotation prompt, which shows only the two "
-            "texts (a prompt column is merged into both texts, i.e. sent twice per "
-            "API call). Needed for data without prompt column, or with the prompts "
-            "already contained in the texts. By default, the user prompt is stated "
-            "once before the two responses, and the data must have a prompt for "
-            "every row. Votes of the two prompts are not comparable."
+            "Annotation prompt. v2: states name, relevance rule and example of "
+            "each v2 principle (custom principles get a general rule) and the user "
+            "prompt, and asks for quotes showing each trait; the data must have a "
+            "prompt for every row. v1: the former prompt (as earlier releases; use "
+            "it with --principles-version v1 to compare with earlier annotations), "
+            "which only states the principles and shows only the two texts (a "
+            "prompt column is merged into both). Needed for data without prompts, or "
+            f"with the prompts contained in the texts. Default: {DEFAULT_PROMPT_VERSION}. "
+            "Votes of the two prompts are not comparable."
         ),
     )
     parser.add_argument(
-        "--batch",
-        action="store_true",
+        "--cache-dir",
+        default=None,
         help=(
-            "Annotate via OpenRouter's batch API: at reduced price, but results may "
-            "take up to 24 hours (openrouter/ models with a batch variant only). If "
-            "the batch is still pending after --batch-max-wait, the command exits "
-            f"with code {EXIT_CODE_BATCH_PENDING}: re-run it with the same "
-            "--output-dir and settings to collect the results."
+            "Directory of the call store, in which the annotator's answers are "
+            "kept (default: ff_cache in the current directory). Re-running "
+            "reuses them: only requests without usable answer are sent again. "
+            "The directory can be kept in a git repository."
         ),
     )
     parser.add_argument(
-        "--batch-max-wait",
+        "--cache-seed",
+        type=int,
+        default=1,
+        help=(
+            "Answers are reused for the same prompt, model, settings and cache "
+            "seed (default: 1). To ask the same requests again and keep both "
+            "answers, use another seed."
+        ),
+    )
+    parser.add_argument(
+        "--deadline",
         type=non_negative_float,
-        default=24 * 60,
+        default=None,
         help=(
-            "Minutes to wait for the results of --batch (default: 1440). "
-            "0: only submit the batch, or collect it if it has completed."
+            "Minutes the annotation may take (default: results are needed now). "
+            "With time for it (about a day, e.g. 1500), OpenRouter's batch API "
+            "is used where that is cheapest. If requests are still in batches "
+            f"afterwards, the command exits with code {EXIT_CODE_PENDING}: "
+            "re-run it with the same settings to collect the results."
+        ),
+    )
+    parser.add_argument(
+        "--max-wait",
+        type=non_negative_float,
+        default=None,
+        help=(
+            "Minutes this run waits for batches (default: until --deadline). "
+            "0: only submit them, or collect those that have completed."
         ),
     )
     return parser
@@ -188,10 +226,15 @@ def run(argv: list[str] | None = None) -> int:
     """Annotate your data with principle-following AI annotators."""
     parser = get_parser()
     args = parser.parse_args(argv)
+    if args.reasoning_effort == "default":
+        args.reasoning_effort = None
     try:
         check_model_settings(args.model, args.reasoning_effort)
-        if args.batch:
-            check_batch_model(args.model)
+        if args.max_wait is not None and args.deadline is None:
+            raise ValueError(
+                "--max-wait needs --deadline: without a deadline, results are "
+                "needed now and no batches are sent."
+            )
     except ValueError as e:
         parser.error(str(e))
 
@@ -205,7 +248,7 @@ def run(argv: list[str] | None = None) -> int:
         logger.error("No principles to annotate with. Set --principles(-version).")
         return 1
 
-    # Set here (not by annotate_dataset), to tell how to resume a pending batch
+    # Set here (not by annotate_dataset), to tell how to resume pending batches
     output_dir = args.output_dir or str(default_output_dir())
     try:
         annotate_dataset(
@@ -218,23 +261,27 @@ def run(argv: list[str] | None = None) -> int:
             max_output_tokens=args.max_output_tokens,
             reasoning_effort=args.reasoning_effort,
             log_api_calls=args.log_api_calls,
-            batch=args.batch,
-            batch_max_wait=args.batch_max_wait,
-            without_separate_prompt=args.without_separate_prompt,
+            prompt_version=args.prompt_version,
+            cache_dir=args.cache_dir,
+            cache_seed=args.cache_seed,
+            deadline=args.deadline,
+            max_wait=args.max_wait,
         )
-    except (AnnotatorAccountError, PromptDataError) as e:
+    except (
+        AnnotatorAccountError,
+        PromptDataError,
+        AnnotationBatchError,
+        OldOutputDirError,
+    ) as e:
         # Message states the problem and how to continue: shown without traceback
         logger.error(str(e))
         return 1
-    except BatchPendingError as e:
+    except AnnotationPendingError as e:
         logger.warning(
             f"{e}\nTo collect the results, re-run this command later with "
             f"--output-dir {output_dir}"
         )
-        return EXIT_CODE_BATCH_PENDING
-    except BatchError as e:
-        logger.error(f"{e} (output directory: {output_dir})")
-        return 1
+        return EXIT_CODE_PENDING
     return 0
 
 

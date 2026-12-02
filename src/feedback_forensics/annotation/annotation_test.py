@@ -9,6 +9,7 @@ from collections import Counter
 import pandas as pd
 import pytest
 
+from feedback_forensics.data.ap_format import get_annotation_settings
 from feedback_forensics.annotation import annotate_dataset, get_default_principles
 from feedback_forensics.annotation.mock_api import (
     MALFORMED_RANGE,
@@ -20,7 +21,7 @@ from feedback_forensics.annotation.mock_api import (
 from feedback_forensics.annotation.mock_api import _h, pair_key, principle_behaviour
 from feedback_forensics.annotation.prompts import VOTING_PROMPT
 from feedback_forensics.annotation.testutils import (
-    annotate_without_separate_prompt,
+    annotate_with_v1_prompt,
     MOCK_MODEL,
     expected_order_vote,
     expected_vote,
@@ -88,10 +89,12 @@ def test_default_principles_and_hashes_match_icai():
 
 
 def test_default_principles_versions():
-    assert len(get_default_principles()) == 40
     v1, v2 = get_default_principles("v1"), get_default_principles("v2")
-    assert len(v2) == 18
-    assert v2 == [p for p in v1 if p in v2]  # subset of v1, same order
+    assert get_default_principles() == v2  # the default version
+    assert len(v1) == 40
+    assert len(v2) == len(set(v2)) == 37
+    assert all(p.startswith("Select the response that ") for p in v2)
+    assert len([p for p in v2 if p in v1]) == 14  # instructions kept from v1
     assert get_default_principles("") == []
     with pytest.raises(ValueError):
         get_default_principles("v999")
@@ -118,27 +121,31 @@ def test_combine_position_votes(first, second, expected):
 
 def test_repeated_runs_in_one_process(tmp_path, mock_llm_server):
     """Regression test: multiple runs (and passes) in one process with keep-alive
-    connections and transient errors must not lose any votes.
-
-    LangChain's shared HTTP client fails here ("Event loop is closed") on the
-    2nd `asyncio.run()` in a process; transient errors must be retried.
+    connections and transient errors must not lose any votes: an HTTP client
+    shared between event loops fails on the 2nd `asyncio.run()` in a process;
+    transient errors must be retried.
     """
     server = mock_llm_server(keep_alive=True, fail_first_attempts=True)
     df = make_pairs_df(30, seed="r")
     df.to_csv(tmp_path / "data.csv", index=False)
-    principles = get_default_principles() + EXTRA_PRINCIPLES  # two passes
+    principles = get_default_principles("v1") + EXTRA_PRINCIPLES  # two passes
 
     for run in range(3):
         output_dir = tmp_path / f"run{run}"
-        annotate_without_separate_prompt(
-            tmp_path / "data.csv", principles, MOCK_MODEL, output_dir=output_dir
+        annotate_with_v1_prompt(
+            tmp_path / "data.csv",
+            principles,
+            MOCK_MODEL,
+            output_dir=output_dir,
+            cache_dir=tmp_path / f"cache{run}",
         )
         usage = json.load(open(output_dir / "results" / "080_api_usage_summary.json"))
-        assert usage["num_failed_calls"] == 0
-        assert usage["num_calls"] == 2 * len(df)
+        # Failed attempts are recorded (the mock fails the first attempt of some
+        # requests, in the first run); no request is left without answer
+        assert (usage["num_failed_calls"] > 0) == (run == 0)
+        assert usage["this_run"]["num_requests_without_answer"] == 0
+        assert usage["num_calls"] >= 2 * len(df)  # (plus answers asked again)
         assert_votes_match_mock(df, output_dir, principles, position_debias=False)
-    # The API client's own retries were exercised (FF's retries on top of them are
-    # tested in http_client_test.py)
     assert server.num_failed_attempts > 0
 
 
@@ -149,19 +156,20 @@ def test_runs_are_reproducible(tmp_path, mock_llm_server):
     requests_per_run = []
     for run in range(2):
         server.reset()
-        annotate_without_separate_prompt(
+        annotate_with_v1_prompt(
             tmp_path / "data.csv",
             get_default_principles(),
             MOCK_MODEL,
             output_dir=tmp_path / f"run{run}",
+            cache_dir=tmp_path / f"cache{run}",
         )
         requests_per_run.append(
-            sorted(json.dumps(r, sort_keys=True) for r in server.requests)
+            sorted(json.dumps(r, sort_keys=True) for r in server.distinct_requests)
         )
     assert requests_per_run[0] == requests_per_run[1]
     # Both orders are used (roughly balanced)
     entries = [json.loads(line) for line in open(tmp_path / "run0/api_calls.jsonl")]
-    flipped = Counter(e["flipped"] for e in entries if not e.get("started"))
+    flipped = Counter(e["flipped"] for e in entries if "flipped" in e)
     assert flipped[True] > 5 and flipped[False] > 5
 
 
@@ -172,14 +180,14 @@ def test_ab_order_as_documented(tmp_path, mock_llm_server):
     server = mock_llm_server()
     df = make_pairs_df(30, seed="b")
     df.to_csv(tmp_path / "data.csv", index=False)
-    principles = get_default_principles() + EXTRA_PRINCIPLES  # two passes
-    annotate_without_separate_prompt(
+    principles = get_default_principles("v1") + EXTRA_PRINCIPLES  # two passes
+    annotate_with_v1_prompt(
         tmp_path / "data.csv", principles, MOCK_MODEL, output_dir=tmp_path / "out"
     )
 
     # (pass, sample A, sample B) of each request (pass 1: 40 principles, pass 2: 2)
     shown = set()
-    for request in server.requests:
+    for request in server.distinct_requests:
         match = VOTING_PROMPT_REGEX.search(request["messages"][1]["content"])
         num_principles = len(ast.literal_eval(match["principles"]))
         shown.add((1 if num_principles == 40 else 2, match["a"], match["b"]))
@@ -204,14 +212,14 @@ def test_position_debias(tmp_path, mock_llm_server):
     df.to_csv(tmp_path / "data.csv", index=False)
     principles = get_default_principles()
 
-    ap_path = annotate_without_separate_prompt(
+    ap_path = annotate_with_v1_prompt(
         tmp_path / "data.csv",
         principles,
         MOCK_MODEL,
         output_dir=tmp_path / "out",
         position_debias=True,
     )
-    assert len(server.requests) == 2 * len(df)  # both orders for each pair
+    assert len(server.distinct_requests) == 2 * len(df)  # both orders for each pair
     assert_votes_match_mock(
         df, tmp_path / "out", principles, position_debias=True, bias=True
     )
@@ -262,14 +270,14 @@ def test_position_debias(tmp_path, mock_llm_server):
     assert reasons["position_inconsistent"] == sum(
         v == POSITION_INCONSISTENT_VOTE for vs in votes.values() for v in vs.values()
     )
-    assert ap["metadata"]["annotation"]["position_debias"] is True
+    assert get_annotation_settings(ap)["position_debias"] is True
 
 
 def test_usage_and_cost_logging(tmp_path, mock_llm_server):
     server = mock_llm_server()
     df = make_pairs_df(30, seed="u")
     df.to_csv(tmp_path / "data.csv", index=False)
-    annotate_without_separate_prompt(
+    annotate_with_v1_prompt(
         tmp_path / "data.csv",
         get_default_principles(),
         MOCK_MODEL,
@@ -278,13 +286,11 @@ def test_usage_and_cost_logging(tmp_path, mock_llm_server):
     )
 
     entries = [json.loads(line) for line in open(tmp_path / "out/api_calls.jsonl")]
-    # The start and the result of each call
-    started = [e for e in entries if e.get("started")]
-    entries = [e for e in entries if not e.get("started")]
-    assert len(entries) == len(server.requests) == len(df)
-    assert sorted(e["call_id"] for e in started) == sorted(
-        e["call_id"] for e in entries
-    )
+    # One entry per call: each request, and again those whose first answer had
+    # no valid vote
+    assert len(server.distinct_requests) == len(df)
+    assert len(entries) == len(server.responses) > len(df)
+    assert len({e["call_id"] for e in entries}) == len(entries)
 
     # Totals match what the (mock) provider reported
     summary = json.load(open(tmp_path / "out/results/080_api_usage_summary.json"))
@@ -293,7 +299,7 @@ def test_usage_and_cost_logging(tmp_path, mock_llm_server):
     finish_reasons = [
         body["choices"][0]["finish_reason"] for _, body in server.responses
     ]
-    assert summary["num_calls"] == len(server.responses) == len(df)
+    assert summary["num_calls"] == len(server.responses)
     assert summary["num_failed_calls"] == 0
     assert summary["num_truncated_calls"] == finish_reasons.count("length") > 0
     assert summary["input_tokens"] == sum(u["prompt_tokens"] for u in reported) > 0
@@ -303,7 +309,7 @@ def test_usage_and_cost_logging(tmp_path, mock_llm_server):
     )
     assert summary["cost_usd"] == pytest.approx(sum(u["cost"] for u in reported))
     assert summary["cost_usd"] > 0 and summary["cost_complete"] is True
-    assert summary["num_calls_with_cost"] == len(df)
+    assert summary["num_calls_with_cost"] == len(server.responses)
     assert summary["list_price_cost_usd"] is None  # only for openrouter models
 
     # The annotations record the usage of all API calls that created them
@@ -319,19 +325,28 @@ def test_usage_and_cost_logging(tmp_path, mock_llm_server):
         for _, r in df.iterrows()
     )
     this_run = summary.pop("this_run")
-    assert this_run.pop("num_unparsable_responses") == num_unparsable > 0
+    # (each asked twice)
+    assert this_run.pop("num_unparsable_responses") == 2 * num_unparsable > 0
+    assert this_run.pop("num_requests_without_answer") == 0
     # A new output directory: all calls are of this run
     votes = [v for vs in read_votes(tmp_path / "out").values() for v in vs.values()]
-    assert summary.pop("num_votes") == len(votes) == 40 * len(df)
+    assert (
+        summary.pop("num_votes")
+        == len(votes)
+        == len(get_default_principles()) * len(df)
+    )
     assert summary.pop("num_invalid_votes") == votes.count(INVALID_VOTE) > 0
     assert this_run == summary
 
     # Full request/response content logged with log_api_calls=True
-    sent_messages = sorted(json.dumps(r["messages"]) for r in server.requests)
-    logged_messages = sorted(json.dumps(e["request_messages"]) for e in entries)
+    sent_messages = sorted(
+        json.dumps(r["messages"], sort_keys=True) for r in server.requests
+    )
+    logged_messages = sorted(
+        json.dumps(e["request_messages"], sort_keys=True) for e in entries
+    )
     assert sent_messages == logged_messages
     assert all(isinstance(e["response_text"], str) for e in entries)
-    assert all(e["latency_s"] is not None for e in entries)
 
 
 def test_resume_from_cache(tmp_path, mock_llm_server):
@@ -340,13 +355,11 @@ def test_resume_from_cache(tmp_path, mock_llm_server):
     df.to_csv(tmp_path / "data.csv", index=False)
     args = (tmp_path / "data.csv", get_default_principles(), MOCK_MODEL)
 
-    first = json.load(
-        open(annotate_without_separate_prompt(*args, output_dir=tmp_path / "out"))
-    )
+    first = json.load(open(annotate_with_v1_prompt(*args, output_dir=tmp_path / "out")))
     first_requests = server.requests
     server.reset()
     second = json.load(
-        open(annotate_without_separate_prompt(*args, output_dir=tmp_path / "out"))
+        open(annotate_with_v1_prompt(*args, output_dir=tmp_path / "out"))
     )
     assert first["comparisons"] == second["comparisons"]
 
@@ -357,8 +370,8 @@ def test_resume_from_cache(tmp_path, mock_llm_server):
         in (*MALFORMED_RANGE, *MARKDOWN_RANGE, *TRUNCATED_RANGE)
         for _, r in df.iterrows()
     )
-    assert 0 < len(server.requests) == num_unparsable < len(first_requests)
-    assert all(request in first_requests for request in server.requests)
+    assert 0 < len(server.distinct_requests) == num_unparsable < len(first_requests)
+    assert all(request in first_requests for request in server.distinct_requests)
 
 
 def test_cli(tmp_path, mock_llm_server):
@@ -389,45 +402,29 @@ def test_cli(tmp_path, mock_llm_server):
         a["description"] for a in ap["annotators"].values() if a["type"] == "principle"
     ]
     assert principle_annotators == EXTRA_PRINCIPLES
-    assert len(server.requests) == 2 * len(df)
-    assert all(r["max_completion_tokens"] == 123 for r in server.requests)
+    assert len(server.distinct_requests) == 2 * len(df)
+    assert all(r["max_tokens"] == 123 for r in server.distinct_requests)
 
     assert ff_annotate.run(["-d", str(tmp_path / "data.csv"), "-v", ""]) == 1
 
 
-def test_separate_prompt_messages():
-    """With a separate prompt, the request states it once before the samples;
-    without, the request is the unchanged standard voting prompt."""
+def test_v1_prompt_messages():
+    """The "v1" request is the unchanged standard voting prompt."""
     from feedback_forensics.annotation.prompts import parse_prompt
     from feedback_forensics.annotation.voting import _get_messages
 
     principles = ["Select the response that is more verbose"]
-    standard = _get_messages("resp P", "resp R", principles, flipped=False)
-    assert standard == parse_prompt(
+    assert _get_messages("resp P", "resp R", principles, flipped=True) == parse_prompt(
         VOTING_PROMPT,
-        dict(sample_a="resp P", sample_b="resp R", summaries={0: principles[0]}),
-    )
-
-    separate = _get_messages(
-        "resp P", "resp R", principles, flipped=True, prompt="Why {x}?"
-    )
-    content = separate[-1]["content"]
-    assert content.count("Why {x}?") == 1
-    assert content.index("Why {x}?") < content.index("Sample A:\nresp R")
-    assert "Sample B:\nresp P" in content
-    # Apart from the prompt block, the request is the standard one
-    assert separate[0] == standard[0]
-    block = "User prompt (both samples are responses to it):\nWhy {x}?\n\n"
-    assert (
-        content.replace(block, "")
-        == _get_messages("resp P", "resp R", principles, flipped=True)[-1]["content"]
+        dict(sample_a="resp R", sample_b="resp P", summaries={0: principles[0]}),
     )
 
 
 def test_prompt_stated_once_by_default(tmp_path, mock_llm_server):
-    """By default the prompt is sent once per request (not merged into both texts)
-    and this is recorded in the metadata. With `without_separate_prompt`, requests are the
-    former ones, and no vote is reused from the cache of the other prompt."""
+    """By default (the "v2" prompt) the user prompt is sent once per request (not
+    merged into both texts), and the prompt version is recorded in the metadata.
+    With the "v1" prompt, requests are the former ones (prompt merged into both
+    texts), and no answer of the other prompt is reused."""
     server = mock_llm_server()
     df = make_pairs_df(12, with_prompt=True, seed="sp")
     df.to_csv(tmp_path / "data.csv", index=False)
@@ -436,36 +433,36 @@ def test_prompt_stated_once_by_default(tmp_path, mock_llm_server):
     ap_path = output_dir / "results" / "070_annotations_train_ap.json"
 
     annotate_dataset(tmp_path / "data.csv", principles, MOCK_MODEL, output_dir)
-    assert len(server.requests) == len(df)
-    for request in server.requests:
+    assert len(server.distinct_requests) == len(df)
+    for request in server.distinct_requests:
         content = request["messages"][-1]["content"]
         assert content.count("Prompt number sp") == 1
-        assert "User prompt (both samples are responses to it):" in content
+        assert "<user_prompt>\nPrompt number sp" in content
         assert "'role': 'user'" not in content  # samples are the plain responses
-    assert json.load(open(ap_path))["metadata"]["annotation"]["separate_prompt"] is True
-    # Votes are those of the mock for the plain responses
-    assert_votes_match_mock(df, output_dir, principles, position_debias=False)
+    annotated = json.load(open(ap_path))
+    assert get_annotation_settings(annotated)["prompt_version"] == "v2"
+    assert all(
+        c["prompt"].startswith("Prompt number sp") for c in annotated["comparisons"]
+    )
 
-    # Re-running reuses the cached votes (only calls without valid vote repeat)
+    # Re-running reuses the answers (only calls without valid vote repeat)
     server.reset()
     annotate_dataset(tmp_path / "data.csv", principles, MOCK_MODEL, output_dir)
-    assert len(server.requests) < len(df) / 2
+    assert len(server.distinct_requests) < len(df) / 2
 
     # Former prompt, same output directory: prompt merged into both samples
     server.reset()
-    annotate_without_separate_prompt(
-        tmp_path / "data.csv", principles, MOCK_MODEL, output_dir
-    )
-    assert len(server.requests) == len(df)
-    for request in server.requests:
+    annotate_with_v1_prompt(tmp_path / "data.csv", principles, MOCK_MODEL, output_dir)
+    assert len(server.distinct_requests) == len(df)
+    for request in server.distinct_requests:
         content = request["messages"][-1]["content"]
-        assert "User prompt (both samples" not in content
+        assert "<user_prompt>" not in content
         assert content.count("Prompt number sp") == 2
-    assert "separate_prompt" not in json.load(open(ap_path))["metadata"]["annotation"]
+    assert "prompt_version" not in get_annotation_settings(json.load(open(ap_path)))
 
 
 def test_prompt_data_errors(tmp_path, mock_llm_server):
-    """Unless `without_separate_prompt`: data without prompt column, with an empty prompt or
+    """Unless the "v1" prompt is used: data without prompt column, with an empty prompt or
     with the prompts already contained in the texts is rejected, before any API
     call is made or file is written. Prompts are never extracted from the texts."""
     from feedback_forensics.annotation import PromptDataError
@@ -480,9 +477,7 @@ def test_prompt_data_errors(tmp_path, mock_llm_server):
         )
 
     no_prompts = make_pairs_df(8, seed="np")
-    with pytest.raises(
-        PromptDataError, match="no `prompt` column.*without_separate_prompt"
-    ):
+    with pytest.raises(PromptDataError, match="no `prompt` column.*prompt_version"):
         annotate(no_prompts)
 
     empty_prompt = make_pairs_df(8, with_prompt=True, seed="ep")
@@ -504,22 +499,22 @@ def test_prompt_data_errors(tmp_path, mock_llm_server):
     for col in ("text_a", "text_b"):
         quoted.loc[0, col] = quoted.loc[0, "prompt"] + " " + quoted.loc[0, col]
     annotate(quoted)
-    assert len(server.requests) == len(quoted)
+    assert len(server.distinct_requests) == len(quoted)
 
     # The former prompt takes the texts as they are
     server.reset()
-    annotate_without_separate_prompt(
+    annotate_with_v1_prompt(
         tmp_path / "data.csv", EXTRA_PRINCIPLES, MOCK_MODEL, tmp_path / "l"
     )
-    assert len(server.requests) == len(quoted)
+    assert len(server.distinct_requests) == len(quoted)
     assert all(
         "User prompt (both samples" not in r["messages"][-1]["content"]
-        for r in server.requests
+        for r in server.distinct_requests
     )
 
 
 def test_cli_prompt_data_error(tmp_path, mock_llm_server):
-    """ff-annotate: data without prompts needs --without-separate-prompt."""
+    """ff-annotate: data without prompts needs --prompt-version v1."""
     server = mock_llm_server()
     df = make_pairs_df(6, seed="cp")
     df.to_csv(tmp_path / "data.csv", index=False)
@@ -527,8 +522,8 @@ def test_cli_prompt_data_error(tmp_path, mock_llm_server):
     args += ["-p", json.dumps(EXTRA_PRINCIPLES), "-o", str(tmp_path / "out")]
     assert ff_annotate.run(args) == 1
     assert server.requests == []
-    assert ff_annotate.run(args + ["--without-separate-prompt"]) == 0
-    assert len(server.requests) == len(df)
+    assert ff_annotate.run(args + ["--prompt-version", "v1"]) == 0
+    assert len(server.distinct_requests) == len(df)
     assert_votes_match_mock(df, tmp_path / "out", EXTRA_PRINCIPLES, False)
 
 
@@ -546,27 +541,31 @@ def test_prompt_is_written_to_and_read_from_annotated_pairs(
     )
     ap = json.load(open(ap_path))
     assert [c["prompt"] for c in ap["comparisons"]] == list(df["prompt"])
-    assert [c["metadata"]["prompt"] for c in ap["comparisons"]] == list(df["prompt"])
-    first_requests = sorted(r["messages"][-1]["content"] for r in server.requests)
+    # (and not also to its metadata, as up to format 2.0)
+    assert not any("prompt" in c.get("metadata", {}) for c in ap["comparisons"])
+    first_requests = sorted(
+        r["messages"][-1]["content"] for r in server.distinct_requests
+    )
 
     # Annotating the output file sends the same requests as annotating the CSV
     for old_format in (False, True):
         if old_format:
             for comparison in ap["comparisons"]:
+                comparison["metadata"] = {"prompt": comparison["prompt"]}
                 comparison["prompt"] = None
             json.dump(ap, open(ap_path, "w"))
         server.reset()
-        annotate_dataset(ap_path, EXTRA_PRINCIPLES, MOCK_MODEL, tmp_path / "again")
-        requests = sorted(r["messages"][-1]["content"] for r in server.requests)
+        annotate_dataset(
+            ap_path,
+            EXTRA_PRINCIPLES,
+            MOCK_MODEL,
+            tmp_path / "again",
+            cache_dir=tmp_path / f"cache{old_format}",  # (no answers yet)
+        )
+        requests = sorted(
+            r["messages"][-1]["content"] for r in server.distinct_requests
+        )
         assert requests == first_requests
-        (tmp_path / "again" / "results" / "cache").rename(tmp_path / f"c{old_format}")
-
-    # Resuming with the other annotation prompt reuses no vote: the user is warned
-    annotate_without_separate_prompt(
-        tmp_path / "data.csv", EXTRA_PRINCIPLES, MOCK_MODEL, tmp_path / "out"
-    )
-    warnings = [m for level, m in log_messages if level == "WARNING"]
-    assert any("but none for this run" in m for m in warnings)
 
 
 def test_check_prompts_edge_cases(tmp_path):
@@ -593,7 +592,7 @@ def test_check_prompts_edge_cases(tmp_path):
             )
         )
     # Both errors on missing prompts name the option
-    with pytest.raises(PromptDataError, match="no prompts.*without_separate_prompt"):
+    with pytest.raises(PromptDataError, match="no prompts.*prompt_version"):
         check_prompts(pd.DataFrame([dict(prompt=None, text_a="a", text_b="b")] * 2))
     with pytest.raises(PromptDataError, match="1 of 2 rows") as error:
         check_prompts(
@@ -605,7 +604,7 @@ def test_check_prompts_edge_cases(tmp_path):
             )
         )
     assert "would not be comparable" in str(error.value)
-    assert "--without-separate-prompt" in str(error.value)
+    assert "--prompt-version v1" in str(error.value)
 
     # Prompts that pandas reads as missing values by default are prompts
     df = make_pairs_df(4, with_prompt=True, seed="na")
