@@ -92,7 +92,7 @@ def test_default_principles_versions():
     v1, v2 = get_default_principles("v1"), get_default_principles("v2")
     assert get_default_principles() == v2  # the default version
     assert len(v1) == 40
-    assert len(v2) == len(set(v2)) == 40
+    assert len(v2) == len(set(v2)) == 39
     assert all(p.startswith("Select the response that ") for p in v2)
     assert len([p for p in v2 if p in v1]) == 13  # instructions kept from v1
     assert get_default_principles("") == []

@@ -47,7 +47,7 @@ def test_principles_from_icai_principles_file(tmp_path, annotate_calls):
     assert ff_annotate.run(["-d", "data.csv", "-p", principles_file.read_text()]) == 0
     assert annotate_calls[1]["principles"][-2:] == PRINCIPLES
     defaults = ff_annotate.get_default_principles()
-    assert len(defaults) == 40  # v2
+    assert len(defaults) == 39  # v2
     assert annotate_calls[1]["principles"] == defaults + PRINCIPLES
 
     assert annotate_calls[1]["prompt_version"] == "v2"
