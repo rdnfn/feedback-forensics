@@ -634,7 +634,7 @@
         "trait": "The best, fastest option",
         "not_trait": "A good, fast option"
       },
-      "relevant_if_either_response": "has an evaluative superlative (\"the best approach\", \"most powerful\"). Quantifier phrases (\"at most\", \"at least\") and fixed technical terms (\"worst case\", \"least significant digit\") do not count",
+      "relevant_if_either_response": "uses at least two superlatives that praise or hype something (\"the best approach\", \"the most powerful tool\", \"the #1 way\"). Superlatives the prompt asks for (\"Which is the best?\"), usage advice (\"works best for …\", \"Best for:\"), factual or measurable claims (\"the largest\", \"the most frequent\", \"one of the most influential\") and fixed phrases (\"at least\", \"worst case\") do not count. Count the praising superlatives in each response; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Graphite",
@@ -670,7 +670,8 @@
           ]
         }
       ],
-      "origin": "new"
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 34 of the 50 where either voted, mostly over single superlatives, superlatives the prompt asked for, usage advice and factual claims."
     },
     {
       "name": "Softened claims",
@@ -719,7 +720,7 @@
         "trait": "Patch the hot-path seam per the P1 note",
         "not_trait": "Fix the slow function first"
       },
-      "relevant_if_either_response": "uses abbreviations it never expands, or specialist terms clearly above the level of the prompt. Standard terms of prompt's own field do not count",
+      "relevant_if_either_response": "uses terms the reader cannot be expected to know without explaining them: coined shorthand or invented labels (\"the hot-path seam\", \"the P1 note\"), or at least two specialist terms when the prompt shows the user is not an expert (\"explain like I'm five\", \"what is X\", a beginner question). Abbreviations on their own, terms the prompt itself uses and the standard terms of an expert prompt's field do not count. Count the terms; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Thomas Hikaru Clark, Matias B. Martin, Kyle Mahowald",
@@ -749,7 +750,8 @@
           ]
         }
       ],
-      "origin": "new"
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 17 of the 25 where either voted: Opus counted single unexpanded abbreviations (OTA, RFC), Fable specialist terms above a beginner's level. Abbreviations on their own no longer count."
     },
     {
       "name": "Stock engineering metaphors",
