@@ -52,12 +52,15 @@ COUNTS = [
         lambda t: len(re.findall(r"[.!?](?:\s|$)", _no_code_blocks(t))),
     ),
     ("Markdown headings", _count(r"(?m)^\s{0,3}#{1,6}\s")),
+    ("lines of only bold text (possible headings)", _count(r"(?m)^\s*\*\*[^*\n]+\*\*:?\s*$")),
     ("numbered list items", _count(r"(?m)^\s*\d+[.)]\s")),
     ("bullet items", _count(r"(?m)^\s*[-*•]\s")),
     (
         "bullet or numbered items that start with a bold label",
         _count(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+\*\*[^*\n]+\*\*"),
     ),
+    # a table is counted by its separator row (|---|---|), which has a "|"
+    ("tables", _count(r"(?m)^(?=[^\n]*\|)\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")),
     ("table rows", _count(r"(?m)^\s*\|.*\|\s*$")),
     ("fenced code blocks", lambda t: len(re.findall(r"(?m)^\s*```", t)) // 2),
     ("divider lines", _count(r"(?m)^\s*(?:-{3,}|\*{3,}|_{3,})\s*$")),

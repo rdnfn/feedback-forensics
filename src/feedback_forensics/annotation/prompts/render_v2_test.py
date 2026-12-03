@@ -86,9 +86,11 @@ def test_render():
         "- words: A 10, B 5\n"
         "- sentences in prose (rough): A 2, B 1\n"
         "- Markdown headings: A 0, B 0\n"
+        "- lines of only bold text (possible headings): A 0, B 0\n"
         "- numbered list items: A 0, B 0\n"
         "- bullet items: A 2, B 0\n"
         "- bullet or numbered items that start with a bold label: A 0, B 0\n"
+        "- tables: A 0, B 0\n"
         "- table rows: A 0, B 0\n"
         "- fenced code blocks: A 0, B 0\n"
         "- divider lines: A 0, B 0\n"
@@ -268,7 +270,10 @@ def test_annotation_with_trait_prompt(tmp_path, mock_llm_server):
     df.to_csv(tmp_path / "data.csv", index=False)
     principles = get_default_principles() + [CUSTOM_PRINCIPLE]
     output_dir = tmp_path / "out"
-    annotate_dataset(tmp_path / "data.csv", principles, MOCK_MODEL, output_dir)
+    # (41 traits: above the default of 40 per call, which would split each pair)
+    annotate_dataset(
+        tmp_path / "data.csv", principles, MOCK_MODEL, output_dir, max_principles_per_prompt=50
+    )
 
     traits = render_v2.traits_for(principles)
     assert len(server.distinct_requests) == len(df)

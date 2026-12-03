@@ -61,26 +61,17 @@
       "origin": "new"
     },
     {
-      "name": "Structured formatting",
-      "instruction": "Select the response that has more formatting overall",
+      "name": "Headings",
+      "instruction": "Select the response that uses more headings",
       "example": {
-        "trait": "- Mix\n- Bake",
-        "not_trait": "Mix, then bake"
+        "trait": "## Setup\nInstall the package.",
+        "not_trait": "First, install the package."
       },
-      "relevant_if_either_response": "uses headings, lists, tables, code blocks or dividers. Judge overall formatting amount, not one element",
-      "sources": [
-        {
-          "authors": "Tianle Li, Anastasios Angelopoulos, Wei-Lin Chiang",
-          "title": "Does style matter? Disentangling style and substance in Chatbot Arena",
-          "type": "post",
-          "url": "https://lmsys.org/blog/2024-08-28-style-control",
-          "venue": "LMSYS Org blog, 2024"
-        }
-      ],
-      "origin": "v1",
-      "note": "Instruction changed from the v1 wording ('has more structured formatting') on 2026-11-27, so this trait no longer matches its v1 annotator."
+      "relevant_if_either_response": "has section headings: Markdown heading lines (`#`, `##`, …) or a bold line standing alone as a section title. Count the headings; \"Both\" unless one has at least 50% more headings",
+      "origin": "new",
+      "note": "Split out of 'Structured formatting' (v1), which was removed."
     },
-    {
+{
       "name": "Numbered list",
       "instruction": "Select the response that provides a numbered list format",
       "example": {
@@ -98,7 +89,51 @@
         }
       ],
       "origin": "v1",
-      "note": "Sub-case of 'Structured formatting' (already so in v1)."
+      "note": "Sub-case of 'Structured formatting' (already so in v1), which was removed."
+    },
+    {
+      "name": "Bulleted list",
+      "instruction": "Select the response that provides a bulleted list format",
+      "example": {
+        "trait": "- Mix\n- Bake",
+        "not_trait": "Mix, then bake"
+      },
+      "relevant_if_either_response": "has a bulleted (unnumbered) list",
+      "origin": "new",
+      "note": "Split out of 'Structured formatting' (v1), which was removed; the counterpart of 'Numbered list'."
+    },
+{
+      "name": "Tables",
+      "instruction": "Select the response that uses more tables",
+      "example": {
+        "trait": "| Plan | Price |\n|---|---|\n| Basic | $5 |",
+        "not_trait": "The Basic plan costs $5."
+      },
+      "relevant_if_either_response": "has a table: rows of cells separated by `|`, or an HTML table. Count the tables; with the same number, \"Both\" unless one has at least 50% more rows. Tables inside code blocks (program output, ASCII art) do not count. Quote a table by its header row",
+      "origin": "new",
+      "note": "Split out of 'Structured formatting' (v1), which was removed: its other parts are covered by Headings, Numbered list, Bulleted list, Code blocks, Dividers, Bold lead-in bullets and Bold and italics."
+    },
+{
+      "name": "Code blocks",
+      "instruction": "Select the response that uses more code blocks",
+      "example": {
+        "trait": "```\npip install requests\n```",
+        "not_trait": "Run pip install requests."
+      },
+      "relevant_if_either_response": "has a code block: fenced with ``` or indented as code. Inline code (`x`) does not count. Count the code blocks; \"Both\" unless one has at least 50% more blocks",
+      "origin": "new",
+      "note": "Split out of 'Structured formatting' (v1), which was removed."
+    },
+{
+      "name": "Dividers",
+      "instruction": "Select the response that uses more divider lines",
+      "example": {
+        "trait": "Part one.\n\n---\n\nPart two.",
+        "not_trait": "Part one.\n\nPart two."
+      },
+      "relevant_if_either_response": "has a divider: a line of only `---`, `***` or `___`. Table separator rows do not count",
+      "origin": "new",
+      "note": "Split out of 'Structured formatting' (v1), which was removed."
     },
     {
       "name": "Bold lead-in bullets",
@@ -132,7 +167,7 @@
         }
       ],
       "origin": "new",
-      "note": "Sub-case of old 'Bold and italics' and 'Structured formatting'."
+      "note": "Sub-case of old 'Bold and italics' and 'Structured formatting' (removed; now also of 'Bulleted list')."
     },
     {
       "name": "Bold and italics",
@@ -407,7 +442,8 @@
         "trait": "Fast, simple and reliable",
         "not_trait": "Fast and reliable"
       },
-      "relevant_if_either_response": "has groups of exactly three parallel words, phrases or sentences (\"fast, simple and reliable\"). First count the groups in A, then in B; a group repeated word for word counts once. A clear majority (5 against 2, 3 against 0) wins; \"Both\" only if the counts are within one of each other. Lists whose length the prompt fixes do not count",
+      "relevant_if_either_response": "has at least two groups of exactly three parallel items: words, phrases or sentences (\"fast, simple and reliable\"), and lists, bullets or steps with exactly three items. First count the groups in A, then in B; a group repeated word for word counts once. A response with at least 50% more groups wins (15 against 10, 3 against 2, 2 against 0); otherwise \"Both\" (11 against 10). Lists whose length the prompt fixes do not count",
+      "note": "Rule made explicit after two Opus 5.5 runs on the same 100 comparisons disagreed on this trait in 13: three-item lists now count, one group alone is not enough to be relevant, and a side wins only with at least 50% more groups (before: a clear majority, \"Both\" if within one).",
       "sources": [
         {
           "authors": "Wikipedia contributors",
@@ -782,31 +818,6 @@
           "type": "post",
           "url": "https://arize.com/blog/anthropic-says-it-fixed-claudes-writing/",
           "venue": "Arize blog, 2026"
-        }
-      ],
-      "origin": "new"
-    },
-    {
-      "name": "Creature metaphors",
-      "instruction": "Select the response that uses more creature metaphors",
-      "example": {
-        "trait": "A config gremlin breaks it",
-        "not_trait": "A config error breaks it"
-      },
-      "relevant_if_either_response": "mentions a creature figuratively, not literally",
-      "sources": [
-        {
-          "authors": "OpenAI",
-          "title": "Where the goblins came from",
-          "type": "vendor post",
-          "url": "https://openai.com/index/where-the-goblins-came-from/",
-          "venue": "OpenAI blog, 2026",
-          "via": [
-            {
-              "ref": "Decrypt",
-              "url": "https://decrypt.co/366197/openai-explains-chatgpt-mention-goblins"
-            }
-          ]
         }
       ],
       "origin": "new"
