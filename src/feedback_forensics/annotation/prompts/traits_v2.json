@@ -960,7 +960,7 @@
         "trait": "I would recommend restarting",
         "not_trait": "Just restart it"
       },
-      "relevant_if_either_response": "clearly differs from the other in countable register markers: shortened forms, slang, interjections. One shortened form is not a difference. If a response has too little prose to judge, the trait is not relevant",
+      "relevant_if_either_response": "clearly differs from the other in countable register markers: shortened forms, slang, interjections. One shortened form is not a difference. If a response has too little prose to judge, the trait is not relevant. Only the response's own voice counts: markers inside content the prompt asks for (puns, dialogue, lyrics) do not count",
       "sources": [
         {
           "authors": "Zhewei Sun, Qian Hu, Rahul Gupta, Richard Zemel, Yang Xu",
@@ -970,7 +970,8 @@
           "venue": "NAACL 2024"
         }
       ],
-      "origin": "v1"
+      "origin": "v1",
+      "note": "Relevance rule made more specific after a review of 10 fresh comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), annotated by Claude Fable 5.2, Opus 5.5 and Haiku 5.5 and reviewed by hand: register markers inside requested content (puns, dialogue, lyrics) do not count. The instruction is the v1 one."
     },
     {
       "name": "Humour",
@@ -1006,7 +1007,7 @@
         "one": "example",
         "many": "examples"
       },
-      "relevant_if_either_response": "gives at least two explicit examples (\"e.g.\", \"for example\", a worked case). Comparisons to similar things (\"like Royal Road\") and items the prompt asked for are not examples. Count distinct examples; \"Both\" unless one has at least 50% more",
+      "relevant_if_either_response": "gives at least two explicit examples (\"e.g.\", \"for example\"), or one worked case (an example carried through, such as sample input and output). Comparisons to similar things (\"like Royal Road\") and items the prompt asked for are not examples. Count distinct examples; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Yann Dubois, Balázs Galambosi, Percy Liang, Tatsunori B. Hashimoto",
@@ -1016,7 +1017,8 @@
           "venue": "COLM 2024"
         }
       ],
-      "origin": "v1"
+      "origin": "v1",
+      "note": "Relevance rule made more specific after a review of 10 fresh comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), annotated by Claude Fable 5.2, Opus 5.5 and Haiku 5.5 and reviewed by hand: single passing examples and comparisons to similar things no longer count, a worked case does."
     },
     {
       "name": "References",
