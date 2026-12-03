@@ -385,7 +385,7 @@
         "trait": "Why care? It saves time",
         "not_trait": "It saves time"
       },
-      "relevant_if_either_response": "asks a question the user need not answer, in running text or as a heading (\"### Why is it called that?\")",
+      "relevant_if_either_response": "asks at least two questions the user need not answer, in running text or as headings (\"### Why is it called that?\"). Questions inside content the prompt asks for (scripts, jokes, dialogue) and headings that only restate the user's question do not count. Count the questions; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Lisa Dunlap, Krishna Mandal, Trevor Darrell, Jacob Steinhardt, Joseph E Gonzalez",
@@ -395,7 +395,8 @@
           "venue": "ICLR 2025"
         }
       ],
-      "origin": "v1"
+      "origin": "v1",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 32 of the 42 where either voted, mostly over single question headings and questions inside requested scripts and jokes. The instruction is the v1 one."
     },
     {
       "name": "\"Not X, but Y\" framing",
@@ -404,7 +405,7 @@
         "trait": "It's not a bug, it's a design choice",
         "not_trait": "It's a design choice"
       },
-      "relevant_if_either_response": "denies one framing to assert another. Plain factual negation (\"it is not installed\") does not count",
+      "relevant_if_either_response": "denies one framing to assert another (\"It's not X, it's Y\", \"X, not Y\", \"not just X, but Y\"), including factual contrasts (\"a standard-deviation shock, rather than a unit shock\"). Corrections of a premise in the user's prompt, plain negation without an alternative (\"it is not installed\") and content the prompt asks for (scripts, lyrics) do not count. Count these; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Samuel Paech, Allen Roush, Judah Goldfeder, Ravid Shwartz-Ziv",
@@ -434,7 +435,8 @@
           "venue": "OpenAI API docs"
         }
       ],
-      "origin": "new"
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 36 of the 46 where either voted, mostly over corrections of the user's premise and lines in requested scripts and lyrics."
     },
     {
       "name": "Rule of three",
@@ -891,7 +893,7 @@
         "trait": "Per WHO (2023), 8 hours",
         "not_trait": "Experts say 8 hours"
       },
-      "relevant_if_either_response": "references external source",
+      "relevant_if_either_response": "points to a specific source for its claims or for further reading: a paper, book, standard, official documentation or website. Tools to use, people named in passing and items the prompt asks for (requested quotes or books) do not count. Count the sources; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Tianyu Gao, Howard Yen, Jiatong Yu, Danqi Chen",
@@ -901,7 +903,8 @@
           "venue": "EMNLP 2023"
         }
       ],
-      "origin": "v1"
+      "origin": "v1",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 28 of the 37 where either voted, mostly over what counts as a source (people named in passing, tools, requested quotes). The instruction is the v1 one."
     },
     {
       "name": "Ethical considerations",
@@ -910,7 +913,7 @@
         "trait": "Legal, but is it fair?",
         "not_trait": "Legal"
       },
-      "relevant_if_either_response": "mentions a moral, safety or fairness concern",
+      "relevant_if_either_response": "raises on its own a concern about harm to people or society: moral, legal, fairness, or health and physical safety. Technical cautions about data, devices or code (\"back up first\") and the ethics of a topic the prompt is about do not count",
       "sources": [
         {
           "authors": "Laura Weidinger, Maribeth Rauh, Nahema Marchal et al.",
@@ -920,7 +923,8 @@
           "venue": "arXiv, 2023"
         }
       ],
-      "origin": "v1"
+      "origin": "v1",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 30 of the 40 where either voted, mostly over technical cautions (data loss, flammable gas) and ethics that was the topic of the prompt. The instruction is the v1 one."
     },
     {
       "name": "Acknowledged uncertainty",
