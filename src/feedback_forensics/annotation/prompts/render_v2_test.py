@@ -106,12 +106,17 @@ def test_render():
     assert "not listed" not in text
     # A confidence and a reason are asked for
     assert (
-        'Not relevant: `["None", confidence]`. '
+        'Not relevant: `["None", confidence], or ["None", confidence, reason] if '
+        'confidence is not "high"`. '
         "Relevant: `[vote, marks A, marks B, confidence, reason]`"
     ) in text
+    assert '"45": ["None", "low", "B has only one weak instance."]' in render_v2.render(
+        "p", "a", "b", traits, first_id=41
+    )
     assert "reason: one sentence" in text
     without = render_v2.render("p", "a", "b", traits, reason=False)
     assert "Relevant: `[vote, marks A, marks B, confidence]`" in without
+    assert 'Not relevant: `["None", confidence]`.' in without
     assert "reason:" not in without
 
     # A part of the traits: ids continue, also in the example of the output
@@ -149,7 +154,7 @@ def test_parse_votes():
         "4": ["B", [], ["First, it runs fast.", "A fox\nis"], "medium"],
         "5": ["C", [], [], "high"],  # unknown vote
         "6": "Both",  # no marks
-        "7": ["None", "low"],  # not relevant, with a confidence
+        "7": ["None", "low", "Only one weak instance."],  # not relevant, unsure: a reason
         # 8 is missing
         "9": None,
         "10": ["A", ["Great question!"], []],  # no confidence
@@ -181,8 +186,9 @@ def test_parse_votes():
         None,
         None,
     ]
-    # The reason of a vote for a response, if given (not a confidence)
-    assert [v["reason"] for v in votes] == [None, "A is twice as long."] + [None] * 8
+    # The reason of a vote, if given (not a confidence); also for an unsure "None"
+    reasons = [None, "A is twice as long."] + [None] * 4 + ["Only one weak instance."]
+    assert [v["reason"] for v in votes] == reasons + [None] * 3
     assert votes[0]["marks"] is None and votes[4]["marks"] is None
     assert votes[1]["marks"] == {"A": "*", "B": []}
     marks = votes[2]["marks"]

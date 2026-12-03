@@ -17,7 +17,7 @@ example) adds to 2.0, which can still be read:
   the `config` of principle annotators (2.0: one `metadata.annotation`);
 - per annotation of a principle annotator: `confidence`, `marks` (what shows the
   trait in each response, for votes for a response), `reason` (one sentence on
-  what decided such a vote), and `per_order` (the annotation for each order
+  what decided the vote; for "not applicable" only when the annotator was unsure), and `per_order` (the annotation for each order
   the responses were shown in, with position debiasing);
 - per comparison: `annotation_usage` (tokens and cost of its annotation calls,
   per config).
@@ -220,8 +220,8 @@ def _check_principle_annotation(
     reason = annotation.get("no_pref_reason")
     if reason in ("not_applicable", "invalid") and "marks" in annotation:
         problems.append(f"{where}: marks without a vote for a response")
-    if reason in ("not_applicable", "invalid") and "reason" in annotation:
-        problems.append(f"{where}: reason without a vote for a response")
+    if reason == "invalid" and "reason" in annotation:
+        problems.append(f"{where}: reason for an invalid vote")
     if "reason" in annotation and not isinstance(annotation["reason"], str):
         problems.append(f"{where}: reason must be a string")
     if "reason" in annotation and "per_order" in annotation:

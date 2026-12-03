@@ -686,6 +686,8 @@ def parse_request_response(
             votes[principle] = None
             if item["confidence"] is not None:
                 details[principle] = {"confidence": item["confidence"]}
+            if item.get("reason") is not None:
+                details.setdefault(principle, {})["reason"] = item["reason"]
         else:
             votes[principle] = values[item["vote"]]
             details[principle] = {

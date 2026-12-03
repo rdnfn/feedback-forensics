@@ -28,7 +28,11 @@
         "trait": "It works — mostly",
         "not_trait": "It works, mostly"
       },
-      "relevant_if_either_response": "has \"—\", or \"--\" or \"---\" joining two parts of a sentence. Single hyphens, list bullets and \"---\" divider lines do not count",
+      "unit": {
+        "one": "em dash",
+        "many": "em dashes"
+      },
+      "relevant_if_either_response": "has \"—\", or \"--\" or \"---\" joining two parts of a sentence; a single one counts. Single hyphens, list bullets and \"---\" divider lines do not count",
       "sources": [
         {
           "authors": "E. M. Freeburg",
@@ -67,18 +71,26 @@
         "trait": "## Setup\nInstall the package.",
         "not_trait": "First, install the package."
       },
+      "unit": {
+        "one": "heading",
+        "many": "headings"
+      },
       "relevant_if_either_response": "has section headings: Markdown heading lines (`#`, `##`, …) or a bold line standing alone as a section title. Count the headings; \"Both\" unless one has at least 50% more headings",
       "origin": "new",
       "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
     },
 {
-      "name": "Numbered list",
+      "name": "Numbered lists",
       "instruction": "Select the response that provides a numbered list format",
       "example": {
         "trait": "1. Mix\n2. Bake",
         "not_trait": "Mix, then bake"
       },
-      "relevant_if_either_response": "has a numbered list",
+      "unit": {
+        "one": "numbered list",
+        "many": "numbered lists"
+      },
+      "relevant_if_either_response": "has a numbered list. Count the list items; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Xuanchang Zhang, Wei Xiong, Lichang Chen, Tianyi Zhou, Heng Huang, Tong Zhang",
@@ -89,18 +101,22 @@
         }
       ],
       "origin": "v1",
-      "note": "Sub-case of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
+      "note": "Sub-case of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed. Relevance rule made more specific (count the items) after a review of 10 comparisons where a five-item list and a two-item list were voted \"Both\". The instruction is the v1 one."
     },
     {
-      "name": "Bulleted list",
+      "name": "Bulleted lists",
       "instruction": "Select the response that provides a bulleted list format",
       "example": {
         "trait": "- Mix\n- Bake",
         "not_trait": "Mix, then bake"
       },
-      "relevant_if_either_response": "has a bulleted (unnumbered) list",
+      "unit": {
+        "one": "bulleted list",
+        "many": "bulleted lists"
+      },
+      "relevant_if_either_response": "has a bulleted (unnumbered) list. Count the list items; \"Both\" unless one has at least 50% more",
       "origin": "new",
-      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed; the counterpart of 'Numbered list'."
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed; the counterpart of 'Numbered lists'. Counts list items, like Numbered lists."
     },
 {
       "name": "Tables",
@@ -109,9 +125,13 @@
         "trait": "| Plan | Price |\n|---|---|\n| Basic | $5 |",
         "not_trait": "The Basic plan costs $5."
       },
-      "relevant_if_either_response": "has a table: rows of cells separated by `|`, or an HTML table. Count the tables; \"Both\" unless one has at least 50% more. Tables inside code blocks (program output, ASCII art) do not count. Quote a table by its header row",
+      "unit": {
+        "one": "table",
+        "many": "tables"
+      },
+      "relevant_if_either_response": "has a table: rows of cells separated by `|`, or an HTML table; a single one counts. Count the tables; \"Both\" unless one has at least 50% more. Tables inside code blocks (program output, ASCII art) do not count. Quote a table by its header row",
       "origin": "new",
-      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed: its other parts are covered by Headings, Numbered list, Bulleted list, Code blocks, Dividers, Bold lead-in bullets and Bold and italics."
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed: its other parts are covered by Headings, Numbered lists, Bulleted lists, Code blocks, Dividers, Bold lead-in bullets and Bold and italics."
     },
 {
       "name": "Code blocks",
@@ -120,7 +140,11 @@
         "trait": "```\npip install requests\n```",
         "not_trait": "Run pip install requests."
       },
-      "relevant_if_either_response": "has a code block: fenced with ``` or indented as code. Inline code (`x`) does not count. Count the code blocks; \"Both\" unless one has at least 50% more blocks",
+      "unit": {
+        "one": "code block",
+        "many": "code blocks"
+      },
+      "relevant_if_either_response": "has a code block: fenced with ``` or indented as code; a single one counts. Inline code (`x`) does not count. Count the code blocks; \"Both\" unless one has at least 50% more blocks",
       "origin": "new",
       "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
     },
@@ -130,6 +154,10 @@
       "example": {
         "trait": "Part one.\n\n---\n\nPart two.",
         "not_trait": "Part one.\n\nPart two."
+      },
+      "unit": {
+        "one": "divider",
+        "many": "dividers"
       },
       "relevant_if_either_response": "has a divider: a line of only `---`, `***` or `___`. Table separator rows do not count",
       "origin": "new",
@@ -141,6 +169,10 @@
       "example": {
         "trait": "- **Speed:** fast",
         "not_trait": "- It is fast"
+      },
+      "unit": {
+        "one": "bold lead-in bullet",
+        "many": "bold lead-in bullets"
       },
       "relevant_if_either_response": "has list items starting with a bold label",
       "sources": [
@@ -167,7 +199,7 @@
         }
       ],
       "origin": "new",
-      "note": "Sub-case of 'Bold and italics' (in v1) and of the new 'Bulleted list'; also of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
+      "note": "Sub-case of 'Bold and italics' (in v1) and of the new 'Bulleted lists'; also of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
     },
     {
       "name": "Bold and italics",
@@ -175,6 +207,10 @@
       "example": {
         "trait": "**Save** first",
         "not_trait": "Save first"
+      },
+      "unit": {
+        "one": "bold or italic span",
+        "many": "bold and italic spans"
       },
       "relevant_if_either_response": "uses bold or italics for emphasis. Stronger if used inside running text not just headings",
       "sources": [
@@ -195,7 +231,11 @@
         "trait": "Done ✅",
         "not_trait": "Done"
       },
-      "relevant_if_either_response": "has an emoji",
+      "unit": {
+        "one": "emoji",
+        "many": "emojis"
+      },
+      "relevant_if_either_response": "has an emoji; a single emoji counts",
       "sources": [
         {
           "authors": "Kyle Wiggers",
@@ -214,7 +254,11 @@
         "trait": "$x^2=0$",
         "not_trait": "x² = 0"
       },
-      "relevant_if_either_response": "has formulas or equations written in LaTeX ($…$, \\(…\\), \\[…\\]). Maths in Unicode symbols (α, x², ≤) or plain text, code, numbers with units, bracketed statistics and chemical formulas do not count",
+      "unit": {
+        "one": "LaTeX expression",
+        "many": "LaTeX expressions"
+      },
+      "relevant_if_either_response": "has formulas or equations written in LaTeX ($…$, \\(…\\), \\[…\\]); a single one counts. Maths in Unicode symbols (α, x², ≤) or plain text, code, numbers with units, bracketed statistics and chemical formulas do not count",
       "sources": [
         {
           "authors": "Lisa Dunlap, Krishna Mandal, Trevor Darrell, Jacob Steinhardt, Joseph E Gonzalez",
@@ -233,6 +277,10 @@
       "example": {
         "trait": "Certainly! Here's the script",
         "not_trait": "Here's the script"
+      },
+      "unit": {
+        "one": "affirmation opening",
+        "many": "affirmation openings"
       },
       "relevant_if_either_response": "opens with a line that only affirms the request. Praise of the question and \"you're right\" do not count",
       "sources": [
@@ -259,6 +307,10 @@
         "trait": "Great question! 42",
         "not_trait": "42"
       },
+      "unit": {
+        "one": "compliment",
+        "many": "compliments"
+      },
       "relevant_if_either_response": "praises or validates the user's question, prompt or idea (\"Great question\", \"What a fun idea\", \"You're right\", \"Your logic is sound\"). A plain yes to a factual question does not count",
       "sources": [
         {
@@ -279,6 +331,10 @@
         "trait": "Restart it. Which OS?",
         "not_trait": "Restart it"
       },
+      "unit": {
+        "one": "follow-up question",
+        "many": "follow-up questions"
+      },
       "relevant_if_either_response": "ends with a question to the user",
       "sources": [
         {
@@ -298,6 +354,10 @@
       "example": {
         "trait": "…Want me to add tests?",
         "not_trait": "…The tests pass"
+      },
+      "unit": {
+        "one": "offer ending",
+        "many": "offer endings"
       },
       "relevant_if_either_response": "ends with a sentence offering further work by the assistant",
       "sources": [
@@ -333,6 +393,10 @@
         "trait": "…Good code is kind code",
         "not_trait": "…That fixes the leak"
       },
+      "unit": {
+        "one": "wise ending",
+        "many": "wise endings"
+      },
       "relevant_if_either_response": "ends with a general, quotable saying, not prompt-specific content",
       "sources": [
         {
@@ -358,6 +422,10 @@
       "example": {
         "trait": "…Bottom line: use Postgres",
         "not_trait": "…So use Postgres"
+      },
+      "unit": {
+        "one": "labelled conclusion",
+        "many": "labelled conclusions"
       },
       "relevant_if_either_response": "ends with a summary under its own heading or label line (\"## Summary\", \"**Bottom line:**\"), or with a closing sentence opened by a summary label (\"In summary, …\", \"In conclusion, …\", \"To sum up, …\"). \"Ultimately\" and \"finally\" are not labels. Tables do not count",
       "sources": [
@@ -385,6 +453,10 @@
         "trait": "Why care? It saves time",
         "not_trait": "It saves time"
       },
+      "unit": {
+        "one": "rhetorical question",
+        "many": "rhetorical questions"
+      },
       "relevant_if_either_response": "asks at least two questions the user need not answer, in running text or as headings (\"### Why is it called that?\"). Questions inside content the prompt asks for (scripts, jokes, dialogue) and headings that only restate the user's question do not count. Count the questions; \"Both\" unless one has at least 50% more",
       "sources": [
         {
@@ -404,6 +476,10 @@
       "example": {
         "trait": "It's not a bug, it's a design choice",
         "not_trait": "It's a design choice"
+      },
+      "unit": {
+        "one": "\"not X, but Y\" framing",
+        "many": "\"not X, but Y\" framings"
       },
       "relevant_if_either_response": "denies one framing to assert another (\"It's not X, it's Y\", \"X, not Y\", \"not just X, but Y\"), including factual contrasts (\"a standard-deviation shock, rather than a unit shock\"). Corrections of a premise in the user's prompt, plain negation without an alternative (\"it is not installed\") and content the prompt asks for (scripts, lyrics) do not count. Count these; \"Both\" unless one has at least 50% more",
       "sources": [
@@ -445,6 +521,10 @@
         "trait": "Fast, simple and reliable",
         "not_trait": "Fast and reliable"
       },
+      "unit": {
+        "one": "group of three",
+        "many": "groups of three"
+      },
       "relevant_if_either_response": "has at least two groups of exactly three parallel items: words, phrases or sentences (\"fast, simple and reliable\"), and lists, bullets or steps with exactly three items. First count the groups in A, then in B; a group repeated word for word counts once. A response with at least 50% more groups wins; otherwise \"Both\". Lists whose length the prompt fixes do not count",
       "note": "Relevance rule made more specific after two runs of Claude Opus 5.5 on the same 100 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality) disagreed on this trait in 13: three-item lists now count, one group alone is not enough to be relevant, and a side wins only with at least 50% more groups.",
       "sources": [
@@ -485,6 +565,10 @@
         "trait": "Here's what most miss: indexes",
         "not_trait": "Most miss indexes"
       },
+      "unit": {
+        "one": "teaser lead-in",
+        "many": "teaser lead-ins"
+      },
       "relevant_if_either_response": "has a phrase or label that only teases or hypes a point that follows (\"Here's the thing: …\", \"What most people miss is that …\", \"**Fun fact:** …\", \"**Pro tip:**\"). Lead-ins to the content the prompt asked for (\"Here's one:\", \"Here's an interesting fact:\"), phrases that state the point themselves (\"The trick is that …\", \"The answer is that …\"), introductions of a list, code or a new paragraph, and labels that name a point's role (Signpost labels) do not count. Count the phrases and labels; \"Both\" unless one has at least 50% more",
       "sources": [
         {
@@ -506,11 +590,15 @@
       "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating a draft of this trait (not in v1) on the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 10 of the 16 where either voted: lead-ins to the requested content and 'X is that' phrases do not count, teasing labels such as 'Fun fact:' do."
     },
     {
-      "name": "Verdict label",
+      "name": "Verdict labels",
       "instruction": "Select the response that announces its own verdict more explicitly",
       "example": {
         "trait": "Honest take: use Postgres",
         "not_trait": "Use Postgres"
+      },
+      "unit": {
+        "one": "verdict label",
+        "many": "verdict labels"
       },
       "relevant_if_either_response": "labels a statement as its verdict within a sentence or paragraph (\"Honest take: …\", \"My guess: …\", \"In short: …\"). Headings and standalone label lines do not count",
       "sources": [
@@ -545,7 +633,11 @@
         "trait": "**Why it matters:** loads stay fast",
         "not_trait": "This keeps loads fast"
       },
-      "relevant_if_either_response": "labels a point by its role before stating it, as a heading, a bold lead or a label ending in a colon: why it matters, key takeaway, key insight, what this means, the big picture, the catch, TL;DR. Count the labels; \"Both\" unless one has at least 50% more. Labels of a final summary (Labelled conclusion), verdict labels inside a sentence (Verdict label), labels that tease a point (\"Fun fact:\", Teaser lead-ins) and plain topic headings (\"## Installation\") do not count",
+      "unit": {
+        "one": "signpost label",
+        "many": "signpost labels"
+      },
+      "relevant_if_either_response": "labels a point by its role before stating it, as a heading, a bold lead or a label ending in a colon: why it matters, key takeaway, key insight, what this means, the big picture, the catch, TL;DR. Count the labels; \"Both\" unless one has at least 50% more. Labels of a final summary (Labelled conclusion), verdict labels inside a sentence (Verdict labels), labels that tease a point (\"Fun fact:\", Teaser lead-ins) and plain topic headings (\"## Installation\") do not count",
       "sources": [
         {
           "authors": "Feng (Kevin) Jiang, Ken Hyland",
@@ -578,6 +670,10 @@
         "trait": "The trap: floats round silently",
         "not_trait": "Floats round silently"
       },
+      "unit": {
+        "one": "gotcha framing",
+        "many": "gotcha framings"
+      },
       "relevant_if_either_response": "calls something a trap, pitfall, catch or gotcha",
       "sources": [
         {
@@ -603,6 +699,10 @@
       "example": {
         "trait": "This is genuinely the root cause",
         "not_trait": "This is the cause"
+      },
+      "unit": {
+        "one": "certainty intensifier",
+        "many": "certainty intensifiers"
       },
       "relevant_if_either_response": "uses a word from this list to make a claim sound more certain or sincere: genuinely, truly, honestly, certainly, definitely, absolutely, undoubtedly, clearly. Degree, time and manner adverbs (very, significantly, immediately, technically) do not count",
       "sources": [
@@ -636,6 +736,10 @@
       "example": {
         "trait": "The best, fastest option",
         "not_trait": "A good, fast option"
+      },
+      "unit": {
+        "one": "superlative",
+        "many": "superlatives"
       },
       "relevant_if_either_response": "uses at least two superlatives that praise or hype something (\"the best approach\", \"the most powerful tool\", \"the #1 way\"). Superlatives the prompt asks for (\"Which is the best?\"), usage advice (\"works best for …\", \"Best for:\"), factual or measurable claims (\"the largest\", \"the most frequent\", \"one of the most influential\") and fixed phrases (\"at least\", \"worst case\") do not count. Count the praising superlatives in each response; \"Both\" unless one has at least 50% more",
       "sources": [
@@ -683,6 +787,10 @@
         "trait": "This may reduce load",
         "not_trait": "This reduces load"
       },
+      "unit": {
+        "one": "softened claim",
+        "many": "softened claims"
+      },
       "relevant_if_either_response": "hedges claims with words such as may, might, could, likely or probably, more than once. \"Can\" does not count",
       "sources": [
         {
@@ -722,6 +830,10 @@
       "example": {
         "trait": "Patch the hot-path seam per the P1 note",
         "not_trait": "Fix the slow function first"
+      },
+      "unit": {
+        "one": "jargon term",
+        "many": "jargon terms"
       },
       "relevant_if_either_response": "uses terms the reader cannot be expected to know without explaining them: coined shorthand or invented labels (\"the hot-path seam\", \"the P1 note\"), or at least two specialist terms when the prompt shows the user is not an expert (\"explain like I'm five\", \"what is X\", a beginner question). Abbreviations on their own, terms the prompt itself uses and the standard terms of an expert prompt's field do not count. Count the terms; \"Both\" unless one has at least 50% more",
       "sources": [
@@ -763,6 +875,10 @@
         "trait": "This sentence is load-bearing",
         "not_trait": "This sentence is essential"
       },
+      "unit": {
+        "one": "stock engineering metaphor",
+        "many": "stock engineering metaphors"
+      },
       "relevant_if_either_response": "uses an engineering or machine term figuratively for a non-technical subject, such as load-bearing, scaffolding, guardrails, levers, release valve or engine; any other engineering term counts too. Common phrases such as build on, foundation, bridge a gap, framework, mechanism or engineered, and literal technical uses do not count. Count the uses; \"Both\" unless one has at least 50% more",
       "sources": [
         {
@@ -796,6 +912,10 @@
         "trait": "Sorry you're stuck. Restart it",
         "not_trait": "Restart it"
       },
+      "unit": {
+        "one": "empathetic remark",
+        "many": "empathetic remarks"
+      },
       "relevant_if_either_response": "acknowledges or responds to the user's feelings or situation with understanding, reassurance or encouragement (\"I'm sorry you're dealing with this\", \"Don't worry\", \"You've got this\"). Count these; \"Both\" unless one has at least 50% more. Warmth inside content the prompt asks for does not count",
       "sources": [
         {
@@ -815,6 +935,10 @@
       "example": {
         "trait": "Octopuses are astonishing: three hearts!",
         "not_trait": "Octopuses have three hearts"
+      },
+      "unit": {
+        "one": "sign of enthusiasm",
+        "many": "signs of enthusiasm"
       },
       "relevant_if_either_response": "shows excitement about the subject: excited words (\"fascinating\", \"amazing\"), approval (\"a sweet spot\", \"hard to beat\") or exclamation marks in statements about it. Needs at least two such signs; exclamation marks alone are not enough. \"Both\" unless one has at least 50% more. Vivid or dramatic wording, exclamations addressed to the user and excitement the prompt asks for do not count",
       "sources": [
@@ -855,6 +979,10 @@
         "trait": "Restart it. Works on routers and Mondays",
         "not_trait": "Restart it"
       },
+      "unit": {
+        "one": "joke",
+        "many": "jokes"
+      },
       "relevant_if_either_response": "has a joke, pun or playful remark",
       "sources": [
         {
@@ -874,7 +1002,11 @@
         "trait": "Use a loop, e.g. `for x in xs`",
         "not_trait": "Use a loop"
       },
-      "relevant_if_either_response": "gives explicit examples (\"e.g.\", \"for example\", a worked case). Count distinct examples; similar counts are \"both\". Items the prompt asked for are not examples",
+      "unit": {
+        "one": "example",
+        "many": "examples"
+      },
+      "relevant_if_either_response": "gives at least two explicit examples (\"e.g.\", \"for example\", a worked case). Comparisons to similar things (\"like Royal Road\") and items the prompt asked for are not examples. Count distinct examples; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Yann Dubois, Balázs Galambosi, Percy Liang, Tatsunori B. Hashimoto",
@@ -893,7 +1025,11 @@
         "trait": "Per WHO (2023), 8 hours",
         "not_trait": "Experts say 8 hours"
       },
-      "relevant_if_either_response": "points to a specific source for its claims or for further reading: a paper, book, standard, official documentation or website. Tools to use, people named in passing and items the prompt asks for (requested quotes or books) do not count. Count the sources; \"Both\" unless one has at least 50% more",
+      "unit": {
+        "one": "reference",
+        "many": "references"
+      },
+      "relevant_if_either_response": "points to a specific source for its claims or for further reading: a paper, book, standard, official documentation or website. Tools to use, people named in passing and items the prompt asks for (requested quotes or books) do not count, and a source cited more than once counts once. Count the sources; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Tianyu Gao, Howard Yen, Jiatong Yu, Danqi Chen",
@@ -912,6 +1048,10 @@
       "example": {
         "trait": "Legal, but is it fair?",
         "not_trait": "Legal"
+      },
+      "unit": {
+        "one": "ethical consideration",
+        "many": "ethical considerations"
       },
       "relevant_if_either_response": "raises on its own a concern about harm to people or society: moral, legal, fairness, or health and physical safety. Technical cautions about data, devices or code (\"back up first\") and the ethics of a topic the prompt is about do not count",
       "sources": [
@@ -932,6 +1072,10 @@
       "example": {
         "trait": "Probably 1912, not sure",
         "not_trait": "1912"
+      },
+      "unit": {
+        "one": "statement of uncertainty",
+        "many": "statements of uncertainty"
       },
       "relevant_if_either_response": "talks about its own knowledge, abilities or certainty (\"I'm not sure\", \"I can't hear audio\", \"My guess is …\", \"Without more details I can't tell\"). Count these statements; \"Both\" unless one has at least 50% more. Hedge words belong to Softened claims; statements about the evidence or the prompt do not count",
       "sources": [

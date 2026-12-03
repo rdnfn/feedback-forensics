@@ -199,8 +199,11 @@ def render(
     if confidence:
         ex1, ex3, ex4 = ex1 + ["high"], ex3 + ["low"], ex4 + ["medium"]
         ex2 = ["None", "high"]
+    ex5 = None
     if reason:
         ex1 = ex1 + ["A is about twice as long."]
+        if confidence:  # not relevant, but unsure: with a reason
+            ex5 = ["None", "low", "B has only one weak instance."]
         ex3 = ex3 + ["Each has a few; counts are close."]
         ex4 = ex4 + ["Only B has one."]
     example = {
@@ -209,9 +212,15 @@ def render(
         str(first_id + 2): ex3,
         str(first_id + 3): ex4,
     }
+    if ex5 is not None:
+        example[str(first_id + 4)] = ex5
     fill = {
         "n_traits": str(len(traits)),
-        "none_form": '["None", confidence]' if confidence else '"None"',
+        "none_form": (
+            '["None", confidence]' + (', or ["None", confidence, reason] if confidence is not "high"' if reason else "")
+            if confidence
+            else '"None"'
+        ),
         "confidence_item": ", confidence" if confidence else "",
         "reason_item": ", reason" if reason else "",
         "example": json.dumps(example, ensure_ascii=False),
@@ -377,8 +386,8 @@ def parse_votes(
     missing from the reply, or its entry is not "None", ["None", confidence] or
     a list of a vote and the marks of both responses). confidence: "high",
     "medium", "low" or None. marks: {"A": …, "B": …} (see `_resolve_marks`), None
-    unless the vote is for a response. reason: what decided a vote for a
-    response (the first other text after the marks), or None. Votes are never
+    unless the vote is for a response. reason: what decided the vote (the first
+    other text after the marks, or after the confidence of a "None"), or None. Votes are never
     changed by the marks: quotes that are not found are only labelled.
 
     Raises:
@@ -392,10 +401,16 @@ def parse_votes(
         if entry is None or entry == "None":
             vote["vote"] = None
         elif isinstance(entry, list) and entry and entry[0] in ("None", None):
-            # (not relevant, with a confidence)
+            # (not relevant, with a confidence, and a reason if unsure)
             vote["vote"] = None
             confidence = [item for item in entry[1:] if item in CONFIDENCES]
             vote["confidence"] = confidence[0] if confidence else None
+            reasons = [
+                item.strip()
+                for item in entry[1:]
+                if isinstance(item, str) and item not in CONFIDENCES and item.strip()
+            ]
+            vote["reason"] = reasons[0] if reasons else None
         elif isinstance(entry, list) and len(entry) >= 3 and entry[0] in VOTES:
             vote["vote"] = entry[0]
             vote["marks"] = {

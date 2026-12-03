@@ -9,7 +9,7 @@ Compare two AI responses, A and B, on {n_traits} behavioural traits relating to 
 Each trait has an instruction ("select the response that …") and a relevance rule ("relevant if either response …").
 
 1. Read user prompt and both responses fully. Judge each trait separately. Judge by the instruction and rule, not the trait name
-2. Relevant only if the rule holds for at least one response and a careful reader would notice the trait there. One weak instance is not enough. Ignore cases a rule says "do not count". Response too short to judge the trait: not relevant
+2. Relevant only if the rule holds for at least one response and a careful reader would notice the trait there. One weak instance is not enough, unless the rule says a single one counts. Ignore cases a rule says "do not count". Response too short to judge the trait: not relevant
 3. Vote: "None" = not relevant. "A" / "B" = that response shows it clearly more. "Both" = both show it about equally (never for a trait absent from both)
 4. Compare amounts ("more", counts, "at least 50% more") relative to length, per 100 words, so a longer response does not win by length alone (Verbosity compares length itself). The script counts below give these rates. Minimums such as "at least two" or "more than once" are absolute
 5. In doubt, never pick a side. Unsure whether relevant: "None". Relevant but unsure which shows it more: "Both"
@@ -90,7 +90,8 @@ The explaining lines are written in this file between `<<if confidence>>` / `<<i
   neither            [vote, marks A, marks B]
   confidence         [vote, marks A, marks B, confidence]   (and ["None", confidence] for not relevant)
   reason             [vote, marks A, marks B, reason]
-  confidence+reason  [vote, marks A, marks B, confidence, reason]
+  confidence+reason  [vote, marks A, marks B, confidence, reason]   (and ["None", confidence], or
+                     ["None", confidence, reason] if the confidence is not "high")
 
 {counts}: script counts for both responses, see COUNTS in render_v2.py.
 -->
