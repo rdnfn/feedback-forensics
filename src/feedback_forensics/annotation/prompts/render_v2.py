@@ -84,13 +84,29 @@ COUNTS = [
 ]
 
 
+# counts shown without a rate per 100 words (they are the length itself)
+_NO_RATE = ("words", "sentences in prose (rough)")
+
+
+def _with_rate(n: int, text: str) -> str:
+    words = len(text.split())
+    if n == 0 or words == 0:
+        return str(n)
+    return f"{n} ({100 * n / words:.1f} per 100 words)"
+
+
 def counts(response_a: str, response_b: str) -> str:
     """The script counts of both responses. All counts are listed, also those
-    that are 0 in both: the annotator then knows what was counted."""
-    return "\n".join(
-        f"- {name}: A {count(response_a)}, B {count(response_b)}"
-        for name, count in COUNTS
-    )
+    that are 0 in both: the annotator then knows what was counted. Counts other
+    than the length are also given per 100 words, so that responses of different
+    length can be compared."""
+    lines = []
+    for name, count in COUNTS:
+        a, b = count(response_a), count(response_b)
+        if name not in _NO_RATE:
+            a, b = _with_rate(a, response_a), _with_rate(b, response_b)
+        lines.append(f"- {name}: A {a}, B {b}")
+    return "\n".join(lines)
 
 
 def traits_for(principles: list[str]) -> list[dict]:

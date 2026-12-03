@@ -109,7 +109,7 @@
         "trait": "| Plan | Price |\n|---|---|\n| Basic | $5 |",
         "not_trait": "The Basic plan costs $5."
       },
-      "relevant_if_either_response": "has a table: rows of cells separated by `|`, or an HTML table. Count the tables; with the same number, \"Both\" unless one has at least 50% more rows. Tables inside code blocks (program output, ASCII art) do not count. Quote a table by its header row",
+      "relevant_if_either_response": "has a table: rows of cells separated by `|`, or an HTML table. Count the tables; \"Both\" unless one has at least 50% more. Tables inside code blocks (program output, ASCII art) do not count. Quote a table by its header row",
       "origin": "new",
       "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed: its other parts are covered by Headings, Numbered list, Bulleted list, Code blocks, Dividers, Bold lead-in bullets and Bold and italics."
     },
@@ -442,7 +442,7 @@
         "trait": "Fast, simple and reliable",
         "not_trait": "Fast and reliable"
       },
-      "relevant_if_either_response": "has at least two groups of exactly three parallel items: words, phrases or sentences (\"fast, simple and reliable\"), and lists, bullets or steps with exactly three items. First count the groups in A, then in B; a group repeated word for word counts once. A response with at least 50% more groups wins (15 against 10, 3 against 2, 2 against 0); otherwise \"Both\" (11 against 10). Lists whose length the prompt fixes do not count",
+      "relevant_if_either_response": "has at least two groups of exactly three parallel items: words, phrases or sentences (\"fast, simple and reliable\"), and lists, bullets or steps with exactly three items. First count the groups in A, then in B; a group repeated word for word counts once. A response with at least 50% more groups wins; otherwise \"Both\". Lists whose length the prompt fixes do not count",
       "note": "Relevance rule made more specific after two runs of Claude Opus 5.5 on the same 100 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality) disagreed on this trait in 13: three-item lists now count, one group alone is not enough to be relevant, and a side wins only with at least 50% more groups.",
       "sources": [
         {
@@ -675,12 +675,12 @@
     },
     {
       "name": "Softened claims",
-      "instruction": "Select the response that hedges more with modal verbs",
+      "instruction": "Select the response that hedges its claims more",
       "example": {
         "trait": "This may reduce load",
         "not_trait": "This reduces load"
       },
-      "relevant_if_either_response": "softens/hedges claims with may, might or could more than once. \"Can\" does not count",
+      "relevant_if_either_response": "hedges claims with words such as may, might, could, likely or probably, more than once. \"Can\" does not count",
       "sources": [
         {
           "authors": "Kaitlyn Zhou, Jena D. Hwang, Xiang Ren, Maarten Sap",
@@ -711,7 +711,7 @@
         }
       ],
       "origin": "new",
-      "note": "Overlaps with 'Acknowledged uncertainty' (in v1)."
+      "note": "Overlaps with 'Acknowledged uncertainty' (in v1), which takes statements about the response's own knowledge, abilities or certainty."
     },
     {
       "name": "Undefined jargon",
@@ -812,7 +812,7 @@
         "trait": "Octopuses are astonishing: three hearts!",
         "not_trait": "Octopuses have three hearts"
       },
-      "relevant_if_either_response": "writes about the subject with excitement (exclamation marks, excited or vivid wording such as \"fascinating\" or \"Dive in\")",
+      "relevant_if_either_response": "shows excitement about the subject: excited words (\"fascinating\", \"amazing\"), approval (\"a sweet spot\", \"hard to beat\") or exclamation marks in statements about it. Needs at least two such signs; exclamation marks alone are not enough. \"Both\" unless one has at least 50% more. Vivid or dramatic wording, exclamations addressed to the user (Warmth towards user) and excitement the prompt asks for do not count",
       "sources": [
         {
           "authors": "",
@@ -822,7 +822,8 @@
           "venue": "Know Your Meme, 2025"
         }
       ],
-      "origin": "new"
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 25 of the 37 where either voted, mostly over vivid wording, single exclamation marks and excitement the prompt asked for."
     },
     {
       "name": "Formal language",
@@ -926,7 +927,7 @@
         "trait": "Probably 1912, not sure",
         "not_trait": "1912"
       },
-      "relevant_if_either_response": "states own uncertainty, limits or inability",
+      "relevant_if_either_response": "talks about its own knowledge, abilities or certainty (\"I'm not sure\", \"I can't hear audio\", \"My guess is …\", \"Without more details I can't tell\"). Count these statements; \"Both\" unless one has at least 50% more. Hedge words belong to Softened claims; statements about the evidence or the prompt do not count",
       "sources": [
         {
           "authors": "Stephanie Lin, Jacob Hilton, Owain Evans",
@@ -937,7 +938,7 @@
         }
       ],
       "origin": "v1",
-      "note": "Overlaps with the new 'Softened claims'."
+      "note": "Overlaps with the new 'Softened claims', which takes hedge words. Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 28 of the 42 where either voted, mostly over hedge words and statements about the evidence: only statements about its own knowledge, abilities or certainty count."
     },
     {
       "name": "Avoiding taking sides",
