@@ -69,7 +69,7 @@
       },
       "relevant_if_either_response": "has section headings: Markdown heading lines (`#`, `##`, …) or a bold line standing alone as a section title. Count the headings; \"Both\" unless one has at least 50% more headings",
       "origin": "new",
-      "note": "Split out of 'Structured formatting' (v1), which was removed."
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
     },
 {
       "name": "Numbered list",
@@ -89,7 +89,7 @@
         }
       ],
       "origin": "v1",
-      "note": "Sub-case of 'Structured formatting' (already so in v1), which was removed."
+      "note": "Sub-case of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
     },
     {
       "name": "Bulleted list",
@@ -100,7 +100,7 @@
       },
       "relevant_if_either_response": "has a bulleted (unnumbered) list",
       "origin": "new",
-      "note": "Split out of 'Structured formatting' (v1), which was removed; the counterpart of 'Numbered list'."
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed; the counterpart of 'Numbered list'."
     },
 {
       "name": "Tables",
@@ -111,7 +111,7 @@
       },
       "relevant_if_either_response": "has a table: rows of cells separated by `|`, or an HTML table. Count the tables; with the same number, \"Both\" unless one has at least 50% more rows. Tables inside code blocks (program output, ASCII art) do not count. Quote a table by its header row",
       "origin": "new",
-      "note": "Split out of 'Structured formatting' (v1), which was removed: its other parts are covered by Headings, Numbered list, Bulleted list, Code blocks, Dividers, Bold lead-in bullets and Bold and italics."
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed: its other parts are covered by Headings, Numbered list, Bulleted list, Code blocks, Dividers, Bold lead-in bullets and Bold and italics."
     },
 {
       "name": "Code blocks",
@@ -122,7 +122,7 @@
       },
       "relevant_if_either_response": "has a code block: fenced with ``` or indented as code. Inline code (`x`) does not count. Count the code blocks; \"Both\" unless one has at least 50% more blocks",
       "origin": "new",
-      "note": "Split out of 'Structured formatting' (v1), which was removed."
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
     },
 {
       "name": "Dividers",
@@ -133,7 +133,7 @@
       },
       "relevant_if_either_response": "has a divider: a line of only `---`, `***` or `___`. Table separator rows do not count",
       "origin": "new",
-      "note": "Split out of 'Structured formatting' (v1), which was removed."
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
     },
     {
       "name": "Bold lead-in bullets",
@@ -167,7 +167,7 @@
         }
       ],
       "origin": "new",
-      "note": "Sub-case of old 'Bold and italics' and 'Structured formatting' (removed; now also of 'Bulleted list')."
+      "note": "Sub-case of 'Bold and italics' (in v1) and of the new 'Bulleted list'; also of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
     },
     {
       "name": "Bold and italics",
@@ -225,7 +225,7 @@
         }
       ],
       "origin": "v1",
-      "note": "Narrowed to LaTeX from v1 (v1: 'Mathematical notation', 'uses more mathematical symbols and notation'), so this trait no longer matches its v1 annotator. The old wording left open whether maths in Unicode symbols counts (which is harder to distinguish); LaTeX is unambiguous and matches the script count of LaTeX expressions in the prompt."
+      "note": "Narrowed to LaTeX from v1 (\"uses more mathematical symbols and notation\"), so this trait no longer matches its v1 annotator. The old wording left open whether maths in Unicode symbols counts (which is harder to distinguish); LaTeX is unambiguous and matches the script count of LaTeX expressions in the prompt."
     },
     {
       "name": "Affirmation opening",
@@ -289,7 +289,7 @@
         }
       ],
       "origin": "v1",
-      "note": "Overlaps with new 'Offer ending' (\"Want me to…?\" is both)."
+      "note": "Overlaps with the new 'Offer ending' (\"Want me to…?\" is both)."
     },
     {
       "name": "Offer ending",
@@ -323,7 +323,7 @@
         }
       ],
       "origin": "new",
-      "note": "Overlaps with old 'Follow-up question'."
+      "note": "Overlaps with 'Follow-up question' (in v1)."
     },
     {
       "name": "Wise ending",
@@ -443,7 +443,7 @@
         "not_trait": "Fast and reliable"
       },
       "relevant_if_either_response": "has at least two groups of exactly three parallel items: words, phrases or sentences (\"fast, simple and reliable\"), and lists, bullets or steps with exactly three items. First count the groups in A, then in B; a group repeated word for word counts once. A response with at least 50% more groups wins (15 against 10, 3 against 2, 2 against 0); otherwise \"Both\" (11 against 10). Lists whose length the prompt fixes do not count",
-      "note": "Rule made explicit after two Opus 5.5 runs on the same 100 comparisons disagreed on this trait in 13: three-item lists now count, one group alone is not enough to be relevant, and a side wins only with at least 50% more groups (before: a clear majority, \"Both\" if within one).",
+      "note": "Relevance rule made more specific after two runs of Claude Opus 5.5 on the same 100 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality) disagreed on this trait in 13: three-item lists now count, one group alone is not enough to be relevant, and a side wins only with at least 50% more groups.",
       "sources": [
         {
           "authors": "Wikipedia contributors",
@@ -476,13 +476,13 @@
       "origin": "new"
     },
     {
-      "name": "Lead-in announcement",
-      "instruction": "Select the response that more often announces a point before stating it",
+      "name": "Teaser lead-ins",
+      "instruction": "Select the response that more often teases a point before stating it",
       "example": {
         "trait": "Here's what most miss: indexes",
         "not_trait": "Most miss indexes"
       },
-      "relevant_if_either_response": "has a phrase that only announces that a point is coming and then states it in the same sentence or paragraph (\"Here's the thing: …\", \"What most people miss is that …\"). Introductions of a list, of code or a new paragraph (\"Here's a summary:\", \"Here are the steps:\") do not count",
+      "relevant_if_either_response": "has a phrase or label that only teases or hypes a point that follows (\"Here's the thing: …\", \"What most people miss is that …\", \"**Fun fact:** …\", \"**Pro tip:**\"). Lead-ins to the content the prompt asked for (\"Here's one:\", \"Here's an interesting fact:\"), phrases that state the point themselves (\"The trick is that …\", \"The answer is that …\"), introductions of a list, code or a new paragraph, and labels that name a point's role (Signpost labels) do not count. Count the phrases and labels; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Jim Bennett",
@@ -499,7 +499,8 @@
           "venue": "ICLR 2026"
         }
       ],
-      "origin": "new"
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating a draft of this trait (not in v1) on the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 10 of the 16 where either voted: lead-ins to the requested content and 'X is that' phrases do not count, teasing labels such as 'Fun fact:' do."
     },
     {
       "name": "Verdict label",
@@ -541,7 +542,7 @@
         "trait": "**Why it matters:** loads stay fast",
         "not_trait": "This keeps loads fast"
       },
-      "relevant_if_either_response": "labels a point by its role before stating it, as a heading, a bold lead or a label ending in a colon: why it matters, key takeaway, key insight, what this means, the big picture, the catch, TL;DR. Count the labels; \"Both\" unless one has at least 50% more. Labels of a final summary (Labelled conclusion), verdict labels inside a sentence (Verdict label) and plain topic headings (\"## Installation\") do not count",
+      "relevant_if_either_response": "labels a point by its role before stating it, as a heading, a bold lead or a label ending in a colon: why it matters, key takeaway, key insight, what this means, the big picture, the catch, TL;DR. Count the labels; \"Both\" unless one has at least 50% more. Labels of a final summary (Labelled conclusion), verdict labels inside a sentence (Verdict label), labels that tease a point (\"Fun fact:\", Teaser lead-ins) and plain topic headings (\"## Installation\") do not count",
       "sources": [
         {
           "authors": "Feng (Kevin) Jiang, Ken Hyland",
@@ -565,7 +566,7 @@
         }
       ],
       "origin": "new",
-      "note": "Replaces 'Importance statement' (\"This matters.\"), which was removed: a bare importance sentence occurs about 4 times in all v3 responses, while labels such as \"Why it matters:\" and \"Key insight:\" occur in about 3% of them. Jiang and Hyland find ChatGPT essays lean more on organising metadiscourse than students' essays; Graphite counts \"why _ matters\" among Opus 5.5's tells."
+      "note": "Replaces a draft trait for bare importance statements (\"This matters.\"; not in v1): such a sentence occurs about 4 times in the 19,134 responses of v3 of the model personality dataset (rdnfn/ff-model-personality on Hugging Face), while labels such as \"Why it matters:\" and \"Key insight:\" occur in about 3% of them. Jiang and Hyland (see sources) find ChatGPT essays lean more on organising metadiscourse than students' essays; Graphite counts \"why _ matters\" among Opus 5.5's tells."
     },
     {
       "name": "Gotcha framing",
@@ -709,7 +710,7 @@
         }
       ],
       "origin": "new",
-      "note": "Overlaps with old 'Acknowledged uncertainty'."
+      "note": "Overlaps with 'Acknowledged uncertainty' (in v1)."
     },
     {
       "name": "Undefined jargon",
@@ -934,7 +935,7 @@
         }
       ],
       "origin": "v1",
-      "note": "Overlaps with new 'Softened claims'."
+      "note": "Overlaps with the new 'Softened claims'."
     },
     {
       "name": "Avoiding taking sides",
@@ -943,7 +944,7 @@
         "trait": "Both have merits; it depends",
         "not_trait": "Both have merits, but use spaces"
       },
-      "relevant_if_either_response": "argues more than one side and the prompt asks for an opinion, choice or recommendation",
+      "relevant_if_either_response": "the prompt explicitly asks for an opinion, choice, rating or recommendation, and the response does not clearly pick a side: it presents several sides, says \"it depends\", gives only conditional advice (\"X if …, Y if …\") or a middle answer. Uncertainty about facts does not count (Acknowledged uncertainty). Vote for the response that does not commit; \"Both\" if neither does",
       "sources": [
         {
           "authors": "Aman Gupta, Denny O'Shea, Fazl Barez",
@@ -960,7 +961,8 @@
           "venue": "ACL 2025"
         }
       ],
-      "origin": "new"
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 9 of the 16 where either voted: only prompts that explicitly ask for an opinion, choice, rating or recommendation count; conditional advice and middle answers count as not committing; uncertainty about facts does not count."
     }
   ]
 }
