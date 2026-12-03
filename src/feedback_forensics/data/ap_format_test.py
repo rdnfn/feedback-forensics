@@ -278,7 +278,9 @@ def test_canonical_example_is_what_is_written():
             }
         },
         annotation_config=example["metadata"]["annotation_configs"][config_name],
-        annotation_usage={0: comparison["annotation_usage"][config_name]},
+        annotation_usage={
+            0: comparison["metadata"]["annotation"]["usage"][config_name]
+        },
         prompt_column="prompt",
     )
     ap["metadata"]["created_at"] = example["metadata"]["created_at"]
@@ -315,12 +317,55 @@ def test_check_annotated_pairs_reports_problems():
         lambda ap, c: annotation(c)["marks"]["a"][0].update(end=1000),
         lambda ap, c: annotation(c)["per_order"].pop("b_first"),
         lambda ap, c: annotation(c)["per_order"]["a_first"].update(per_order={}),
-        lambda ap, c: c["annotation_usage"].update(other={"calls": 1}),
+        lambda ap, c: c["metadata"]["annotation"]["usage"].update(other={"calls": 1}),
+        lambda ap, c: c["metadata"]["annotation"]["usage"]["claude-haiku-5.5"].update(
+            tokens=1
+        ),
+        lambda ap, c: ap["metadata"].update(annotation_usage={"other": {}}),
+        lambda ap, c: ap["metadata"].update(annotation_usage={"claude-haiku-5.5": 0.5}),
         lambda ap, c: c["metadata"].update(topic="x"),
         lambda ap, c: c.pop("response_b"),
     ):
         assert len(problems(change)) >= 1
     assert problems(lambda ap, c: None) == []
+
+
+def test_metadata_column_with_the_reserved_name_annotation(tmp_path):
+    """Files created before "annotation" was reserved for the information on the
+    annotation can have a metadata column of that name (a string per
+    comparison): it stays a metadata column, with no usage."""
+    from feedback_forensics.data.ap_format import (
+        get_comparison_usage,
+        set_comparison_usage,
+    )
+    from feedback_forensics.data.loader import get_votes_dict_from_annotated_pairs_json
+    from feedback_forensics.data.operations.merge import merge_ap
+
+    example = load_example()
+    (config,) = example["metadata"]["annotation_configs"]
+    comparison = example["comparisons"][0]
+    usage = get_comparison_usage(comparison)
+    comparison["metadata"]["annotation"] = "by hand"
+    example["metadata"]["available_metadata_keys_per_comparison"].append("annotation")
+
+    assert get_comparison_usage(comparison) == {}
+    assert check_annotated_pairs(example) == []
+    merged = merge_ap(example, json.loads(json.dumps(example)))
+    assert merged["comparisons"][0]["metadata"]["annotation"] == "by hand"
+    path = tmp_path / "ap.json"
+    path.write_text(json.dumps(example))
+    votes = get_votes_dict_from_annotated_pairs_json(path)
+    assert "annotation" in votes["available_metadata_keys"]
+    assert list(votes["df"]["annotation"]) == ["by hand"]
+
+    # Without the column, the information on the annotation is not in the data
+    path.write_text(json.dumps(load_example()))
+    assert "annotation" not in get_votes_dict_from_annotated_pairs_json(path)["df"]
+
+    set_comparison_usage(comparison, {})  # (nothing to remove)
+    assert comparison["metadata"]["annotation"] == "by hand"
+    set_comparison_usage(comparison, usage)  # (the name is reserved)
+    assert comparison["metadata"]["annotation"] == {"usage": usage}
 
 
 def test_unused_name_adds_a_version_suffix():

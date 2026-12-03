@@ -150,17 +150,18 @@ def test_rerun_with_same_settings_reuses_annotations(
         "reasoning_effort": None,
     }
 
-    # API usage of each annotation file (both orders per comparison) and in total
-    usage_per_file = combined["metadata"]["annotation_usage_per_file"]
-    assert list(usage_per_file) == [
-        "openrouter_mock_model-x_ap.json",
-        "openrouter_mock_model-y_ap.json",
-    ]
-    for name, usage in usage_per_file.items():
-        assert usage["num_calls"] == 2 * len(PROMPTS)
+    # API usage of each annotation file (both orders per comparison) and in
+    # total, under the name of the annotation config
+    (config,) = combined["metadata"]["annotation_configs"]
+    for name in ("openrouter_mock_model-x_ap.json", "openrouter_mock_model-y_ap.json"):
         file_ap = load_ap(tmp_path / "annotations" / name)
-        assert file_ap["metadata"]["annotation_usage"] == usage
-    usage = combined["metadata"]["annotation_usage"]
+        assert list(file_ap["metadata"]["annotation_usage"]) == [config]
+        assert file_ap["metadata"]["annotation_usage"][config]["num_calls"] == (
+            2 * len(PROMPTS)
+        )
+    assert list(combined["metadata"]["annotation_usage"]) == [config]
+    assert "annotation_usage_per_file" not in combined["metadata"]
+    usage = combined["metadata"]["annotation_usage"][config]
     assert usage["num_annotation_runs"] == 2
     assert usage["num_calls"] == 4 * len(PROMPTS)
     assert usage["cost_complete"] is True
@@ -284,7 +285,7 @@ def test_out_of_credits_stops_annotation_without_saving(
     assert len(set(repeated) & set(answered)) <= 2
     combined = load_ap(annotations_dir / "combined_ap.json")
     assert {c["response_a"]["model"] for c in combined["comparisons"]} == set(models)
-    usage = combined["metadata"]["annotation_usage"]
+    (usage,) = combined["metadata"]["annotation_usage"].values()
     assert usage["num_calls"] >= 3 * len(PROMPTS)
 
 
@@ -366,8 +367,11 @@ def make_icai_era_annotations(output_path, server, monkeypatch) -> None:
         ap["metadata"]["version"] = "2.0"
         for annotator in ap["annotators"].values():
             annotator.pop("config", None)
+        del ap["metadata"]["annotation_usage"]
         for comparison in ap["comparisons"]:
-            del comparison["annotation_usage"]
+            del comparison["metadata"]["annotation"]
+            if not comparison["metadata"]:
+                del comparison["metadata"]
         if path.name == "openrouter_mock_model-y_ap.json":
             ap["metadata"]["annotation"] = None  # also no information
         save_ap(ap, path)

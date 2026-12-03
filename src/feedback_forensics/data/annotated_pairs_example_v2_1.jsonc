@@ -163,22 +163,25 @@
           }
         }
       },
-      // tokens and cost (USD) of the annotation calls of this comparison, per annotation
-      // config. input_tokens include the cached and cache-written tokens, output_tokens the
-      // reasoning tokens; null = not reported
-      "annotation_usage": {
-        "claude-haiku-5.5": {
-          "calls": 2,
-          "input_tokens": 7100,
-          "cached_tokens": 6400,
-          "cache_write_tokens": 0,
-          "output_tokens": 310,
-          "reasoning_tokens": 120,
-          "cost_usd": 0.00029
-        }
-      },
       "metadata": {
-        "category": "tech support"
+        "category": "tech support",
+        // (reserved key, not a metadata column) information on the AI annotation of
+        // this comparison. "usage": tokens and cost (USD) of its annotation calls, per
+        // annotation config. input_tokens include the cached and cache-written tokens,
+        // output_tokens the reasoning tokens; null = not reported
+        "annotation": {
+          "usage": {
+            "claude-haiku-5.5": {
+              "calls": 2,
+              "input_tokens": 7100,
+              "cached_tokens": 6400,
+              "cache_write_tokens": 0,
+              "output_tokens": 310,
+              "reasoning_tokens": 120,
+              "cost_usd": 0.00029
+            }
+          }
+        }
       }
     }
   ]

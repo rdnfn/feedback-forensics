@@ -1,9 +1,11 @@
 """Tests for merge operations module."""
 
+import copy
 from unittest.mock import patch
 
 import pytest
 
+from feedback_forensics.data.ap_format import check_annotated_pairs
 from feedback_forensics.data.operations.merge import (
     merge_ap,
     _categorize_comparisons,
@@ -360,8 +362,9 @@ class TestMergeMetadata:
             assert "annotation" not in _merge_metadata(meta2, meta1)
             assert "annotation settings" in mock_logger.warning.call_args.args[0]
 
-    def test_merge_metadata_drops_annotation_usage(self):
-        """API usage of one dataset's annotation does not describe the merged one."""
+    def test_merge_metadata_drops_annotation_usage_of_former_format(self):
+        """API usage not per annotation config (one summary, or per file) is
+        ambiguous: it is not kept."""
         meta = {
             "dataset_name": "A",
             "annotation_usage": {"num_calls": 3},
@@ -732,3 +735,102 @@ def test_comparisons_with_other_ids_are_paired_by_content():
             assert comparison["id"] == hash_comparison(
                 comparison["response_a"], comparison["response_b"], prompt
             )
+
+
+def _usage_summary(num_calls, cost_usd):
+    return {
+        "num_calls": num_calls,
+        "input_tokens": 10 * num_calls,
+        "cost_usd": cost_usd,
+        "num_calls_with_cost": num_calls,
+        "cost_complete": True,
+        "list_price_cost_usd": None,
+    }
+
+
+def test_annotation_usage_is_merged_per_config():
+    """The API usage of the annotation is kept per annotation config, in the
+    dataset's metadata (summed where both datasets have a config) and in the
+    metadata of each comparison (the first dataset's where both have it)."""
+    first = _dataset(
+        "default",
+        {"config1": HAIKU},
+        {"v-1": _principle(VERBOSE, "config1")},
+        {"v-1": {"pref": "a"}},
+    )
+    first["metadata"]["annotation_usage"] = {"config1": _usage_summary(2, 0.5)}
+    first["comparisons"][0]["metadata"] = {
+        "annotation": {"usage": {"config1": {"calls": 2, "cost_usd": 0.5}}}
+    }
+    second = _dataset(
+        "default",
+        # (the settings of "config1" under another name, other settings under
+        # the name "config1")
+        {"mine": HAIKU, "config1": GEMINI},
+        {"v-1": _principle(VERBOSE, "mine"), "w-1": _principle(WARM, "config1")},
+        {"v-1": {"pref": "a"}, "w-1": {"pref": "b"}},
+    )
+    second["metadata"]["annotation_usage"] = {
+        "mine": _usage_summary(3, 1.0),
+        "config1": _usage_summary(1, 0.25),
+    }
+    second["comparisons"][0]["metadata"] = {
+        "topic": "x",
+        "annotation": {
+            "usage": {
+                "mine": {"calls": 3, "cost_usd": 1.0},
+                "config1": {"calls": 1, "cost_usd": 0.25},
+            }
+        },
+    }
+    for dataset in (first, second):
+        dataset["metadata"]["available_metadata_keys_per_comparison"] = ["topic"]
+
+    with patch("feedback_forensics.data.operations.merge.logger") as mock_logger:
+        merged = merge_ap(first, second)
+    assert merged["metadata"]["annotation_configs"] == {
+        "config1": HAIKU,
+        "config1-v2": GEMINI,
+    }
+    # Both datasets have annotations of the comparison with the config: summed
+    # as two annotation runs, with a warning (it could be the same run twice)
+    (warning,) = [call.args[0] for call in mock_logger.warning.call_args_list]
+    assert "'config1'" in warning and "counted twice" in warning
+    usage = merged["metadata"]["annotation_usage"]
+    assert list(usage) == ["config1", "config1-v2"]
+    assert usage["config1"]["num_calls"] == 5
+    assert usage["config1"]["num_annotation_runs"] == 2
+    assert usage["config1"]["cost_usd"] == 1.5
+    assert usage["config1"]["cost_complete"] is True
+    assert usage["config1-v2"] == _usage_summary(1, 0.25)
+    assert merged["comparisons"][0]["metadata"] == {
+        "topic": "x",
+        "annotation": {
+            "usage": {
+                "config1-v2": {"calls": 1, "cost_usd": 0.25},
+                "config1": {"calls": 2, "cost_usd": 0.5},
+            }
+        },
+    }
+    assert check_annotated_pairs(merged) == []
+
+    # Merging the result again adds up the runs
+    third = copy.deepcopy(first)
+    usage = merge_ap(merged, third)["metadata"]["annotation_usage"]
+    assert usage["config1"]["num_annotation_runs"] == 3
+    assert usage["config1"]["num_calls"] == 7
+
+    # A dataset with the config, but without its usage: totals incomplete
+    del third["metadata"]["annotation_usage"]
+    usage = merge_ap(merged, third)["metadata"]["annotation_usage"]
+    assert usage["config1"]["num_annotation_runs_without_usage"] == 1
+    assert usage["config1"]["cost_complete"] is False
+
+    # No warning if the datasets have no comparison in common
+    third["comparisons"][0]["response_a"] = {"text": "another response"}
+    third["comparisons"][0].pop("id", None)
+    third["metadata"]["annotation_usage"] = {"config1": _usage_summary(2, 0.5)}
+    with patch("feedback_forensics.data.operations.merge.logger") as mock_logger:
+        usage = merge_ap(merged, third)["metadata"]["annotation_usage"]
+    assert usage["config1"]["num_calls"] == 7
+    mock_logger.warning.assert_not_called()

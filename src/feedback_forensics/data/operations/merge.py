@@ -8,8 +8,13 @@ import json
 import re
 
 from feedback_forensics.data.ap_format import (
+    ANNOTATION_METADATA_KEY,
     UNKNOWN_CONFIG,
+    is_annotation_metadata,
     _get_ap_prompt,
+    get_comparison_usage,
+    get_dataset_usage,
+    set_comparison_usage,
     set_annotation_config,
     hash_comparison,
     unused_name,
@@ -78,6 +83,7 @@ def merge_ap(
         merged_comparisons.append(second_data["comparisons"][idx])
 
     merged_metadata = _merge_metadata(first_data["metadata"], second_data["metadata"])
+    _warn_if_usage_may_be_counted_twice(first_data, second_data, paired)
 
     if dataset_name is not None:
         merged_metadata["dataset_name"] = dataset_name
@@ -179,6 +185,11 @@ def _align_with_first(first_data: Dict, second_data: Dict) -> Dict:
         aligned["metadata"]["annotation_configs"] = {
             config_names[name]: settings for name, settings in second_configs.items()
         }
+    if aligned["metadata"].get("annotation_usage"):
+        aligned["metadata"]["annotation_usage"] = {
+            config_names.get(name, name): usage
+            for name, usage in get_dataset_usage(second_data).items()
+        }
     default_annotator = aligned["metadata"].get("default_annotator")
     if default_annotator in annotator_ids:
         aligned["metadata"]["default_annotator"] = annotator_ids[default_annotator]
@@ -195,11 +206,12 @@ def _align_with_first(first_data: Dict, second_data: Dict) -> Dict:
             annotator_ids.get(annotator_id, annotator_id): annotation
             for annotator_id, annotation in comparison.get("annotations", {}).items()
         }
-        if "annotation_usage" in comparison:
-            comparison["annotation_usage"] = {
-                config_names.get(name, name): usage
-                for name, usage in comparison["annotation_usage"].items()
-            }
+        usage = get_comparison_usage(comparison)
+        if usage:
+            set_comparison_usage(
+                comparison,
+                {config_names.get(name, name): u for name, u in usage.items()},
+            )
         aligned["comparisons"].append(comparison)
     return aligned
 
@@ -311,12 +323,6 @@ def _merge_single_comparison(comp1: Dict, comp2: Dict) -> Dict:
         "response_a": _merge_response(comp1, comp2, "response_a"),
         "response_b": _merge_response(comp1, comp2, "response_b"),
         "annotations": _merge_annotations(comp1, comp2),
-        # (tokens and cost of the annotation calls, per annotation config)
-        "annotation_usage": {
-            **comp2.get("annotation_usage", {}),
-            **comp1.get("annotation_usage", {}),
-        }
-        or None,
         "metadata": _merge_comparison_metadata(comp1, comp2),
     }
 
@@ -399,12 +405,40 @@ def _merge_annotations(comp1: Dict, comp2: Dict) -> Dict:
 
 
 def _merge_comparison_metadata(comp1: Dict, comp2: Dict) -> Dict:
-    """Merge comparison-level metadata from two comparisons, detecting conflicts."""
-    meta1 = comp1.get("metadata", {})
-    meta2 = comp2.get("metadata", {})
+    """Merge comparison-level metadata from two comparisons, detecting conflicts.
+    The tokens and cost of the annotation calls are kept per annotation config
+    (the first comparison's where both have the same config)."""
+    meta1 = dict(comp1.get("metadata") or {})
+    meta2 = dict(comp2.get("metadata") or {})
+    # (a value that is no dictionary is a metadata column, merged as such)
+    annotation1, annotation2 = (
+        (
+            meta.pop(ANNOTATION_METADATA_KEY)
+            if is_annotation_metadata(
+                ANNOTATION_METADATA_KEY, meta.get(ANNOTATION_METADATA_KEY)
+            )
+            else {}
+        )
+        for meta in (meta1, meta2)
+    )
     comp_id = comp1.get("id") or comp2.get("id")
 
-    return _merge_dict(meta1, meta2, f'comparison dictionary "{comp_id}"', strict=False)
+    merged = {
+        "metadata": _merge_dict(
+            meta1, meta2, f'comparison dictionary "{comp_id}"', strict=False
+        )
+    }
+    annotation = {**annotation2, **annotation1}
+    if annotation:
+        merged["metadata"][ANNOTATION_METADATA_KEY] = annotation
+    set_comparison_usage(
+        merged,
+        {
+            **get_comparison_usage(comp2),
+            **get_comparison_usage(comp1),
+        },
+    )
+    return merged.get("metadata") or None
 
 
 def _merge_annotators(ann1: Dict, ann2: Dict) -> Dict:
@@ -442,6 +476,66 @@ def _merge_default_annotator(
     return _merge_value(
         annotator1, annotator2, "Default annotator conflict", strict=False
     )
+
+
+def _merge_dataset_usage(meta1: Dict, meta2: Dict) -> Dict:
+    """API usage summaries of the annotation of two datasets, per config. If both
+    datasets have a config, its totals are summed (see `combine_usage_summaries`):
+    the datasets are taken to be from different annotation runs (see
+    `_warn_if_usage_may_be_counted_twice`);
+    a dataset with the config but without its usage then makes the totals
+    incomplete. Configs without usage in either dataset are left out."""
+    # (not at the top: the annotation package imports this module)
+    from feedback_forensics.annotation.usage import combine_usage_summaries
+
+    merged = {}
+    usage1 = get_dataset_usage({"metadata": meta1})
+    usage2 = get_dataset_usage({"metadata": meta2})
+    configs1 = meta1.get("annotation_configs", {})
+    configs2 = meta2.get("annotation_configs", {})
+    for config in {**configs1, **configs2, **usage1, **usage2}:
+        if config not in usage1 and config not in usage2:
+            continue
+        summaries = [
+            usage.get(config)
+            for usage, configs in ((usage1, configs1), (usage2, configs2))
+            if config in configs or config in usage
+        ]
+        merged[config] = (
+            summaries[0] if len(summaries) == 1 else combine_usage_summaries(summaries)
+        )
+    return merged
+
+
+def _warn_if_usage_may_be_counted_twice(
+    first_data: Dict, second_data: Dict, paired: List[Tuple[int, int]]
+) -> None:
+    """Warn if the summed API usage of a config (see `_merge_dataset_usage`) may
+    count annotation runs twice: both datasets have its usage and comparisons
+    annotated with it. Their usage is the cost of two runs if the comparisons
+    were annotated twice, but of one run if the datasets share its annotations
+    (e.g. a dataset merged with itself), which cannot be told apart here."""
+    in_both = get_dataset_usage(first_data).keys() & get_dataset_usage(second_data)
+    if not in_both:
+        return
+    num_comparisons = {}
+    for indices in paired:
+        configs_per_dataset = [
+            {
+                data["annotators"].get(annotator_id, {}).get("config")
+                for annotator_id in data["comparisons"][index].get("annotations", {})
+            }
+            for data, index in zip((first_data, second_data), indices)
+        ]
+        for config in in_both.intersection(*configs_per_dataset):
+            num_comparisons[config] = num_comparisons.get(config, 0) + 1
+    for config, number in num_comparisons.items():
+        logger.warning(
+            f"The API usage of annotation config '{config}' is summed over both "
+            f"datasets, which both have annotations with it for {number} "
+            "comparison(s): if those are from the same annotation run (e.g. a "
+            "dataset merged with itself), its usage is counted twice."
+        )
 
 
 def _merge_metadata(meta1: Dict, meta2: Dict) -> Dict:
@@ -493,10 +587,13 @@ def _merge_metadata(meta1: Dict, meta2: Dict) -> Dict:
             f"merged: {meta1.get('annotation')} vs {meta2.get('annotation')}. The "
             "merged dataset's metadata has no annotation settings."
         )
-    # API usage of the first dataset's annotation does not describe the merged
-    # dataset (ff-model-comparison adds the usage of all merged files itself)
+    # API usage of the annotation, per config: of both datasets where they have
+    # the same config (aligned by `_align_with_first`)
     merged_metadata.pop("annotation_usage", None)
-    merged_metadata.pop("annotation_usage_per_file", None)
+    merged_metadata.pop("annotation_usage_per_file", None)  # (former format)
+    usage = _merge_dataset_usage(meta1, meta2)
+    if usage:
+        merged_metadata["annotation_usage"] = usage
 
     # Drop None values returned by the individual merge calls
     return {k: v for k, v in merged_metadata.items() if v is not None}

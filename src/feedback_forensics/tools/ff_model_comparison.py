@@ -24,7 +24,6 @@ from feedback_forensics.annotation.pipeline import (
     queue_annotation,
 )
 from feedback_forensics.annotation.router_voting import router_policy
-from feedback_forensics.annotation.usage import combine_usage_summaries
 from feedback_forensics.annotation.voting import (
     DEFAULT_MAX_OUTPUT_TOKENS,
     PROMPT_VERSIONS,
@@ -564,10 +563,6 @@ def compare_models(
         logger.warning(f"No annotations to merge yet (not annotated: {not_annotated}).")
         return not_annotated
     ap_files = [load_ap(path) for path in ap_paths]
-    usage_per_file = {
-        path.name: ap["metadata"].get("annotation_usage")
-        for path, ap in zip(ap_paths, ap_files)
-    }
     for ap in ap_files:
         # All files were created with these settings (checked above), also those
         # without recorded settings (ICAI-era)
@@ -588,11 +583,6 @@ def compare_models(
                 + "see https://huggingface.co/datasets/rdnfn/ff-model-personality "
                 + "for more details.",
             )
-    # API usage (tokens, cost) of annotating all merged files, and of each file
-    combined_ap["metadata"]["annotation_usage"] = combine_usage_summaries(
-        list(usage_per_file.values())
-    )
-    combined_ap["metadata"]["annotation_usage_per_file"] = usage_per_file
     combined_path = final_annotations_dir / COMBINED_AP_FILENAME
     save_ap(combined_ap, combined_path)
     logger.info(f"Saved combined annotation to {combined_path}")

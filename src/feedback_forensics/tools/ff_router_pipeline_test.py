@@ -180,7 +180,7 @@ def test_model_comparison_through_the_router(tmp_path, provider, deadline):
         tmp_path / "annotations" / ff_model_comparison.COMBINED_AP_FILENAME
     )
     assert len(combined["comparisons"]) == 2 * len(PROMPTS)
-    usage = combined["metadata"]["annotation_usage"]
+    (usage,) = combined["metadata"]["annotation_usage"].values()
     # (answers without valid vote are asked again, once)
     assert usage["num_calls"] >= 2 * len(PROMPTS) and usage["cost_usd"] > 0
     assert usage["num_failed_calls"] == 0

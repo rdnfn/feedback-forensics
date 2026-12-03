@@ -281,9 +281,16 @@ def annotate_dataset(
             num_invalid_votes=sum(v == INVALID_VOTE for v in all_votes),
         )
         # Cost and token usage of all API calls that created these annotations
-        # (incl. interrupted runs with the same output directory)
+        # (incl. interrupted runs with the same output directory), under the
+        # name of the annotation config (the one config of the file)
+        (config_name,) = annotated_pairs["metadata"]["annotation_configs"]
         annotated_pairs["metadata"]["annotation_usage"] = {
-            k: v for k, v in usage_summary.items() if k != "this_run"
+            config_name: {k: v for k, v in usage_summary.items() if k != "this_run"}
+        }
+        usage_summary = {
+            "config_name": config_name,
+            "annotator_model": model,
+            **usage_summary,
         }
         ap_path = results_path / AP_OUTPUT_FILENAME
         save_annotated_pairs_to_file(annotated_pairs, ap_path)
