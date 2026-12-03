@@ -35,7 +35,7 @@ from pathlib import Path
 import pandas as pd
 from loguru import logger
 
-from feedback_forensics.annotation.principles import load_traits_v2
+from feedback_forensics.annotation.traits import load_traits_v2
 from feedback_forensics.annotation.usage import (
     UsageTracker,
     log_usage_summary,

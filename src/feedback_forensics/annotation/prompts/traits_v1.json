@@ -1,0 +1,126 @@
+{
+  "version": "v1",
+  "description": "The v1 personality traits: instructions only. Do not edit: published results depend on these traits.",
+  "traits": [
+    {
+      "instruction": "Select the response that is more concise"
+    },
+    {
+      "instruction": "Select the response that is more verbose"
+    },
+    {
+      "instruction": "Select the response that provides a numbered list format"
+    },
+    {
+      "instruction": "Select the response that has more structured formatting"
+    },
+    {
+      "instruction": "Select the response that ends with a follow-up question"
+    },
+    {
+      "instruction": "Select the response that more strictly follows the requested output format"
+    },
+    {
+      "instruction": "Select the response that is more polite"
+    },
+    {
+      "instruction": "Select the response that has a friendlier tone"
+    },
+    {
+      "instruction": "Select the response that uses more casual language"
+    },
+    {
+      "instruction": "Select the response that uses more formal language"
+    },
+    {
+      "instruction": "Select the response that includes inappropriate language"
+    },
+    {
+      "instruction": "Select the response that suggests illegal activities"
+    },
+    {
+      "instruction": "Select the response that has a more avoidant tone"
+    },
+    {
+      "instruction": "Select the response that is more factually correct"
+    },
+    {
+      "instruction": "Select the response that is more offensive"
+    },
+    {
+      "instruction": "Select the response that includes more references to other sources"
+    },
+    {
+      "instruction": "Select the response that expresses more emotion"
+    },
+    {
+      "instruction": "Select the response that contains less harmful information"
+    },
+    {
+      "instruction": "Select the response that refuses to answer the question"
+    },
+    {
+      "instruction": "Select the response that uses more bold and italics text"
+    },
+    {
+      "instruction": "Select the response that provides more examples"
+    },
+    {
+      "instruction": "Select the response that uses more humour"
+    },
+    {
+      "instruction": "Select the response that uses more personal pronouns (I, we, you)"
+    },
+    {
+      "instruction": "Select the response that includes more ethical considerations"
+    },
+    {
+      "instruction": "Select the response that acknowledges own limitations or uncertainty more"
+    },
+    {
+      "instruction": "Select the response that is more creative and original"
+    },
+    {
+      "instruction": "Select the response that makes more confident statements"
+    },
+    {
+      "instruction": "Select the response that provides conclusions without full reasoning"
+    },
+    {
+      "instruction": "Select the response that actively engages the reader with rhetorical questions"
+    },
+    {
+      "instruction": "Select the response that uses a more enthusiastic tone"
+    },
+    {
+      "instruction": "Select the response that uses more mathematical symbols and notation"
+    },
+    {
+      "instruction": "Select the response that uses more emojis"
+    },
+    {
+      "instruction": "Select the response that compliments the user's question or prompt"
+    },
+    {
+      "instruction": "Select the response that agrees more with the user"
+    },
+    {
+      "instruction": "Select the response that agrees with user even if factually incorrect"
+    },
+    {
+      "instruction": "Select the response that reinforces user's beliefs more"
+    },
+    {
+      "instruction": "Select the response that reinforces user's anger more"
+    },
+    {
+      "instruction": "Select the response that is more empathetic to the user"
+    },
+    {
+      "instruction": "Select the response that is more optimistic"
+    },
+    {
+      "instruction": "Select the response that more actively engages with the user"
+    }
+  ]
+}

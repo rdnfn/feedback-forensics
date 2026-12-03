@@ -24,7 +24,7 @@ from feedback_forensics.annotation.mock_api import (
     mock_vote_value,
     pair_key,
 )
-from feedback_forensics.annotation.principles import load_traits_v2
+from feedback_forensics.annotation.traits import load_traits_v2
 from feedback_forensics.annotation.testutils import MOCK_MODEL, make_pairs_df
 from feedback_forensics.annotation.voting import (
     INVALID_VOTE,

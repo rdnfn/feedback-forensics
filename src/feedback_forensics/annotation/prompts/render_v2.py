@@ -14,7 +14,7 @@ user prompt, then response A), so that the model-call router can cache it.
 import json
 import re
 
-from feedback_forensics.annotation.principles import load_traits_v2
+from feedback_forensics.annotation.traits import load_traits_v2
 from feedback_forensics.annotation.prompts.utils import (
     load_prompt_template,
     prompt_to_chatml,

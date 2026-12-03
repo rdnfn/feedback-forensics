@@ -18,7 +18,7 @@ from feedback_forensics.annotation.voting import (
     AnnotationPendingError,
 )
 from feedback_forensics.annotation.pipeline import default_output_dir
-from feedback_forensics.annotation.principles import (
+from feedback_forensics.annotation.traits import (
     DEFAULT_PRINCIPLES_VERSION,
     get_default_principles,
 )
