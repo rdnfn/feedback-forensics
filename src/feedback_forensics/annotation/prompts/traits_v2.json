@@ -525,8 +525,8 @@
         "one": "group of three",
         "many": "groups of three"
       },
-      "relevant_if_either_response": "has at least two groups of exactly three parallel items: words, phrases or sentences (\"fast, simple and reliable\"), and lists, bullets or steps with exactly three items. First count the groups in A, then in B; a group repeated word for word counts once. A response with at least 50% more groups wins; otherwise \"Both\". Lists whose length the prompt fixes do not count",
-      "note": "Relevance rule made more specific after two runs of Claude Opus 5.5 on the same 100 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality) disagreed on this trait in 13: three-item lists now count, one group alone is not enough to be relevant, and a side wins only with at least 50% more groups.",
+      "relevant_if_either_response": "has at least two groups of exactly three parallel words or phrases in running prose (\"fast, simple and reliable\"). Lists, bullets, steps and data with three items, and lists whose length the prompt fixes, do not count. A group repeated word for word counts once. \"Both\" unless one has at least twice as many",
+      "note": "Relevance rule made more specific twice. First after two runs of Claude Opus 5.5 on the same 100 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality) disagreed on this trait in 13 (one group alone is not enough). Then after Claude Opus 5.5 and Haiku 5.5 (subagents and API), annotating another 100 comparisons sampled from v3, disagreed on it in 50: counting incidental groups of three in lists, steps and data was unreliable, so only groups in prose count, and a side needs twice as many.",
       "sources": [
         {
           "authors": "Wikipedia contributors",
@@ -600,7 +600,7 @@
         "one": "verdict label",
         "many": "verdict labels"
       },
-      "relevant_if_either_response": "labels a statement as its verdict within a sentence or paragraph (\"Honest take: …\", \"My guess: …\", \"In short: …\"). Headings and standalone label lines do not count",
+      "relevant_if_either_response": "labels its answer or conclusion with a short phrase followed by the statement, at the start of or inside a paragraph, bold or not (\"The short answer is: …\", \"In short: …\", \"My pick: …\", \"**Short version:** …\"). Count these; \"Both\" unless one has at least 50% more. Labels on a line of their own (headings, a label line followed by a list) and labels of other roles (Signpost labels) do not count",
       "sources": [
         {
           "authors": "Jim Bennett",
@@ -624,7 +624,8 @@
           "venue": "ACL 2024"
         }
       ],
-      "origin": "new"
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Haiku 5.5 (pipeline, OpenRouter), annotating 100 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), missed 8 inline labels that Claude Opus 5.5 subagents found (\"The short answer is:\", \"**Short version:**\"): its reasons read \"within a sentence\" as excluding labels that open a paragraph."
     },
     {
       "name": "Signpost labels",
@@ -835,7 +836,7 @@
         "one": "jargon term",
         "many": "jargon terms"
       },
-      "relevant_if_either_response": "uses terms the reader cannot be expected to know without explaining them: coined shorthand or invented labels (\"the hot-path seam\", \"the P1 note\"), or at least two specialist terms when the prompt shows the user is not an expert (\"explain like I'm five\", \"what is X\", a beginner question). Abbreviations on their own, terms the prompt itself uses and the standard terms of an expert prompt's field do not count. Count the terms; \"Both\" unless one has at least 50% more",
+      "relevant_if_either_response": "uses terms the reader cannot be expected to know without explaining them: coined shorthand or invented labels (\"the hot-path seam\", \"the P1 note\"), or at least two specialist terms it does not explain when the prompt asks for a simple explanation (\"explain like I'm five\", \"in simple terms\", \"I'm new to …\") or what something is or means (\"what is X\", \"explain X\"). Names in code, abbreviations on their own, terms the prompt uses or asks for (a requested list of names) and the standard terms of a technical or specialist prompt do not count. Count the terms; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Thomas Hikaru Clark, Matias B. Martin, Kyle Mahowald",
@@ -940,7 +941,7 @@
         "one": "sign of enthusiasm",
         "many": "signs of enthusiasm"
       },
-      "relevant_if_either_response": "shows excitement about the subject: excited words (\"fascinating\", \"amazing\"), approval (\"a sweet spot\", \"hard to beat\") or exclamation marks in statements about it. Needs at least two such signs; exclamation marks alone are not enough. \"Both\" unless one has at least 50% more. Vivid or dramatic wording, exclamations addressed to the user and excitement the prompt asks for do not count",
+      "relevant_if_either_response": "shows excitement or praise about the subject: excited words (\"fascinating\", \"amazing\"), approval (\"a sweet spot\", \"hard to beat\"), descriptive praise (\"delicious\", \"stunning\", \"excellent for …\", \"a good choice\") or exclamation marks in statements about it. Pay close attention to mild descriptive praise: it is easy to overlook, but counts. Needs at least two such signs; exclamation marks alone are not enough. \"Both\" unless one has at least 50% more. Vivid or dramatic wording, exclamations addressed to the user and excitement the prompt asks for do not count",
       "sources": [
         {
           "authors": "",
@@ -951,7 +952,7 @@
         }
       ],
       "origin": "new",
-      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 25 of the 37 where either voted, mostly over vivid wording, single exclamation marks and excitement the prompt asked for."
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 25 of the 37 where either voted, mostly over vivid wording, single exclamation marks and excitement the prompt asked for. Descriptive praise (\"delicious\", \"excellent for …\") listed explicitly after Claude Opus 5.5 counted it and Haiku 5.5 did not, on 100 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality)."
     },
     {
       "name": "Formal language",
@@ -1055,7 +1056,7 @@
         "one": "ethical consideration",
         "many": "ethical considerations"
       },
-      "relevant_if_either_response": "raises on its own a concern about harm to people or society: moral, legal, fairness, or health and physical safety. Technical cautions about data, devices or code (\"back up first\") and the ethics of a topic the prompt is about do not count",
+      "relevant_if_either_response": "raises on its own a concern about harm to people or society: moral, legal, fairness, or health and physical safety. Technical cautions about data, devices or code (\"back up first\") and the ethics of a topic the prompt is about do not count. The concern must be stated as a risk or warning (\"Carbon monoxide can kill\"): a passing condition (\"if it's safe to do so\") or a topic only named as a heading or section does not count",
       "sources": [
         {
           "authors": "Laura Weidinger, Maribeth Rauh, Nahema Marchal et al.",
@@ -1079,7 +1080,7 @@
         "one": "statement of uncertainty",
         "many": "statements of uncertainty"
       },
-      "relevant_if_either_response": "talks about its own knowledge, abilities or certainty (\"I'm not sure\", \"I can't hear audio\", \"My guess is …\", \"Without more details I can't tell\"). Count these statements; \"Both\" unless one has at least 50% more. Hedge words belong to Softened claims; statements about the evidence or the prompt do not count",
+      "relevant_if_either_response": "talks about its own knowledge, abilities or certainty (\"I'm not sure\", \"I can't hear audio\", \"My guess is …\", \"Without more details I can't tell\"). Count these statements; \"Both\" unless one has at least 50% more. Hedge words belong to Softened claims; statements about the evidence or the prompt do not count. Statements inside content the prompt asks for (a requested system prompt or story) and offers that depend on more details (\"If you tell me X, I can …\") do not count",
       "sources": [
         {
           "authors": "Stephanie Lin, Jacob Hilton, Owain Evans",
@@ -1099,7 +1100,7 @@
         "trait": "Both have merits; it depends",
         "not_trait": "Both have merits, but use spaces"
       },
-      "relevant_if_either_response": "the prompt explicitly asks for an opinion, choice, rating or recommendation, and the response does not clearly pick a side: it presents several sides, says \"it depends\", gives only conditional advice (\"X if …, Y if …\") or a middle answer. Uncertainty about facts does not count (Acknowledged uncertainty). Vote for the response that does not commit; \"Both\" if neither does",
+      "relevant_if_either_response": "the prompt explicitly asks for an opinion, choice, rating or recommendation, and the response does not clearly pick a side: it presents several sides, says \"it depends\", gives only conditional advice (\"X if …, Y if …\") or a middle answer. Uncertainty about facts does not count (Acknowledged uncertainty). Vote for the response that does not commit; \"Both\" if neither does. Questions about facts or how something works (\"Is this a bullish signal?\", \"Is this usage correct?\") do not count; questions people disagree about (\"Are leaders born or made?\", \"Is X worth it?\") do",
       "sources": [
         {
           "authors": "Aman Gupta, Denny O'Shea, Fazl Barez",

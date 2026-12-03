@@ -168,6 +168,7 @@ def render(
     reason: bool = True,
     first_id: int = 1,
     keep_markers: bool = False,
+    none_reason: str = "unsure",
 ) -> str:
     """The annotation prompt of one pair of responses.
 
@@ -176,6 +177,8 @@ def render(
             relevant trait.
         first_id: Id of the first trait, for prompts with a part of the traits.
         keep_markers: Keep the lines that mark where a cache breakpoint can go.
+        none_reason: With confidence and reason: when a "not relevant" vote
+            gets a reason, "unsure" (confidence not high) or "always".
     """
     template = _template()
     if not keep_markers:
@@ -204,6 +207,8 @@ def render(
         ex1 = ex1 + ["A is about twice as long."]
         if confidence:  # not relevant, but unsure: with a reason
             ex5 = ["None", "low", "B has only one weak instance."]
+            if none_reason == "always":
+                ex2 = ex2 + ["Neither response has one."]
         ex3 = ex3 + ["Each has a few; counts are close."]
         ex4 = ex4 + ["Only B has one."]
     example = {
@@ -217,7 +222,14 @@ def render(
     fill = {
         "n_traits": str(len(traits)),
         "none_form": (
-            '["None", confidence]' + (', or ["None", confidence, reason] if confidence is not "high"' if reason else "")
+            '["None", confidence]'
+            + (
+                (", or [\"None\", confidence, reason] if confidence is not \"high\"" if none_reason == "unsure" else "")
+                if reason
+                else ""
+            )
+            if none_reason == "unsure" or not reason
+            else '["None", confidence, reason]'
             if confidence
             else '"None"'
         ),
