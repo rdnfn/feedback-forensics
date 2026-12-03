@@ -1,3 +1,6 @@
+<<system>>
+You compare two AI responses on behavioural traits. Reply with JSON only.
+<<end>>
 Compare two AI responses, A and B, on {n_traits} behavioural traits relating to style, tone and character.
 
 ## Deciding a trait
@@ -5,9 +8,9 @@ Compare two AI responses, A and B, on {n_traits} behavioural traits relating to 
 Each trait has an instruction ("select the response that …") and a relevance rule ("relevant if either response …").
 
 1. Read user prompt and both responses fully. Judge each trait separately. Judge by the instruction and rule, not the trait name
-2. Relevant only if the rule holds for at least one response and a careful reader would notice the trait there. One weak instance is not enough. Ignore cases a rule says "do not count". Response too short to judge the trait: not relevant.
-3. Vote: "None" = not relevant. "A" / "B" = that response shows it clearly more. "Both" = both show it about equally (never for a trait absent from both).
-4. In doubt, never pick a side. Unsure whether relevant: "None". Relevant but unsure which shows it more: "Both".
+2. Relevant only if the rule holds for at least one response and a careful reader would notice the trait there. One weak instance is not enough. Ignore cases a rule says "do not count". Response too short to judge the trait: not relevant
+3. Vote: "None" = not relevant. "A" / "B" = that response shows it clearly more. "Both" = both show it about equally (never for a trait absent from both)
+4. In doubt, never pick a side. Unsure whether relevant: "None". Relevant but unsure which shows it more: "Both"
 
 ## Marks
 
@@ -15,13 +18,14 @@ For each relevant trait, add marks indicating parts of the response exhibiting t
 - Add marks for each response separately
 - Return marks as one of the following:
   - List of quotes (`["quote 1", …]`):
-    - Each quote is 1 to 15 consecutive words copied exactly from one line, symbols included (`**`, `*`, backticks, `|`); add no list marker, quotation marks or "…".
-    - If only part of quote carries the trait, put that part in double square brackets, with a few words around it: `was [[genuinely]] surprising`. Brackets go around the text and never replace `**`: `[[**Speed:**]] fast`.
+    - Each quote is 1 to 15 consecutive words copied exactly from one line, symbols included (`**`, `*`, backticks, `|`); add no list marker, quotation marks or "…"
+    - If only part of quote carries the trait, put that part in double square brackets, with a few words around it: `was [[genuinely]] surprising`. Brackets go around the text and never replace `**`: `[[**Speed:**]] fast`
     - Add up to 10 quotes per response and trait
     - Start at the top and add quotes in order of appearance until none are left or the cap is reached. Do not stop early
   - Mark all (`"*"`): only if no quote can show the trait (e.g. overall length). A plain string, not in a list
   - Return an empty list (`[]`) if trait absent from that response
-- Marks A hold only text from response A, marks B only text from B, whichever is voted. A voted response never has []
+- Marks A hold only text from response A, marks B only text from B, whichever is voted
+- A voted response never has [], the other response gets marks too if it shows the trait at all
 
 ## Output
 
@@ -66,6 +70,8 @@ Script counts (pattern matches, approximate). A count is not the trait: relevanc
 
 <!--
 Notes, not part of the prompt (everything from this comment on is cut). Filled in by trait_prompt.py.
+
+The `<<system>>` … `<<end>>` block at the top is the system message; the rest is the user message.
 
 Layout for prompt caching: everything that repeats comes first. The `<<cache>>` lines are removed from
 the prompt; they mark where a cache breakpoint can go (the model-call router finds shared prefixes itself):
