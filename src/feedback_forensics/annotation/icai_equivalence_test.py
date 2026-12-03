@@ -203,6 +203,31 @@ def test_native_annotation_identical_to_icai(tmp_path, mock_llm_server, case):
     # 1. Identical annotated datasets
     icai_ap = json.load(open(icai_dir / "results" / "070_annotations_train_ap.json"))
     ff_ap = json.load(open(ff_ap_path))
+    ff_train_data = pd.read_csv(ff_dir / "results" / "000_train_data.csv")
+    if case["name"] == "ap_json_input":
+        # Deliberate difference: FF keeps the metadata of the comparisons of an
+        # AnnotatedPairs input, ICAI dropped it
+        kept = ap["metadata"]["available_metadata_keys_per_comparison"]
+        ff_keys = ff_ap["metadata"]["available_metadata_keys_per_comparison"]
+        assert set(kept) <= set(ff_keys)
+        ff_ap["metadata"]["available_metadata_keys_per_comparison"] = [
+            key for key in ff_keys if key not in kept
+        ]
+        for comparison, input_comparison in zip(
+            ff_ap["comparisons"], ap["comparisons"]
+        ):
+            for key in kept:
+                assert comparison["metadata"].pop(key) == (
+                    input_comparison["metadata"][key]
+                )
+        ff_train_data = ff_train_data.drop(columns=kept)
+        # ... and leaves out missing metadata values: ICAI wrote the missing
+        # prompt of the comparisons as the string "None"
+        for comparison, icai_comparison in zip(
+            ff_ap["comparisons"], icai_ap["comparisons"]
+        ):
+            assert "prompt" not in comparison["metadata"]
+            assert icai_comparison["metadata"].pop("prompt") == "None"
     assert normalise_ap(ff_ap) == normalise_ap(icai_ap)
 
     # 2. Identical raw votes and annotated input data
@@ -210,7 +235,7 @@ def test_native_annotation_identical_to_icai(tmp_path, mock_llm_server, case):
         load_raw_votes(icai_dir / "results" / "040_votes_per_comparison.csv")
     )
     pd.testing.assert_frame_equal(
-        pd.read_csv(ff_dir / "results" / "000_train_data.csv"),
+        ff_train_data,
         pd.read_csv(icai_dir / "results" / "000_train_data.csv"),
     )
     assert json.load(

@@ -645,6 +645,9 @@ def create_annotated_pairs(
     }
 
     df = df.copy()
+    # (before all values are strings: missing values would be "nan" or "None")
+    is_missing = df.isna().to_numpy()
+    column_positions = {col: i for i, col in enumerate(df.columns)}
     df = df.astype(str)  # ensure all columns are hashable
 
     detected_columns = []
@@ -711,7 +714,7 @@ def create_annotated_pairs(
 
     default_annotator_id = output["metadata"]["default_annotator"]
 
-    for idx, row in df.iterrows():
+    for row_position, (idx, row) in enumerate(df.iterrows()):
         # Use original texts if prompts were merged into the texts
         text_a = row["_og_text_a"] if "_og_text_a" in row else row["text_a"]
         text_b = row["_og_text_b"] if "_og_text_b" in row else row["text_b"]
@@ -808,7 +811,9 @@ def create_annotated_pairs(
         if metadata_columns:
             comparison["metadata"] = {}
             for col in metadata_columns:
-                if col in row and pd.notna(row[col]):
+                # Missing values are left out, e.g. of comparisons that do not
+                # have a metadata key that others have
+                if not is_missing[row_position, column_positions[col]]:
                     comparison["metadata"][col] = str(row[col])
 
         output["comparisons"].append(comparison)
@@ -852,6 +857,8 @@ def load_annotated_pairs_from_file(annotated_pairs_file: str | Path) -> Dict:
 # ---------------------------------------------------------------------------
 
 REQUIRED_COLUMNS = ["text_a", "text_b"]
+# Original texts, where the prompt was merged into the text columns
+_OG_TEXT_COLUMNS = ("_og_text_a", "_og_text_b")
 
 
 def _switch_pref_labels_in_df(df: pd.DataFrame) -> pd.DataFrame:
@@ -907,7 +914,8 @@ def load_preference_data(
 def _load_df_from_ap_json(
     path: str | Path, use_metadata_prompts: bool = False
 ) -> pd.DataFrame:
-    """Load an AnnotatedPairs JSON file as a simple preference dataframe."""
+    """Load an AnnotatedPairs JSON file as a simple preference dataframe, with
+    the metadata of the comparisons as further columns."""
     ap_data = load_annotated_pairs_from_file(path)
 
     default_annotator = ap_data["metadata"]["default_annotator"]
@@ -922,21 +930,27 @@ def _load_df_from_ap_json(
     for comparison in ap_data["comparisons"]:
         pref_text = comparison["annotations"].get(default_annotator, {}).get("pref")
         pref_text = pref_text.replace("a", "text_a").replace("b", "text_b")
-        rows.append(
-            {
-                "id": comparison["id"],
-                "prompt": (
-                    _get_ap_prompt(comparison)
-                    if use_metadata_prompts
-                    else comparison["prompt"]
-                ),
-                "text_a": comparison["response_a"]["text"],
-                "text_b": comparison["response_b"]["text"],
-                "model_a": comparison["response_a"].get("model", None),
-                "model_b": comparison["response_b"].get("model", None),
-                "preferred_text": pref_text,
-            }
-        )
+        row = {
+            "id": comparison["id"],
+            "prompt": (
+                _get_ap_prompt(comparison)
+                if use_metadata_prompts
+                else comparison["prompt"]
+            ),
+            "text_a": comparison["response_a"]["text"],
+            "text_b": comparison["response_b"]["text"],
+            "model_a": comparison["response_a"].get("model", None),
+            "model_b": comparison["response_b"].get("model", None),
+            "preferred_text": pref_text,
+        }
+        # The metadata of the comparison is kept (as extra columns of a CSV
+        # file are): `create_annotated_pairs` writes it to the metadata again.
+        # Not the keys that are columns of the comparison itself, e.g. the
+        # `id`, `prompt` and original texts that annotated files have there.
+        for key, value in (comparison.get("metadata") or {}).items():
+            if key not in row and key not in _OG_TEXT_COLUMNS:
+                row[key] = value
+        rows.append(row)
 
     return pd.DataFrame(rows)
 

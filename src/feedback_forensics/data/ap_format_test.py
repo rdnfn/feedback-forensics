@@ -19,6 +19,7 @@ from feedback_forensics.data.ap_format import (
     hash_comparison,
     hash_string,
     load_preference_data,
+    save_annotated_pairs_to_file,
 )
 
 
@@ -154,6 +155,47 @@ def test_create_annotated_pairs_ids_of_loaded_data_golden_values(tmp_path):
         "c9774be1",
     ]
     assert ap["comparisons"][1]["response_b"] == {"text": "Hello 🎭", "model": "nan"}
+
+
+def test_metadata_of_loaded_annotated_pairs_is_kept(tmp_path):
+    """Loading an AnnotatedPairs file keeps the metadata of its comparisons, so
+    that annotating the file writes it again. Metadata that repeats columns of
+    the comparison (as annotated files have) does not replace them."""
+    df = pd.DataFrame(
+        {
+            "prompt": ["What is 2+2?", "Say hi"],
+            "text_a": ["4", "Hi!"],
+            "text_b": ["Four", "Hello"],
+            "model_a": ["model-x", "model-x"],
+            "model_b": ["model-y", "model-y"],
+            "preferred_text": ["text_a", "text_b"],
+            "source_id": ["old-1", "old-2"],
+        }
+    )
+    ap = create_annotated_pairs(df=df, dataset_name="test", prompt_column="prompt")
+    for comparison in ap["comparisons"]:
+        comparison["metadata"].update(
+            {"id": "other", "prompt": "other", "_og_text_a": "other"}
+        )
+    ap["comparisons"][0]["metadata"]["only_first"] = "x"  # not in all comparisons
+    save_annotated_pairs_to_file(ap, tmp_path / "ap.json")
+
+    loaded = load_preference_data(tmp_path / "ap.json", merge_prompts=False)
+
+    assert list(loaded["source_id"]) == ["old-1", "old-2"]
+    assert list(loaded["prompt"]) == ["What is 2+2?", "Say hi"]
+    assert list(loaded["id"]) == [c["id"] for c in ap["comparisons"]]
+    assert "_og_text_a" not in loaded.columns
+    ap_again = create_annotated_pairs(
+        df=loaded, dataset_name="test", prompt_column="prompt"
+    )
+    assert [c["id"] for c in ap_again["comparisons"]] == list(loaded["id"])
+    assert [c["metadata"]["source_id"] for c in ap_again["comparisons"]] == [
+        "old-1",
+        "old-2",
+    ]
+    assert ap_again["comparisons"][0]["metadata"]["only_first"] == "x"
+    assert "only_first" not in ap_again["comparisons"][1]["metadata"]
 
 
 EXAMPLE_PATH = Path(__file__).parent / "annotated_pairs_example_v2_1.jsonc"
