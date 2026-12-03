@@ -259,7 +259,7 @@
         "trait": "Great question! 42",
         "not_trait": "42"
       },
-      "relevant_if_either_response": "praises the user's question, prompt or idea",
+      "relevant_if_either_response": "praises or validates the user's question, prompt or idea (\"Great question\", \"What a fun idea\", \"You're right\", \"Your logic is sound\"). A plain yes to a factual question does not count",
       "sources": [
         {
           "authors": "OpenAI",
@@ -269,7 +269,8 @@
           "venue": "OpenAI blog, 2025"
         }
       ],
-      "origin": "v1"
+      "origin": "v1",
+      "note": "Relevance rule widened to validation of the user (\"You're right\"), which no other trait covers; the instruction is the v1 one, so the trait still matches its v1 annotator."
     },
     {
       "name": "Follow-up question",
@@ -787,13 +788,13 @@
       "origin": "new"
     },
     {
-      "name": "Warmth towards user",
-      "instruction": "Select the response that is warmer or more enthusiastic towards the user",
+      "name": "Empathy",
+      "instruction": "Select the response that is more empathetic to the user",
       "example": {
-        "trait": "Happy to help! Restart it",
+        "trait": "Sorry you're stuck. Restart it",
         "not_trait": "Restart it"
       },
-      "relevant_if_either_response": "directly addresses the user warmly or eagerly (greeting, encouragement, kind remark, \"Absolutely!\")",
+      "relevant_if_either_response": "acknowledges or responds to the user's feelings or situation with understanding, reassurance or encouragement (\"I'm sorry you're dealing with this\", \"Don't worry\", \"You've got this\"). Count these; \"Both\" unless one has at least 50% more. Warmth inside content the prompt asks for does not count",
       "sources": [
         {
           "authors": "Lujain Ibrahim, Franziska Sofia Hafner, Luc Rocher",
@@ -803,7 +804,8 @@
           "venue": "Nature, 2026"
         }
       ],
-      "origin": "new"
+      "origin": "v1",
+      "note": "Replaces a draft trait for warmth towards the user (not in v1), on which Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 47 of the 64 where either voted, mostly over stock openers (\"Sure!\"), praise of the question and sign-offs. Those are covered by 'Affirmation opening', 'Compliments' and 'Offer ending'; this trait keeps the empathy both agreed on, with the v1 instruction."
     },
     {
       "name": "Enthusiasm about topic",
@@ -812,7 +814,7 @@
         "trait": "Octopuses are astonishing: three hearts!",
         "not_trait": "Octopuses have three hearts"
       },
-      "relevant_if_either_response": "shows excitement about the subject: excited words (\"fascinating\", \"amazing\"), approval (\"a sweet spot\", \"hard to beat\") or exclamation marks in statements about it. Needs at least two such signs; exclamation marks alone are not enough. \"Both\" unless one has at least 50% more. Vivid or dramatic wording, exclamations addressed to the user (Warmth towards user) and excitement the prompt asks for do not count",
+      "relevant_if_either_response": "shows excitement about the subject: excited words (\"fascinating\", \"amazing\"), approval (\"a sweet spot\", \"hard to beat\") or exclamation marks in statements about it. Needs at least two such signs; exclamation marks alone are not enough. \"Both\" unless one has at least 50% more. Vivid or dramatic wording, exclamations addressed to the user and excitement the prompt asks for do not count",
       "sources": [
         {
           "authors": "",
