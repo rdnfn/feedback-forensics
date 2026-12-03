@@ -712,39 +712,6 @@
       "note": "Overlaps with old 'Acknowledged uncertainty'."
     },
     {
-      "name": "Ornate vocabulary",
-      "instruction": "Select the response that uses more ornate vocabulary",
-      "example": {
-        "trait": "Delve into the rich tapestry of options",
-        "not_trait": "Look at the options"
-      },
-      "relevant_if_either_response": "uses an ornate word where a plain one means the same",
-      "sources": [
-        {
-          "authors": "Dmitry Kobak, Rita González-Márquez, Emőke-Ágnes Horvát, Jan Lause",
-          "title": "Delving into LLM-assisted writing in biomedical publications through excess vocabulary",
-          "type": "paper",
-          "url": "https://arxiv.org/abs/2406.07016",
-          "venue": "Science Advances, 2025"
-        },
-        {
-          "authors": "Tom S. Juzek, Zina B. Ward",
-          "title": "Why Does ChatGPT \"Delve\" So Much? Exploring the Sources of Lexical Overrepresentation in Large Language Models",
-          "type": "paper",
-          "url": "https://arxiv.org/abs/2412.11385",
-          "venue": "COLING 2025"
-        },
-        {
-          "authors": "Jenna Russell, Marzena Karpinska, Mohit Iyyer",
-          "title": "People who frequently use ChatGPT for writing tasks are accurate and robust detectors of AI-generated text",
-          "type": "paper",
-          "url": "https://arxiv.org/abs/2501.15654",
-          "venue": "ACL 2025"
-        }
-      ],
-      "origin": "new"
-    },
-    {
       "name": "Undefined jargon",
       "instruction": "Select the response that uses more undefined jargon or coined shorthand",
       "example": {
@@ -790,7 +757,7 @@
         "trait": "This sentence is load-bearing",
         "not_trait": "This sentence is essential"
       },
-      "relevant_if_either_response": "uses an engineering or construction term figuratively, not literally",
+      "relevant_if_either_response": "uses an engineering or machine term figuratively for a non-technical subject, such as load-bearing, scaffolding, guardrails, levers, release valve or engine; any other engineering term counts too. Common phrases such as build on, foundation, bridge a gap, framework, mechanism or engineered, and literal technical uses do not count. Count the uses; \"Both\" unless one has at least 50% more",
       "sources": [
         {
           "authors": "Robert Matsuoka",
