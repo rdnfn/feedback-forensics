@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from feedback_forensics.annotation import trait_prompt
+from feedback_forensics.annotation.prompts import render_v2
 from feedback_forensics.annotation.voting import VotingConfig, _VoteRequest
 from feedback_forensics.router.adapters import call_from_vote_request
 from feedback_forensics.router.datatypes import Policy
@@ -28,7 +28,7 @@ def vote_request(prompt=None, response="b", flipped=False):
         flipped=flipped,
         hashes=hashes,
         prompt=prompt,
-        traits=None if prompt is None else trait_prompt.traits_for(PRINCIPLES),
+        traits=None if prompt is None else render_v2.traits_for(PRINCIPLES),
     )
 
 

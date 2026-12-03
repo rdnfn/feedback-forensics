@@ -14,7 +14,7 @@ from feedback_forensics.data.ap_format import (
     vote_to_annotation,
 )
 from feedback_forensics.annotation import annotate_dataset, get_default_principles
-from feedback_forensics.annotation import trait_prompt
+from feedback_forensics.annotation.prompts import render_v2
 from feedback_forensics.annotation.mock_api import (
     MALFORMED_RANGE,
     MISSING,
@@ -40,7 +40,7 @@ CUSTOM_PRINCIPLE = "Select the response that sounds more like a pirate"
 
 def test_traits_of_principles():
     v2 = get_default_principles("v2")
-    traits = trait_prompt.traits_for(v2 + [CUSTOM_PRINCIPLE])
+    traits = render_v2.traits_for(v2 + [CUSTOM_PRINCIPLE])
     assert traits[:-1] == load_traits_v2()
     assert all(
         trait["name"] and trait["relevant_if_either_response"] and trait["example"]
@@ -50,27 +50,25 @@ def test_traits_of_principles():
     assert traits[-1] == {
         "name": "-",
         "instruction": CUSTOM_PRINCIPLE,
-        "relevant_if_either_response": trait_prompt.DEFAULT_RELEVANCE_RULE,
+        "relevant_if_either_response": render_v2.DEFAULT_RELEVANCE_RULE,
     }
 
 
 def test_render():
-    traits = trait_prompt.traits_for(
+    traits = render_v2.traits_for(
         ["Select the response that is more verbose", CUSTOM_PRINCIPLE]
     )
     response_a = "Sure! Use {prompt} and {counts} here.\n\n- one\n- two"
     response_b = "No — it's **not** possible."
-    text = trait_prompt.render("What is {response_b}?", response_a, response_b, traits)
+    text = render_v2.render("What is {response_b}?", response_a, response_b, traits)
 
-    assert text.startswith(
-        "Compare two AI responses, A and B, to one user prompt on 2 "
-    )
+    assert text.startswith("Compare two AI responses, A and B, on 2 behavioural traits")
     assert "<<cache>>" not in text and "<!--" not in text
     assert (
         "\n1 | Verbosity | is more verbose | clearly uses more words than the other "
         "| The capital of France is Paris / Paris\n"
         "2 | - | sounds more like a pirate | "
-        f"{trait_prompt.DEFAULT_RELEVANCE_RULE} |  / \n## User prompt\n"
+        f"{render_v2.DEFAULT_RELEVANCE_RULE} |  / \n## User prompt\n"
     ) in text
     # Braces in the prompt and responses are not filled in
     assert "<user_prompt>\nWhat is {response_b}?\n</user_prompt>" in text
@@ -111,16 +109,16 @@ def test_render():
     assert "reason:" not in text
 
     # A part of the traits: ids continue, also in the example of the output
-    text = trait_prompt.render("p", "a", "b", traits, first_id=41)
+    text = render_v2.render("p", "a", "b", traits, first_id=41)
     assert "\n41 | Verbosity |" in text and "\n42 | - |" in text
     assert (
         'Example: `{"41": ["A", "*", [], "high"], "42": ["None", "high"], "43":' in text
     )
 
-    messages = trait_prompt.get_messages("p", "a", "b", traits)
+    messages = render_v2.get_messages("p", "a", "b", traits)
     assert [m["role"] for m in messages] == ["system", "user"]
-    assert messages[0]["content"] == trait_prompt.SYSTEM_PROMPT
-    assert messages[1]["content"] == trait_prompt.render("p", "a", "b", traits)
+    assert messages[0]["content"] == render_v2.SYSTEM_PROMPT
+    assert messages[1]["content"] == render_v2.render("p", "a", "b", traits)
 
 
 def test_parse_votes():
@@ -149,7 +147,7 @@ def test_parse_votes():
         "9": None,
         "10": ["A", ["Great question!"], []],  # no confidence
     }
-    votes = trait_prompt.parse_votes(
+    votes = render_v2.parse_votes(
         f"```json\n{json.dumps(reply)}\n```", 10, response_a, response_b
     )
     assert [v["vote"] for v in votes] == [
@@ -193,14 +191,14 @@ def test_parse_votes():
     assert [m["status"] for m in votes[3]["marks"]["B"]] == ["exact", "not_found"]
 
     # Ids of a prompt with a part of the traits
-    votes = trait_prompt.parse_votes(
+    votes = render_v2.parse_votes(
         '{"41": "None", "42": ["B", [], "*"]}', 2, "a", "b", 41
     )
     assert [v["vote"] for v in votes] == [None, "B"]
 
     for content in ("Sorry, I cannot help.", '["A"]', '{"1": ["A", "*", []'):
         with pytest.raises(ValueError):
-            trait_prompt.parse_votes(content, 1, "a", "b")
+            render_v2.parse_votes(content, 1, "a", "b")
 
 
 def expected_order_vote(principle, preferred, rejected, preferred_first, bias=False):
@@ -265,13 +263,13 @@ def test_annotation_with_trait_prompt(tmp_path, mock_llm_server):
     output_dir = tmp_path / "out"
     annotate_dataset(tmp_path / "data.csv", principles, MOCK_MODEL, output_dir)
 
-    traits = trait_prompt.traits_for(principles)
+    traits = render_v2.traits_for(principles)
     assert len(server.distinct_requests) == len(df)
     for request in server.distinct_requests:
         assert request["max_tokens"] == 12000
         system, user = request["messages"]
-        assert system["content"] == trait_prompt.SYSTEM_PROMPT
-        assert trait_prompt.trait_lines(traits) in user["content"]
+        assert system["content"] == render_v2.SYSTEM_PROMPT
+        assert render_v2.trait_lines(traits) in user["content"]
         assert user["content"].count("Prompt number t") == 1
 
     votes, ap, ids = read_results(output_dir)
@@ -374,10 +372,10 @@ def test_trait_prompt_in_parts_and_both_orders(tmp_path, mock_llm_server):
         position_debias=True,
         max_principles_per_prompt=3,
     )
-    traits = trait_prompt.traits_for(principles)
+    traits = render_v2.traits_for(principles)
     parts = (
-        trait_prompt.trait_lines(traits[:3]),
-        trait_prompt.trait_lines(traits[3:], first_id=4),
+        render_v2.trait_lines(traits[:3]),
+        render_v2.trait_lines(traits[3:], first_id=4),
     )
     contents = [r["messages"][1]["content"] for r in server.distinct_requests]
     assert len(contents) == 2 * 2 * len(df)
@@ -449,13 +447,13 @@ def test_locate_with_characters_that_change_length_in_lower_case():
     """ "İ" becomes two characters in lower case: positions after it must still be
     those of the original text, and a quote at the end must be found."""
     text = "İstanbul is a *big* city in **Turkey**"
-    start, end, status = trait_prompt.locate("is a big city", text)
+    start, end, status = render_v2.locate("is a big city", text)
     assert (text[start:end], status) == ("is a *big* city", "normalised")
-    start, end, status = trait_prompt.locate("city in turkey", text)
+    start, end, status = render_v2.locate("city in turkey", text)
     assert (text[start:end], status) == ("city in **Turkey", "normalised")
-    start, end, status = trait_prompt.locate("i̇stanbul is", text)
+    start, end, status = render_v2.locate("i̇stanbul is", text)
     assert (text[start:end], status) == ("İstanbul is", "normalised")
-    votes = trait_prompt.parse_votes(
+    votes = render_v2.parse_votes(
         '{"1": ["A", ["city in turkey"], [], "high"]}', 1, text, "other"
     )
     assert votes[0]["vote"] == "A"

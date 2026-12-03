@@ -448,7 +448,8 @@ def test_icai_era_annotations_with_other_settings_fail_before_api_calls(
 def test_v2_prompt_and_principles(tmp_path, mock_llm_server, generations):
     """With prompt version "v2": the trait prompt and the "v2" principles, the
     settings recorded, and no mixing with annotations of the former prompt."""
-    from feedback_forensics.annotation import get_default_principles, trait_prompt
+    from feedback_forensics.annotation import get_default_principles
+    from feedback_forensics.annotation.prompts import render_v2
 
     server = mock_llm_server()
     args = {"annotator_model": "openrouter/mock/annotator-a", "position_debias": True}
@@ -461,7 +462,7 @@ def test_v2_prompt_and_principles(tmp_path, mock_llm_server, generations):
         assert request["max_tokens"] == 12000
         assert request["reasoning"] == {"effort": "low"}
         content = request["messages"][1]["content"]
-        assert trait_prompt.trait_lines(trait_prompt.traits_for(principles)) in content
+        assert render_v2.trait_lines(render_v2.traits_for(principles)) in content
         assert sum(f"<user_prompt>\n{prompt}\n" in content for prompt in PROMPTS) == 1
     combined = load_ap(tmp_path / "annotations" / "combined_ap.json")
     assert get_annotation_settings(combined) == {

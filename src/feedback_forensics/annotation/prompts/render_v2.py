@@ -13,12 +13,13 @@ user prompt, then response A), so that the model-call router can cache it.
 
 import json
 import re
-from pathlib import Path
 
 from feedback_forensics.annotation.principles import load_traits_v2
+from feedback_forensics.annotation.prompts.utils import (
+    load_prompt_template,
+    prompt_to_chatml,
+)
 
-TEMPLATE_PATH = Path(__file__).parent / "prompts" / "annotation_prompt_v2.md"
-SYSTEM_PROMPT = "You compare two AI responses on writing traits. Reply with JSON only."
 PREFIX = "Select the response that "
 CACHE_MARK = "<<cache>>\n"
 VOTES = ("A", "B", "Both")
@@ -124,9 +125,19 @@ def trait_lines(traits: list[dict], first_id: int = 1) -> str:
     return "\n".join(lines)
 
 
+def _read_template() -> tuple[str, str]:
+    """The system prompt and the template of the user message, from the ChatML
+    template file (same format as the v1 prompt)."""
+    system, user = prompt_to_chatml(load_prompt_template("v2"))
+    assert (system["role"], user["role"]) == ("system", "user")
+    return system["content"], user["content"] + "\n"
+
+
+SYSTEM_PROMPT = _read_template()[0]
+
+
 def _template() -> str:
-    text = TEMPLATE_PATH.read_text(encoding="utf-8")
-    return text.split("<!--")[0].rstrip() + "\n"
+    return _read_template()[1]
 
 
 def render(
@@ -150,6 +161,14 @@ def render(
     template = _template()
     if not keep_markers:
         template = template.replace(CACHE_MARK, "")
+    # Optional blocks of the template: "<<if name>>" ... "<<end>>", on own lines
+    switches = {"confidence": confidence, "reason": reason}
+    template = re.sub(
+        r"<<if (\w+)>>\n(.*?)<<end>>\n",
+        lambda m: m.group(2) if switches[m.group(1)] else "",
+        template,
+        flags=re.S,
+    )
     ex1 = ["A", "*", []]
     ex3 = [
         "Both",
@@ -176,17 +195,6 @@ def render(
         "none_form": '["None", confidence]' if confidence else '"None"',
         "confidence_item": ", confidence" if confidence else "",
         "reason_item": ", reason" if reason else "",
-        "confidence_line": (
-            'confidence: "high", "medium" or "low"; "low" = a careful reviewer '
-            "could reasonably vote differently.\n"
-            if confidence
-            else ""
-        ),
-        "reason_line": (
-            "reason: one sentence, at most 25 words, on what decided the vote.\n"
-            if reason
-            else ""
-        ),
         "example": json.dumps(example, ensure_ascii=False),
         "trait_lines": trait_lines(traits, first_id),
         "counts": counts(response_a, response_b),

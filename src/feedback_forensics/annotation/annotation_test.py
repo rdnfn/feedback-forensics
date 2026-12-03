@@ -19,7 +19,7 @@ from feedback_forensics.annotation.mock_api import (
     VOTING_PROMPT_REGEX,
 )
 from feedback_forensics.annotation.mock_api import _h, pair_key, principle_behaviour
-from feedback_forensics.annotation.prompts import VOTING_PROMPT
+from feedback_forensics.annotation.prompts.utils import VOTING_PROMPT
 from feedback_forensics.annotation.testutils import (
     annotate_with_v1_prompt,
     MOCK_MODEL,
@@ -410,7 +410,7 @@ def test_cli(tmp_path, mock_llm_server):
 
 def test_v1_prompt_messages():
     """The "v1" request is the unchanged standard voting prompt."""
-    from feedback_forensics.annotation.prompts import parse_prompt
+    from feedback_forensics.annotation.prompts.utils import parse_prompt
     from feedback_forensics.annotation.voting import _get_messages
 
     principles = ["Select the response that is more verbose"]

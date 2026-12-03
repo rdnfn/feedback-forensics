@@ -37,7 +37,7 @@ VOTING_PROMPT_REGEX = re.compile(
     r"should be selected:\n(?P<principles>.*)\n\nAnswer in json format",
     re.DOTALL,
 )
-# The "v2" annotation prompt (`trait_prompt`)
+# The "v2" annotation prompt (`render_v2`)
 TRAIT_PROMPT_REGEX = re.compile(
     r"## Traits\n\n[^\n]*\n\n(?P<traits>.*)\n## User prompt\n\n"
     r"<user_prompt>\n(?P<prompt>.*)\n</user_prompt>\n## Response A\n\n"

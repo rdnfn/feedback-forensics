@@ -23,7 +23,7 @@ criteria:
 - out of place: the trait does not fit with the others, e.g. because it is a
   judgement of quality instead of a personality trait.
 
-The "v2" annotation prompt (`trait_prompt`, the default) states the name, relevance
+The "v2" annotation prompt (`render_v2`, the default) states the name, relevance
 rule and example pair of each trait. The former prompt (`prompt_version="v1"`) only
 states the instructions.
 """

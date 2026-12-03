@@ -107,7 +107,7 @@ def annotate_dataset(
             in api_calls.jsonl (token usage and cost are always logged).
         dataset_name: Name of the resulting dataset.
         prompt_version: Annotation prompt. "v2" (default): the trait prompt
-            (`feedback_forensics.annotation.trait_prompt`), which states name,
+            (`feedback_forensics.annotation.prompts.render_v2`), which states name,
             relevance rule and example pair of the default "v2" traits (other
             principles get a general rule), the user prompt once, and script
             counts of both responses. The data must have a `prompt` column.

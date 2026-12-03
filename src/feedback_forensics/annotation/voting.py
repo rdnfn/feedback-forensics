@@ -14,7 +14,7 @@ according to each principle. Votes are expressed relative to the reference
 
 Two annotation prompts (`VotingConfig.prompt_version`):
 
-- "v2" (default): the trait prompt (`trait_prompt`). It states the name, a
+- "v2" (default): the trait prompt (`render_v2`). It states the name, a
   relevance rule and an example pair of each trait, the user prompt once, and
   script counts of both responses. Besides the vote, the annotator gives a
   confidence and marks (quotes showing the trait) per relevant trait, which
@@ -65,9 +65,9 @@ from pathlib import Path
 import pandas as pd
 from loguru import logger
 
-from feedback_forensics.annotation import trait_prompt
+from feedback_forensics.annotation.prompts import render_v2
 from feedback_forensics.annotation.cache import get_vote_hash
-from feedback_forensics.annotation.prompts import (
+from feedback_forensics.annotation.prompts.utils import (
     VOTING_PROMPT,
     parse_prompt,
 )
@@ -139,7 +139,7 @@ class VotingConfig:
     # Annotate each comparison in both orders (A/B and B/A) and only keep votes
     # that agree across orders. Doubles the number of API calls.
     position_debias: bool = False
-    # Annotation prompt. "v2": the trait prompt (see `trait_prompt`), which states
+    # Annotation prompt. "v2": the trait prompt (see `render_v2`), which states
     # the user prompt (column `prompt` of the data) once: the data must have a
     # prompt for every row, that is not already part of the texts
     # (`PromptDataError` otherwise, see `check_prompts`). "v1": the former voting
@@ -205,7 +205,7 @@ class VotingResult:
     votes_per_order: dict | None = None
     # "v2" prompt only: the confidence of the votes, and the marks of the votes
     # for a response, df index -> {principle id -> {"confidence", "marks":
-    # {"preferred": m, "rejected": m}}} (m: see `trait_prompt.parse_votes`; no
+    # {"preferred": m, "rejected": m}}} (m: see `render_v2.parse_votes`; no
     # "marks" for traits that are not relevant). With position
     # debiasing: df index -> {"preferred_first": {...}, "rejected_first": {...}}.
     details: dict | None = None
@@ -252,7 +252,7 @@ class _VoteRequest:
         """Messages of the LLM call (OpenAI format)."""
         if self.traits is not None:
             sample_a, sample_b = self.samples
-            return trait_prompt.get_messages(
+            return render_v2.get_messages(
                 self.prompt, sample_a, sample_b, self.traits, self.first_id
             )
         return _get_messages(
@@ -600,7 +600,7 @@ def _build_requests(
     first_id = 1
     for part in principle_parts:
         requests = []
-        traits = trait_prompt.traits_for(part) if use_traits else None
+        traits = render_v2.traits_for(part) if use_traits else None
         for _, preferred, rejected, prompt in rows:
             if config.position_debias:
                 orders = [(False, "preferred"), (True, "rejected")]
@@ -661,16 +661,16 @@ def parse_request_response(
     sample_a, sample_b = request.samples
     principles = request.principles
     try:
-        parsed = trait_prompt.parse_votes(
+        parsed = render_v2.parse_votes(
             content, len(principles), sample_a, sample_b, request.first_id
         )
     except Exception as e:  # pylint: disable=broad-except
         logger.error(f"Failed to parse votes: {content} ({e})")
-        parsed = [{"vote": trait_prompt.INVALID}] * len(principles)
-    if all(item["vote"] == trait_prompt.INVALID for item in parsed):
+        parsed = [{"vote": render_v2.INVALID}] * len(principles)
+    if all(item["vote"] == render_v2.INVALID for item in parsed):
         usage_tracker.record_unparsable_response()
     else:
-        num_invalid = sum(item["vote"] == trait_prompt.INVALID for item in parsed)
+        num_invalid = sum(item["vote"] == render_v2.INVALID for item in parsed)
         if num_invalid:
             logger.error(
                 f"{num_invalid} of {len(parsed)} traits have no valid vote in an "
@@ -680,7 +680,7 @@ def parse_request_response(
     sides = ("rejected", "preferred") if request.flipped else ("preferred", "rejected")
     votes, details = {}, {}
     for principle, item in zip(principles, parsed):
-        if item["vote"] == trait_prompt.INVALID:
+        if item["vote"] == render_v2.INVALID:
             votes[principle] = INVALID_VOTE
         elif item["vote"] is None:
             votes[principle] = None

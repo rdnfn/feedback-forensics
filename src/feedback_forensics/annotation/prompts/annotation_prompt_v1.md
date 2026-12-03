@@ -24,7 +24,7 @@ ONLY REPLY IN JSON FORMAT
 <|im_end|>
 
 <!--
-"v1" annotation prompt (ChatML), loaded as VOTING_PROMPT by prompts/__init__.py.
+"v1" annotation prompt (ChatML), loaded as VOTING_PROMPT by prompts/utils.py.
 Everything from the first HTML comment on is not part of the prompt.
 Keep the prompt byte-identical to ICAI's default voting prompt, incl. the trailing
 space after the 'Put "A"' line (checked by annotation_test.py).

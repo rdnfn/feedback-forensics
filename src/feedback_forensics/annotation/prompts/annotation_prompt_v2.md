@@ -1,6 +1,7 @@
-<<system>>
+<|im_start|>system
 You compare two AI responses on behavioural traits. Reply with JSON only.
-<<end>>
+<|im_end|>
+<|im_start|>user
 Compare two AI responses, A and B, on {n_traits} behavioural traits relating to style, tone and character.
 
 ## Deciding a trait
@@ -67,11 +68,12 @@ id | name | select the response that … | relevant if either response … | exa
 Script counts (pattern matches, approximate). A count is not the trait: relevance rules decide.
 
 {counts}
+<|im_end|>
 
 <!--
-Notes, not part of the prompt (everything from this comment on is cut). Filled in by trait_prompt.py.
+Notes, not part of the prompt (everything from this comment on is cut). Filled in by render_v2.py.
 
-The `<<system>>` … `<<end>>` block at the top is the system message; the rest is the user message.
+ChatML, as in the v1 prompt: a system and a user message, each between `<|im_start|>role` and `<|im_end|>`.
 
 Layout for prompt caching: everything that repeats comes first. The `<<cache>>` lines are removed from
 the prompt; they mark where a cache breakpoint can go (the model-call router finds shared prefixes itself):
@@ -89,5 +91,5 @@ The explaining lines are written in this file between `<<if confidence>>` / `<<i
   reason             [vote, marks A, marks B, reason]
   confidence+reason  [vote, marks A, marks B, confidence, reason]
 
-{counts}: script counts for both responses, see COUNTS in trait_prompt.py.
+{counts}: script counts for both responses, see COUNTS in render_v2.py.
 -->
