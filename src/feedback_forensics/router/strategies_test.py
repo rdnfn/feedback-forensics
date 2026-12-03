@@ -305,3 +305,26 @@ def test_calls_with_another_reasoning_effort_share_prefixes():
     plan = plan_for("live_ordered", calls + effort, Policy())
     assert len(plan.steps) == 6 and plan.choices == ((MODEL, "live_ordered"),)
     assert sum(step.after is None for step in plan.steps) == 1
+
+
+def test_output_tokens_assumed_with_reasoning():
+    """Without a figure from stored answers, calls with reasoning are assumed to
+    give much longer answers; `max_tokens` caps the assumption, and a figure
+    from stored answers replaces it."""
+    from dataclasses import replace
+
+    from feedback_forensics.router.datatypes import Params
+    from feedback_forensics.router.strategies import (
+        ASSUMED_OUTPUT_TOKENS,
+        ASSUMED_REASONING_OUTPUT_TOKENS,
+        _output_tokens,
+    )
+
+    call = make_call(0, 0)
+    plain = replace(call, params=Params(max_tokens=12000))
+    low = replace(call, params=Params(max_tokens=12000, reasoning_effort="low"))
+    assert _output_tokens(plain) == ASSUMED_OUTPUT_TOKENS
+    assert _output_tokens(low) == ASSUMED_REASONING_OUTPUT_TOKENS
+    capped = replace(call, params=Params(max_tokens=1000, reasoning_effort="low"))
+    assert _output_tokens(capped) == 1000
+    assert _output_tokens(replace(low, expected_output_tokens=4321.5)) == 4321.5

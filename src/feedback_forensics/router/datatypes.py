@@ -73,7 +73,10 @@ class Call:
     not sent to the provider. To ask the same prompt again and keep both
     answers, use another seed. `key` identifies the call (see `call_key`): it
     depends on model, params, messages and seed only, not on the tag, and not on
-    where the prompt is later cut for caching.
+    where the prompt is later cut for caching. `expected_output_tokens` is the
+    planner's estimate of the answer's length (reasoning included; None: an
+    assumption, see `feedback_forensics.router.strategies`). The router sets it
+    from stored answers of calls with the same model and params.
     """
 
     model: str
@@ -81,6 +84,7 @@ class Call:
     params: Params = Params()
     tag: Any = field(default=None, compare=False)
     seed: int = 1
+    expected_output_tokens: float | None = field(default=None, compare=False)
     key: str = field(init=False, compare=False)
 
     def __post_init__(self):

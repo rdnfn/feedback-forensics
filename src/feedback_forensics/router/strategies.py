@@ -43,8 +43,13 @@ from feedback_forensics.router.datatypes import (
 )
 
 # --- Assumptions of the estimates (not measured) --------------------------------
-# Output tokens per call (capped by the call's `max_tokens`)
+# Output tokens per call where no stored answer of a call with the same model
+# and params gives a figure (`Call.expected_output_tokens`); capped by the
+# call's `max_tokens`. With reasoning, the reasoning tokens are output tokens:
+# claude-haiku-5.5 at reasoning effort "low" gave 3,039 output tokens per call
+# (2,000 of them reasoning) for the v2 annotation prompt (100 calls).
 ASSUMED_OUTPUT_TOKENS = 300
+ASSUMED_REASONING_OUTPUT_TOKENS = 3000
 # Duration of a live call
 ASSUMED_LIVE_LATENCY = timedelta(seconds=20)
 # Time until the results of a batch are available (OpenRouter: within ~24 h)
@@ -90,10 +95,16 @@ class Draft:
     ttl: str = TTL_5M
 
 
-def _output_tokens(call: Call) -> int:
+def _output_tokens(call: Call) -> float:
+    expected = call.expected_output_tokens
+    if expected is None:
+        reasoning = call.params.reasoning_effort not in (None, "none")
+        expected = (
+            ASSUMED_REASONING_OUTPUT_TOKENS if reasoning else ASSUMED_OUTPUT_TOKENS
+        )
     if call.params.max_tokens is None:
-        return ASSUMED_OUTPUT_TOKENS
-    return min(ASSUMED_OUTPUT_TOKENS, call.params.max_tokens)
+        return expected
+    return min(expected, call.params.max_tokens)
 
 
 def finish_plan(

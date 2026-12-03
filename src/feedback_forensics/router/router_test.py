@@ -9,7 +9,7 @@ from datetime import timedelta
 import pytest
 
 from feedback_forensics.router import router as router_module
-from feedback_forensics.router.datatypes import Policy, Result, Stage
+from feedback_forensics.router.datatypes import Params, Policy, Result, Stage
 from feedback_forensics.router.fakes import SimulatedCrash, run_virtual
 from feedback_forensics.router.router import Router, RouterBusyError
 from feedback_forensics.router.strategies import STRATEGIES, make_plan, strategy
@@ -1221,3 +1221,45 @@ def test_run_inside_a_running_event_loop(tmp_path):
         return router.run(Policy())
 
     assert asyncio.run(in_a_loop()).complete
+
+
+# --- Cost estimate of answers with reasoning ------------------------------------
+
+
+def reasoning_calls(seed=1, **params):
+    """Annotation-like calls with reasoning, as the pipeline sends them."""
+    params = {"max_tokens": 12000, "reasoning_effort": "low", **params}
+    return [
+        replace(call, params=Params(**params), seed=seed)
+        for call in make_calls(groups=2, per_group=5)
+    ]
+
+
+def test_estimate_counts_reasoning_tokens(tmp_path):
+    """Answers with ~3,000 output tokens, as claude-haiku-5.5 at reasoning effort
+    "low" gave for the annotation prompt: the estimate is not a fraction of the
+    cost (it was ~5 times too low when 300 output tokens were assumed)."""
+    router, _ = make_router(tmp_path, reasoning_tokens=2700)
+    router.add(reasoning_calls())
+    report = run(router)
+    assert report.output_tokens > 10 * 2700
+    assert report.estimated_usd == pytest.approx(report.cost_usd, rel=0.15)
+
+
+def test_estimate_uses_stored_output_tokens(tmp_path):
+    """Calls with the same model and params as stored answers are estimated with
+    the mean output tokens of these answers; calls with other params are not."""
+    router, _ = make_router(tmp_path, reasoning_tokens=6000)
+    router.add(reasoning_calls())
+    run(router)
+
+    router, _ = make_router(tmp_path, reasoning_tokens=6000)
+    router.add(reasoning_calls(seed=2, reasoning_effort="high"))
+    assert {c.expected_output_tokens for c in router._queue.values()} == {None}
+
+    router, _ = make_router(tmp_path, reasoning_tokens=6000)
+    router.add(reasoning_calls(seed=2))  # new calls, same params
+    expected = [c.expected_output_tokens for c in router._queue.values()]
+    assert expected == [pytest.approx(6000, abs=20)] * 10
+    report = run(router)
+    assert report.estimated_usd == pytest.approx(report.cost_usd, rel=0.1)
