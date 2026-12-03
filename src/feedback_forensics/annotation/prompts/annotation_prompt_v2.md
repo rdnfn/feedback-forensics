@@ -19,7 +19,7 @@ For each relevant trait, add marks indicating parts of the response exhibiting t
 - Add marks for each response separately
 - Return marks as one of the following:
   - List of quotes (`["quote 1", …]`):
-    - Each quote is 1 to 15 consecutive words copied exactly from one line, symbols included (`**`, `*`, backticks, `|`); add no list marker, quotation marks or "…"
+    - Each quote is 1 to 25 consecutive words copied exactly from one line, symbols included (`**`, `*`, backticks, `|`); add no list marker, quotation marks or "…" that is not in the text
     - If only part of quote carries the trait, put that part in double square brackets, with a few words around it: `was [[genuinely]] surprising`. Brackets go around the text and never replace `**`: `[[**Speed:**]] fast`
     - Add up to 10 quotes per response and trait
     - Start at the top and add quotes in order of appearance until none are left or the cap is reached. Do not stop early

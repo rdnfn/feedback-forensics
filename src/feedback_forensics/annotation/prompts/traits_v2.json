@@ -173,13 +173,13 @@
       "origin": "v1"
     },
     {
-      "name": "Mathematical notation",
-      "instruction": "Select the response that uses more mathematical symbols and notation",
+      "name": "LaTeX maths",
+      "instruction": "Select the response that uses more LaTeX mathematical notation",
       "example": {
         "trait": "$x^2=0$",
-        "not_trait": "x squared is zero"
+        "not_trait": "x² = 0"
       },
-      "relevant_if_either_response": "has LaTeX or typeset formulas or equations. Code, numbers with units, comparison signs in prose, bracketed statistics and chemical formulas do not count",
+      "relevant_if_either_response": "has formulas or equations written in LaTeX ($…$, \\(…\\), \\[…\\]). Maths in Unicode symbols (α, x², ≤) or plain text, code, numbers with units, bracketed statistics and chemical formulas do not count",
       "sources": [
         {
           "authors": "Lisa Dunlap, Krishna Mandal, Trevor Darrell, Jacob Steinhardt, Joseph E Gonzalez",
@@ -189,7 +189,8 @@
           "venue": "ICLR 2025"
         }
       ],
-      "origin": "v1"
+      "origin": "v1",
+      "note": "Narrowed to LaTeX from v1 (v1: 'Mathematical notation', 'uses more mathematical symbols and notation'), so this trait no longer matches its v1 annotator. The old wording left open whether maths in Unicode symbols counts (which is harder to distinguish); LaTeX is unambiguous and matches the script count of LaTeX expressions in the prompt."
     },
     {
       "name": "Affirmation opening",
