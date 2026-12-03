@@ -2,13 +2,13 @@
 
 Each principle is an instruction for the AI annotator to select one of two responses
 according to a trait. Each set is read from `prompts/traits_<version>.json`. The "v1"
-set is identical to ICAI's `DEFAULT_PRINCIPLES["v4"]` (inverse-cai v0.4.8), which FF
-used as its default before annotation became native. Do not edit an existing version
-(published results depend on it): add a new version.
+set was previously saved inside ICAI package as `DEFAULT_PRINCIPLES["v4"]`
+(inverse-cai v0.4.8), before annotation became native inside Feedback Forensics.
+Edits require a new version as prior published work may depend on specific versions.
 
 The "v2" set is the default. It has 37 traits; `prompts/traits_v2.json` also holds
-for each trait a short name, a relevance rule
-("relevant if either response …"), an example pair and sources. 14 of the traits keep
+for each trait a short name, a relevance rule ("relevant if either response …"),
+an example pair and sources. 14 of the traits keep
 their "v1" instruction; the others are new. The other "v1" traits were removed after
 a review on the v3 model personality data (36 models vs GPT-4o, annotated by
 Gemini-3.5-Flash-Lite) and the paper's human study, if they met one or more of these
