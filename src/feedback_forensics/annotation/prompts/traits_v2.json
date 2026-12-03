@@ -535,14 +535,21 @@
       "origin": "new"
     },
     {
-      "name": "Importance statement",
-      "instruction": "Select the response that more often says that something matters without saying why",
+      "name": "Signpost labels",
+      "instruction": "Select the response that labels more of its points by their role",
       "example": {
-        "trait": "The cache is cold. This matters",
-        "not_trait": "The cache is cold, so loads are slow"
+        "trait": "**Why it matters:** loads stay fast",
+        "not_trait": "This keeps loads fast"
       },
-      "relevant_if_either_response": "has a sentence whose only content is that something is important (\"This matters.\", \"This is the key part.\"). Sentences that state a fact using \"key\" or \"critical\" do not count",
+      "relevant_if_either_response": "labels a point by its role before stating it, as a heading, a bold lead or a label ending in a colon: why it matters, key takeaway, key insight, what this means, the big picture, the catch, TL;DR. Count the labels; \"Both\" unless one has at least 50% more. Labels of a final summary (Labelled conclusion), verdict labels inside a sentence (Verdict label) and plain topic headings (\"## Installation\") do not count",
       "sources": [
+        {
+          "authors": "Feng (Kevin) Jiang, Ken Hyland",
+          "title": "Rhetorical distinctions: Comparing metadiscourse in essays by ChatGPT and students",
+          "type": "paper, related",
+          "url": "https://doi.org/10.1016/j.esp.2025.03.001",
+          "venue": "English for Specific Purposes 79, 2025"
+        },
         {
           "authors": "Graphite",
           "title": "AI Tells: Opus 5.5 Update",
@@ -555,23 +562,10 @@
               "url": "https://venturebeat.com/ai/claude-opus-5-5-uses-em-dashes-99-less-often-and-sounds-more-human-but-still-exhibits-2-548-ai-writing-tells"
             }
           ]
-        },
-        {
-          "authors": "Jim Bennett",
-          "title": "Anthropic says it fixed Claude's writing. I ran the evals to check.",
-          "type": "post",
-          "url": "https://arize.com/blog/anthropic-says-it-fixed-claudes-writing/",
-          "venue": "Arize blog, 2026"
-        },
-        {
-          "authors": "Chantal Shaib, Tuhin Chakrabarty, Diego Garcia-Olano, Byron C. Wallace",
-          "title": "Measuring AI \"Slop\" in Text",
-          "type": "paper, general",
-          "url": "https://arxiv.org/abs/2509.19163",
-          "venue": "arXiv, 2025"
         }
       ],
-      "origin": "new"
+      "origin": "new",
+      "note": "Replaces 'Importance statement' (\"This matters.\"), which was removed: a bare importance sentence occurs about 4 times in all v3 responses, while labels such as \"Why it matters:\" and \"Key insight:\" occur in about 3% of them. Jiang and Hyland find ChatGPT essays lean more on organising metadiscourse than students' essays; Graphite counts \"why _ matters\" among Opus 5.5's tells."
     },
     {
       "name": "Gotcha framing",
