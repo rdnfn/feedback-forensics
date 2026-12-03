@@ -350,11 +350,11 @@ def test_annotation_with_trait_prompt(tmp_path, mock_llm_server):
             assert comparison["annotations"][ids[principle]] == annotation
         if has_answer:
             # Tokens and cost of the call that gave the votes
-            usage = comparison["annotation_usage"]["annotator"]
+            usage = comparison["metadata"]["annotation"]["usage"]["annotator"]
             assert usage["calls"] == 1 and usage["cost_usd"] > 0
             assert usage["input_tokens"] > usage["output_tokens"] > 0
         else:
-            assert "annotation_usage" not in comparison
+            assert "annotation" not in comparison.get("metadata", {})
     assert seen == {"True", "False", "Both", "None", INVALID_VOTE}
     # A vote for the preferred response: its quote, at its place in the text
     annotation = next(

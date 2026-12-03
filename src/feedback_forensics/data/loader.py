@@ -5,7 +5,11 @@ import time
 import msgspec.json as mjson
 import pandas as pd
 from loguru import logger
-from feedback_forensics.data.ap_format import UNKNOWN_CONFIG, hash_string
+from feedback_forensics.data.ap_format import (
+    UNKNOWN_CONFIG,
+    hash_string,
+    is_annotation_metadata,
+)
 from feedback_forensics.app.utils import get_csv_columns
 from feedback_forensics.app.constants import (
     DEFAULT_ANNOTATOR_COL_NAME,
@@ -286,7 +290,9 @@ def get_votes_dict_from_annotated_pairs_json(results_path: pathlib.Path) -> dict
 
         # add metadata columns per comparison
         for key, value in comparison.get("metadata", {}).items():
-            row_data[key] = value
+            # (not the information on the annotation, e.g. its API usage)
+            if not is_annotation_metadata(key, value):
+                row_data[key] = value
 
         comparisons_data.append(row_data)
 

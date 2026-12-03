@@ -314,8 +314,14 @@ def test_usage_and_cost_logging(tmp_path, mock_llm_server):
 
     # The annotations record the usage of all API calls that created them
     ap = json.load(open(tmp_path / "out/results/070_annotations_train_ap.json"))
+    # (under the name of the annotation config, which the summary names)
+    (config,) = ap["metadata"]["annotation_configs"]
+    assert summary.pop("config_name") == config
+    assert summary.pop("annotator_model") == ap["metadata"]["annotation_configs"][
+        config
+    ]["annotator_model"]
     assert ap["metadata"]["annotation_usage"] == {
-        k: v for k, v in summary.items() if k != "this_run"
+        config: {k: v for k, v in summary.items() if k != "this_run"}
     }
 
     # Malformed, markdown-wrapped and truncated responses are unparsable

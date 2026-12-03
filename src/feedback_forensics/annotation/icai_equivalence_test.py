@@ -98,7 +98,10 @@ def normalise_ap(ap: dict) -> dict:
     ap["metadata"]["default_annotator"] = ids[ap["metadata"]["default_annotator"]]
     ap["annotators"] = {ids[k]: v for k, v in ap["annotators"].items()}
     for comparison in ap["comparisons"]:
-        comparison.pop("annotation_usage", None)
+        metadata = comparison.get("metadata", {})
+        metadata.pop("annotation", None)
+        if "metadata" in comparison and not metadata:
+            del comparison["metadata"]
         comparison["annotations"] = {
             ids[k]: v for k, v in comparison["annotations"].items()
         }

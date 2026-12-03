@@ -2,7 +2,8 @@
 
 The calls of an annotation are logged as JSON lines in `api_calls.jsonl`: one
 entry per call with its result (`call_id`, token usage, cost, finish reason;
-with `log_content=True` also the request messages, response text and full
+with `log_content=True` also the request messages, response text, the model's
+reasoning if returned, and full
 response metadata), also for calls that failed and for answers without valid
 vote. The calls are sent by the model-call router and logged once it is done
 (see `feedback_forensics.annotation.router_voting`): every answer and failed
@@ -174,6 +175,8 @@ class UsageTracker:
             if isinstance(response, dict):
                 message = (response.get("choices") or [{}])[0].get("message") or {}
                 entry["response_text"] = message.get("content")
+                if message.get("reasoning"):  # the model's reasoning, if returned
+                    entry["response_reasoning"] = message.get("reasoning")
                 entry["response_metadata"] = {
                     k: v for k, v in response.items() if k != "choices"
                 }
@@ -339,7 +342,8 @@ def summarise_usage(
 
 def combine_usage_summaries(summaries: list[dict | None]) -> dict:
     """Totals of the usage summaries (see `summarise_usage`) of several annotation
-    runs, e.g. of the annotation files merged into one dataset.
+    runs with the same annotation config, e.g. of the annotation files merged
+    into one dataset. A summary may itself be combined (from this function).
 
     A summary may be None if unknown (e.g. annotated before usage was recorded):
     the totals then only cover the other runs, `cost_complete` is false and the
@@ -357,8 +361,12 @@ def combine_usage_summaries(summaries: list[dict | None]) -> dict:
     for s in known:
         list_prices.update(s.get("list_price_per_token") or {})
     combined = {
-        "num_annotation_runs": len(summaries),
-        "num_annotation_runs_without_usage": len(summaries) - len(known),
+        "num_annotation_runs": len(summaries)
+        - len(known)
+        + sum(s.get("num_annotation_runs", 1) for s in known),
+        "num_annotation_runs_without_usage": len(summaries)
+        - len(known)
+        + total("num_annotation_runs_without_usage"),
         **{
             field: total(field)
             for field in (

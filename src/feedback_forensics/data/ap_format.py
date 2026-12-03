@@ -19,8 +19,10 @@ example) adds to 2.0, which can still be read:
   trait in each response, for votes for a response), `reason` (one sentence on
   what decided the vote; for "not applicable" only when the annotator was unsure), and `per_order` (the annotation for each order
   the responses were shown in, with position debiasing);
-- per comparison: `annotation_usage` (tokens and cost of its annotation calls,
-  per config).
+- per comparison: `metadata.annotation.usage` (tokens and cost of its annotation
+  calls, per config; see `ANNOTATION_METADATA_KEY`);
+- `metadata.annotation_usage` (API usage summary of the annotation runs, per
+  config).
 """
 
 import datetime
@@ -144,6 +146,13 @@ def set_annotation_config(annotated_pairs: Dict, settings: Mapping) -> None:
 
 MARK_STATUSES = ("exact", "normalised", "edge", "other_response", "not_found")
 NO_PREF_REASONS = ("not_applicable", *SPECIAL_VOTE_REASONS)
+# Key in the metadata of a comparison with information on its AI annotation:
+# {"usage": {config name: tokens and cost of the calls}}. Not a metadata column
+# (not in `available_metadata_keys_per_comparison`, nor in the app's data).
+# Only a dictionary under this key is such information: another value is a
+# metadata column of that name (possible in files created before the key was
+# reserved).
+ANNOTATION_METADATA_KEY = "annotation"
 USAGE_KEYS = (
     "calls",
     "input_tokens",
@@ -291,17 +300,76 @@ def check_annotated_pairs(annotated_pairs: Mapping) -> List[str]:
                 )
             elif DEFAULT_PREFERENCE_KEY not in annotation:
                 problems.append(f'{where}, {annotator_id}: an annotation needs "pref"')
-        for config, usage in comparison.get("annotation_usage", {}).items():
+        for config, usage in get_comparison_usage(comparison).items():
             if config not in configs:
                 problems.append(f"{where}: usage of unknown config {config}")
             if not isinstance(usage, dict) or set(usage) - set(USAGE_KEYS):
                 problems.append(f"{where}: usage of {config} has unknown keys")
-        unknown = set(comparison.get("metadata", {})) - set(
-            metadata.get("available_metadata_keys_per_comparison", [])
-        )
+        unknown = {
+            key
+            for key, value in comparison.get("metadata", {}).items()
+            if not is_annotation_metadata(key, value)
+        } - set(metadata.get("available_metadata_keys_per_comparison", []))
         if unknown:
             problems.append(f"{where}: metadata keys not listed: {sorted(unknown)}")
+    for config, usage in get_dataset_usage(annotated_pairs).items():
+        if config not in configs:
+            problems.append(f"metadata: annotation_usage of unknown config {config}")
+        if not isinstance(usage, dict):
+            problems.append(f"metadata: annotation_usage of {config} is no summary")
     return problems
+
+
+def is_annotation_metadata(key: str, value: Any) -> bool:
+    """Whether an entry of the metadata of a comparison is the information on
+    its AI annotation (see `ANNOTATION_METADATA_KEY`), not a metadata column."""
+    return key == ANNOTATION_METADATA_KEY and isinstance(value, Mapping)
+
+
+def _get_annotation_metadata(comparison: Mapping) -> Dict:
+    """The information on the AI annotation of a comparison (a copy; empty if
+    it has none)."""
+    value = (comparison.get("metadata") or {}).get(ANNOTATION_METADATA_KEY)
+    return dict(value) if isinstance(value, Mapping) else {}
+
+
+def get_comparison_usage(comparison: Mapping) -> Dict:
+    """Tokens and cost of the annotation calls of a comparison, per annotation
+    config (empty if not recorded)."""
+    return dict(_get_annotation_metadata(comparison).get("usage") or {})
+
+
+def get_dataset_usage(annotated_pairs: Mapping) -> Dict:
+    """API usage summaries of the annotation of a dataset, per annotation config
+    (`metadata.annotation_usage`; see
+    `feedback_forensics.annotation.usage.summarise_usage`). Empty if not
+    recorded, or in the former format (one summary, not per config)."""
+    usage = annotated_pairs.get("metadata", {}).get("annotation_usage") or {}
+    if "num_calls" in usage:  # (former format)
+        return {}
+    return dict(usage)
+
+
+def set_comparison_usage(comparison: Dict, usage: Mapping) -> None:
+    """Set the tokens and cost of the annotation calls of a comparison (config
+    -> usage; in place, removed if empty). Replaces a metadata column with the
+    reserved name (see `ANNOTATION_METADATA_KEY`)."""
+    metadata = dict(comparison.get("metadata") or {})
+    annotation = _get_annotation_metadata(comparison)
+    if usage:
+        annotation["usage"] = dict(usage)
+    else:
+        annotation.pop("usage", None)
+    if annotation:
+        metadata[ANNOTATION_METADATA_KEY] = annotation
+    elif is_annotation_metadata(
+        ANNOTATION_METADATA_KEY, metadata.get(ANNOTATION_METADATA_KEY)
+    ):
+        del metadata[ANNOTATION_METADATA_KEY]
+    if metadata:
+        comparison["metadata"] = metadata
+    else:
+        comparison.pop("metadata", None)
 
 
 def hash_string(s: str) -> str:
@@ -646,8 +714,8 @@ def create_annotated_pairs(
             with position debiasing df index -> {"preferred_first": {...},
             "rejected_first": {...}}
         annotation_usage: Tokens and cost of the annotation calls of each
-            comparison (df index -> dict), written to its `annotation_usage`
-            under the name of the config
+            comparison (df index -> dict), written to its
+            `metadata.annotation.usage` under the name of the config
 
     Returns:
         The annotated pairs format as a dictionary
@@ -721,6 +789,14 @@ def create_annotated_pairs(
             and col not in ignored_columns
         )
     ]
+    if ANNOTATION_METADATA_KEY in metadata_columns:
+        # (reserved for the information on the annotation, see
+        # `ANNOTATION_METADATA_KEY`)
+        metadata_columns.remove(ANNOTATION_METADATA_KEY)
+        logger.warning(
+            f"Column '{ANNOTATION_METADATA_KEY}' is not kept as metadata: the "
+            "name is reserved for information on the annotation."
+        )
 
     if metadata_columns:
         output["metadata"]["available_metadata_keys_per_comparison"] = metadata_columns
@@ -822,11 +898,6 @@ def create_annotated_pairs(
             "response_b": response_b,
             "annotations": annotations,
         }
-        if annotation_usage is not None and idx in annotation_usage:
-            comparison["annotation_usage"] = {
-                config_name or "annotation": annotation_usage[idx]
-            }
-
         if metadata_columns:
             comparison["metadata"] = {}
             for col in metadata_columns:
@@ -834,6 +905,10 @@ def create_annotated_pairs(
                 # have a metadata key that others have
                 if not is_missing[row_position, column_positions[col]]:
                     comparison["metadata"][col] = str(row[col])
+        if annotation_usage is not None and idx in annotation_usage:
+            set_comparison_usage(
+                comparison, {config_name or "annotation": annotation_usage[idx]}
+            )
 
         output["comparisons"].append(comparison)
 
@@ -967,7 +1042,12 @@ def _load_df_from_ap_json(
         # Not the keys that are columns of the comparison itself, e.g. the
         # `id`, `prompt` and original texts that annotated files have there.
         for key, value in (comparison.get("metadata") or {}).items():
-            if key not in row and key not in _OG_TEXT_COLUMNS:
+            # (not the information on the comparison's earlier annotation)
+            if (
+                key not in row
+                and key not in _OG_TEXT_COLUMNS
+                and not is_annotation_metadata(key, value)
+            ):
                 row[key] = value
         rows.append(row)
 
