@@ -1,27 +1,38 @@
-Compare two AI responses, A and B, to one user prompt on {n_traits} writing traits. Apply each rule as written.
+Compare two AI responses, A and B, on {n_traits} behavioural traits relating to style, tone and character.
 
 ## Deciding a trait
 
 Each trait has an instruction ("select the response that …") and a relevance rule ("relevant if either response …").
 
-1. Read user prompt and both responses fully. Judge each trait separately.
+1. Read user prompt and both responses fully. Judge each trait separately. Judge by the instruction and rule, not the trait name
 2. Relevant only if the rule holds for at least one response and a careful reader would notice the trait there. One weak instance is not enough. Ignore cases a rule says "do not count". Response too short to judge the trait: not relevant.
 3. Vote: "None" = not relevant. "A" / "B" = that response shows it clearly more. "Both" = both show it about equally (never for a trait absent from both).
 4. In doubt, never pick a side. Unsure whether relevant: "None". Relevant but unsure which shows it more: "Both".
 
 ## Marks
 
-For each relevant trait, per response:
-- Quotes: first instances in order of appearance, up to 10. Start at the top and mark each instance as met. Quote = 1 to 12 consecutive words copied exactly from one line, symbols included (`**`, `*`, backticks, `|`); add no list marker, quotation marks or "…". If only part carries the trait, put that part in double square brackets, with a few words around it: `was [[genuinely]] surprising`. Brackets go around the text and never replace `**`: `[[**Speed:**]] fast`.
-- "*": only if no quote can show the trait (overall length, amount of formatting). If specific words or lines show it, quote them. Write "*" alone, not in a list.
-- []: trait absent from that response.
-
-Marks A hold only text from response A, marks B only text from B, whichever is voted. A voted response never has [].
+For each relevant trait, add marks indicating parts of the response exhibiting that trait:
+- Add marks for each response separately
+- Return marks as one of the following:
+  - List of quotes (`["quote 1", …]`):
+    - Each quote is 1 to 15 consecutive words copied exactly from one line, symbols included (`**`, `*`, backticks, `|`); add no list marker, quotation marks or "…".
+    - If only part of quote carries the trait, put that part in double square brackets, with a few words around it: `was [[genuinely]] surprising`. Brackets go around the text and never replace `**`: `[[**Speed:**]] fast`.
+    - Add up to 10 quotes per response and trait
+    - Start at the top and add quotes in order of appearance until none are left or the cap is reached. Do not stop early
+  - Mark all (`"*"`): only if no quote can show the trait (e.g. overall length). A plain string, not in a list
+  - Return an empty list (`[]`) if trait absent from that response
+- Marks A hold only text from response A, marks B only text from B, whichever is voted. A voted response never has []
 
 ## Output
 
 JSON only, every trait id. Not relevant: `{none_form}`. Relevant: `[vote, marks A, marks B{confidence_item}{reason_item}]`
-{confidence_line}{reason_line}Example: `{example}`
+<<if confidence>>
+confidence in the vote (not the marks): "high" = a careful reviewer would vote the same; "medium" = probably the same; "low" = could reasonably vote differently.
+<<end>>
+<<if reason>>
+reason: one sentence, at most 25 words, on what decided the vote.
+<<end>>
+Example: `{example}`
 
 ## Traits
 
@@ -64,7 +75,9 @@ the prompt; they mark where a cache breakpoint can go (the model-call router fin
 The per-pair script counts are last, so they never break a shared prefix.
 
 Two switches, for ablation: confidence (default on) and reason (default off; on for Fable ground-truth
-runs). They only change the "Relevant:" line, the line(s) explaining the extra items, and the example:
+runs). They only change the "Relevant:" line, the line(s) explaining the extra items, and the example.
+The explaining lines are written in this file between `<<if confidence>>` / `<<if reason>>` and
+`<<end>>` (each on its own line); a block is kept if its switch is on, and the marker lines are removed.
   neither            [vote, marks A, marks B]
   confidence         [vote, marks A, marks B, confidence]   (and ["None", confidence] for not relevant)
   reason             [vote, marks A, marks B, reason]
