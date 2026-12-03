@@ -146,7 +146,7 @@ def render(
     response_b: str,
     traits: list[dict],
     confidence: bool = True,
-    reason: bool = False,
+    reason: bool = True,
     first_id: int = 1,
     keep_markers: bool = False,
 ) -> str:
@@ -352,14 +352,15 @@ def parse_votes(
     first_id: int = 1,
 ) -> list[dict]:
     """The votes of an annotator's reply, one per trait of the prompt (in its
-    order): {"vote", "confidence", "marks"}.
+    order): {"vote", "confidence", "marks", "reason"}.
 
     vote: "A", "B", "Both", None (trait not relevant) or "invalid" (the trait is
     missing from the reply, or its entry is not "None", ["None", confidence] or
     a list of a vote and the marks of both responses). confidence: "high",
     "medium", "low" or None. marks: {"A": …, "B": …} (see `_resolve_marks`), None
-    unless the vote is for a response. Votes are never changed by the marks: quotes
-    that are not found are only labelled.
+    unless the vote is for a response. reason: what decided a vote for a
+    response (the first other text after the marks), or None. Votes are never
+    changed by the marks: quotes that are not found are only labelled.
 
     Raises:
         ValueError: The reply has no JSON object.
@@ -368,7 +369,7 @@ def parse_votes(
     votes = []
     for trait_id in range(first_id, first_id + num_traits):
         entry = reply.get(str(trait_id), INVALID)
-        vote = {"vote": INVALID, "confidence": None, "marks": None}
+        vote = {"vote": INVALID, "confidence": None, "marks": None, "reason": None}
         if entry is None or entry == "None":
             vote["vote"] = None
         elif isinstance(entry, list) and entry and entry[0] in ("None", None):
@@ -384,5 +385,11 @@ def parse_votes(
             }
             confidence = [item for item in entry[3:] if item in CONFIDENCES]
             vote["confidence"] = confidence[0] if confidence else None
+            reasons = [
+                item.strip()
+                for item in entry[3:]
+                if isinstance(item, str) and item not in CONFIDENCES and item.strip()
+            ]
+            vote["reason"] = reasons[0] if reasons else None
         votes.append(vote)
     return votes

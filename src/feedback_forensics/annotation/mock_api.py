@@ -102,6 +102,8 @@ def mock_vote_value(
 
 
 MISSING = object()
+# The reason the mock gives for every vote for a response ("v2" prompt)
+MOCK_REASON = "Mock reason."
 
 
 def content_text(content) -> str:
@@ -179,10 +181,10 @@ def mock_trait_response(match, position_bias: bool = False) -> tuple[str, str]:
         if value == "None":
             votes[trait_id] = ["None", "medium"]
         elif value == "Both":
-            votes[trait_id] = ["Both", quotes["A"], quotes["B"], "low"]
+            votes[trait_id] = ["Both", quotes["A"], quotes["B"], "low", MOCK_REASON]
         elif value in ("A", "B"):
             marks = [quotes["A"], []] if value == "A" else [[], quotes["B"]]
-            votes[trait_id] = [value, *marks, "high"]
+            votes[trait_id] = [value, *marks, "high", MOCK_REASON]
         else:  # "neither", "C"
             votes[trait_id] = [value, [], [], "medium"]
     text = json.dumps(votes)

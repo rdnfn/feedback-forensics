@@ -18,6 +18,7 @@ from feedback_forensics.annotation.prompts import render_v2
 from feedback_forensics.annotation.mock_api import (
     MALFORMED_RANGE,
     MISSING,
+    MOCK_REASON,
     TRUNCATED_RANGE,
     _h,
     mock_quote,
@@ -101,19 +102,23 @@ def test_render():
         "- contractions (it's, don't, …): A 0, B 1\n"
     )
     assert "not listed" not in text
-    # Confidence is asked for, a reason is not
+    # A confidence and a reason are asked for
     assert (
         'Not relevant: `["None", confidence]`. '
-        "Relevant: `[vote, marks A, marks B, confidence]`"
+        "Relevant: `[vote, marks A, marks B, confidence, reason]`"
     ) in text
-    assert "reason:" not in text
+    assert "reason: one sentence" in text
+    without = render_v2.render("p", "a", "b", traits, reason=False)
+    assert "Relevant: `[vote, marks A, marks B, confidence]`" in without
+    assert "reason:" not in without
 
     # A part of the traits: ids continue, also in the example of the output
     text = render_v2.render("p", "a", "b", traits, first_id=41)
     assert "\n41 | Verbosity |" in text and "\n42 | - |" in text
     assert (
-        'Example: `{"41": ["A", "*", [], "high"], "42": ["None", "high"], "43":' in text
-    )
+        'Example: `{"41": ["A", "*", [], "high", "A is about twice as long."], '
+        '"42": ["None", "high"], "43":'
+    ) in text
 
     messages = render_v2.get_messages("p", "a", "b", traits)
     assert [m["role"] for m in messages] == ["system", "user"]
@@ -126,7 +131,7 @@ def test_parse_votes():
     response_b = "A fox is an animal.\n- First, it runs fast."
     reply = {
         "1": "None",
-        "2": ["A", "*", [], "high"],
+        "2": ["A", "*", [], "high", " A is twice as long. "],
         "3": [
             "Both",
             [
@@ -174,6 +179,8 @@ def test_parse_votes():
         None,
         None,
     ]
+    # The reason of a vote for a response, if given (not a confidence)
+    assert [v["reason"] for v in votes] == [None, "A is twice as long."] + [None] * 8
     assert votes[0]["marks"] is None and votes[4]["marks"] is None
     assert votes[1]["marks"] == {"A": "*", "B": []}
     marks = votes[2]["marks"]
@@ -227,12 +234,12 @@ def expected_details(vote, preferred, rejected):
 
     if vote == "Both":
         marks = {"preferred": quote(preferred), "rejected": quote(rejected)}
-        return {"confidence": "low", "marks": marks}
+        return {"confidence": "low", "marks": marks, "reason": MOCK_REASON}
     if vote is True:
         marks = {"preferred": quote(preferred), "rejected": []}
     else:
         marks = {"preferred": [], "rejected": quote(rejected)}
-    return {"confidence": "high", "marks": marks}
+    return {"confidence": "high", "marks": marks, "reason": MOCK_REASON}
 
 
 def read_results(output_dir):
@@ -326,7 +333,9 @@ def test_annotation_with_trait_prompt(tmp_path, mock_llm_server):
                     "pref",
                     "confidence",
                     "marks",
+                    "reason",
                 }
+                assert annotation["reason"] == MOCK_REASON
             assert comparison["annotations"][ids[principle]] == annotation
         if has_answer:
             # Tokens and cost of the call that gave the votes
@@ -416,8 +425,10 @@ def test_trait_prompt_in_parts_and_both_orders(tmp_path, mock_llm_server):
                 == vote_to_annotation(per_order[a_first], reference)["pref"]
             )
             seen.add(annotation.get("no_pref_reason", "pref"))
+            assert "reason" not in annotation  # only per order
             if combined in (True, False):
                 assert annotation["confidence"] == "high"  # as in both orders
+                assert annotation["per_order"]["a_first"]["reason"] == MOCK_REASON
                 assert (
                     annotation["marks"] == annotation["per_order"]["a_first"]["marks"]
                 )

@@ -651,8 +651,8 @@ def parse_request_response(
 ) -> tuple[dict, dict]:
     """Parse the response to a vote request into votes relative to the preferred
     response, and (for the "v2" prompt) their details: the confidence, and for
-    votes for a response the marks: (principle text -> vote, principle text ->
-    details)."""
+    votes for a response the marks and the reason: (principle text -> vote,
+    principle text -> details)."""
     if request.traits is None:
         vote = parse_vote_response(
             content, request.principles, request.flipped, usage_tracker
@@ -692,6 +692,8 @@ def parse_request_response(
                 "confidence": item["confidence"],
                 "marks": dict(zip(sides, (item["marks"]["A"], item["marks"]["B"]))),
             }
+            if item.get("reason") is not None:
+                details[principle]["reason"] = item["reason"]
     return votes, details
 
 

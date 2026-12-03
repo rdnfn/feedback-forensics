@@ -16,7 +16,8 @@ example) adds to 2.0, which can still be read:
 - `metadata.annotation_configs` (name -> settings of an AI annotation), named by
   the `config` of principle annotators (2.0: one `metadata.annotation`);
 - per annotation of a principle annotator: `confidence`, `marks` (what shows the
-  trait in each response, for votes for a response), and `per_order` (the annotation for each order
+  trait in each response, for votes for a response), `reason` (one sentence on
+  what decided such a vote), and `per_order` (the annotation for each order
   the responses were shown in, with position debiasing);
 - per comparison: `annotation_usage` (tokens and cost of its annotation calls,
   per config).
@@ -191,7 +192,13 @@ def _check_marks(marks, texts: Mapping[str, str], where: str) -> List[str]:
 def _check_principle_annotation(
     annotation, texts: Mapping[str, str], where: str, in_order: bool = False
 ) -> List[str]:
-    allowed = {DEFAULT_PREFERENCE_KEY, "no_pref_reason", "confidence", "marks"}
+    allowed = {
+        DEFAULT_PREFERENCE_KEY,
+        "no_pref_reason",
+        "confidence",
+        "marks",
+        "reason",
+    }
     if not in_order:
         allowed.add("per_order")
     if not isinstance(annotation, dict) or DEFAULT_PREFERENCE_KEY not in annotation:
@@ -213,6 +220,12 @@ def _check_principle_annotation(
     reason = annotation.get("no_pref_reason")
     if reason in ("not_applicable", "invalid") and "marks" in annotation:
         problems.append(f"{where}: marks without a vote for a response")
+    if reason in ("not_applicable", "invalid") and "reason" in annotation:
+        problems.append(f"{where}: reason without a vote for a response")
+    if "reason" in annotation and not isinstance(annotation["reason"], str):
+        problems.append(f"{where}: reason must be a string")
+    if "reason" in annotation and "per_order" in annotation:
+        problems.append(f"{where}: with per_order, reasons are given per order")
     if reason == "invalid" and "confidence" in annotation:
         problems.append(f"{where}: confidence without a vote")
     if "confidence" in annotation and annotation["confidence"] not in (
@@ -422,6 +435,19 @@ def combine_marks(marks_per_order: Sequence[Mapping]) -> Dict:
     return combined
 
 
+def _add_details_of_order(
+    annotation: Dict, details: Mapping, reference_preference: str
+) -> None:
+    """Add the details of a vote in one response order to its annotation."""
+    annotation["confidence"] = details["confidence"]
+    if "marks" in details:
+        annotation["marks"] = _marks_of_responses(
+            details["marks"], reference_preference
+        )
+    if "reason" in details:
+        annotation["reason"] = details["reason"]
+
+
 def add_vote_details(
     annotation: Dict,
     reference_preference: str,
@@ -436,25 +462,22 @@ def add_vote_details(
             (the vote, see `vote_to_annotation`).
         reference_preference: The reference preference ("a" or "b").
         details: Annotation in one response order: {"confidence", "marks":
-            {"preferred": ..., "rejected": ...}} ("marks" only for a vote for
-            a response), or None.
+            {"preferred": ..., "rejected": ...}, "reason"} ("marks" and
+            "reason" only for a vote for a response), or None.
         votes_per_order: Annotation in both orders (position debiasing): the
             votes {"preferred_first": vote, "rejected_first": vote}.
         details_per_order: The details of the votes per order (same keys;
             orders without details are missing).
 
-    Adds `confidence` and `marks` (by response, "a" / "b"). With both orders,
-    also `per_order` (the annotation of each order, "a_first" / "b_first"), and
-    `confidence` and `marks` combine the orders: the lower confidence (only if
-    the orders agree on the vote), and the marks of both (see `combine_marks`).
+    Adds `confidence`, `marks` (by response, "a" / "b") and `reason`. With
+    both orders, also `per_order` (the annotation of each order, "a_first" /
+    "b_first"), and `confidence` and `marks` combine the orders: the lower
+    confidence (only if the orders agree on the vote), and the marks of both
+    (see `combine_marks`). The reasons are only given per order.
     """
     if votes_per_order is None:
         if details is not None:
-            annotation["confidence"] = details["confidence"]
-            if "marks" in details:
-                annotation["marks"] = _marks_of_responses(
-                    details["marks"], reference_preference
-                )
+            _add_details_of_order(annotation, details, reference_preference)
         return annotation
 
     per_order = {}
@@ -462,11 +485,7 @@ def add_vote_details(
         order_annotation = vote_to_annotation(vote, reference_preference)
         order_details = (details_per_order or {}).get(order)
         if order_details is not None:
-            order_annotation["confidence"] = order_details["confidence"]
-            if "marks" in order_details:
-                order_annotation["marks"] = _marks_of_responses(
-                    order_details["marks"], reference_preference
-                )
+            _add_details_of_order(order_annotation, order_details, reference_preference)
         preferred_first = order == "preferred_first"
         a_first = preferred_first == (reference_preference == "a")
         per_order["a_first" if a_first else "b_first"] = order_annotation

@@ -120,7 +120,10 @@
                   }
                 ],
                 "b": []
-              }
+              },
+              // one sentence of the AI annotator on what decided its vote for a response (only
+              // with the "v2" prompt). With position debiasing only given per order
+              "reason": "Only A greets the user."
             },
             "b_first": {
               "pref": "a",
@@ -135,7 +138,8 @@
                   }
                 ],
                 "b": []
-              }
+              },
+              "reason": "A opens with a friendly offer."
             }
           }
         },

@@ -82,8 +82,7 @@ the prompt; they mark where a cache breakpoint can go (the model-call router fin
   3. after response A: shared when A is the reference response (same for every model on that prompt).
 The per-pair script counts are last, so they never break a shared prefix.
 
-Two switches, for ablation: confidence (default on) and reason (default off; on for Fable ground-truth
-runs). They only change the "Relevant:" line, the line(s) explaining the extra items, and the example.
+Two switches, for ablation: confidence and reason (both on by default). They only change the "Relevant:" line, the line(s) explaining the extra items, and the example.
 The explaining lines are written in this file between `<<if confidence>>` / `<<if reason>>` and
 `<<end>>` (each on its own line); a block is kept if its switch is on, and the marker lines are removed.
   neither            [vote, marks A, marks B]

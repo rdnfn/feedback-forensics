@@ -226,10 +226,11 @@ def test_canonical_example_is_what_is_written():
     def quote(text, end):  # of response a (the preferred one), from its start
         return {"quote": text, "status": "exact", "start": 0, "end": end}
 
-    def details(confidence, mark):
+    def details(confidence, mark, reason):
         return {
             "confidence": confidence,
             "marks": {"preferred": [mark], "rejected": []},
+            "reason": reason,
         }
 
     long_quote = quote("[[Happy to help!]] Unplug the router", 32)
@@ -267,11 +268,11 @@ def test_canonical_example_is_what_is_written():
         vote_details={
             0: {
                 "preferred_first": {
-                    0: details("high", long_quote),
+                    0: details("high", long_quote, "Only A greets the user."),
                     1: {"confidence": "high"},  # not relevant: no marks
                 },
                 "rejected_first": {
-                    0: details("medium", short_quote),
+                    0: details("medium", short_quote, "A opens with a friendly offer."),
                     1: {"confidence": "medium"},
                 },
             }
