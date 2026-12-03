@@ -575,3 +575,28 @@ def test_prompt_is_part_of_the_comparison_id():
     assert old["comparisons"][0]["id"] == hash_comparison(
         {"text": "Yes."}, {"text": "Yes, it is."}, None
     )
+
+
+def test_order_shown_is_kept_with_single_order_details():
+    from feedback_forensics.data import ap_format
+
+    """Without position debiasing, the annotation says which response was shown
+    first: the "A" and "B" of its reason refer to that order."""
+    details = {"confidence": "high", "marks": {"preferred": "*", "rejected": []}, "reason": "A is longer."}
+    for flipped, reference, order in [
+        (False, "a", "a_first"),
+        (True, "a", "b_first"),
+        (False, "b", "b_first"),
+        (True, "b", "a_first"),
+    ]:
+        annotation = ap_format.add_vote_details(
+            ap_format.vote_to_annotation(True, reference), reference, details={**details, "flipped": flipped}
+        )
+        assert annotation["order"] == order
+    annotation = ap_format.add_vote_details(
+        ap_format.vote_to_annotation(None, "a"), "a", details={"reason": "Only one weak instance.", "flipped": True}
+    )
+    assert annotation["order"] == "b_first" and "confidence" not in annotation
+    texts = {"a": "A is longer.", "b": "B"}
+    assert ap_format._check_principle_annotation({**annotation}, texts, "x") == []
+    assert ap_format._check_principle_annotation({**annotation, "order": "x"}, texts, "x")

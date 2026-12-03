@@ -347,7 +347,13 @@ def test_annotation_with_trait_prompt(tmp_path, mock_llm_server):
                     "reason",
                 }
                 assert annotation["reason"] == MOCK_REASON
-            assert comparison["annotations"][ids[principle]] == annotation
+            actual = dict(comparison["annotations"][ids[principle]])
+            # The order shown (which a reason's "A" and "B" refer to), if there are details
+            order = actual.pop("order", None)
+            assert order in ("a_first", "b_first") or (
+                order is None and set(actual) <= {"pref", "no_pref_reason"}
+            )
+            assert actual == annotation
         if has_answer:
             # Tokens and cost of the call that gave the votes
             usage = comparison["metadata"]["annotation"]["usage"]["annotator"]

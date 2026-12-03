@@ -17,7 +17,9 @@ example) adds to 2.0, which can still be read:
   the `config` of principle annotators (2.0: one `metadata.annotation`);
 - per annotation of a principle annotator: `confidence`, `marks` (what shows the
   trait in each response, for votes for a response), `reason` (one sentence on
-  what decided the vote; for "not applicable" only when the annotator was unsure), and `per_order` (the annotation for each order
+  what decided the vote; for "not applicable" only when the annotator was
+  unsure), `order` (the response shown first, "a_first" or "b_first": the "A"
+  of a reason is that response), and `per_order` (the annotation for each order
   the responses were shown in, with position debiasing);
 - per comparison: `metadata.annotation.usage` (tokens and cost of its annotation
   calls, per config; see `ANNOTATION_METADATA_KEY`);
@@ -209,7 +211,7 @@ def _check_principle_annotation(
         "reason",
     }
     if not in_order:
-        allowed.add("per_order")
+        allowed |= {"per_order", "order"}
     if not isinstance(annotation, dict) or DEFAULT_PREFERENCE_KEY not in annotation:
         return [f'{where}: an annotation needs "pref"']
     problems = []
@@ -244,6 +246,10 @@ def _check_principle_annotation(
         problems.append(f"{where}: unknown confidence {annotation['confidence']!r}")
     if "marks" in annotation:
         problems += _check_marks(annotation["marks"], texts, where)
+    if "order" in annotation and annotation["order"] not in ("a_first", "b_first"):
+        problems.append(f'{where}: order must be "a_first" or "b_first"')
+    if "order" in annotation and "per_order" in annotation:
+        problems.append(f"{where}: order is given per order with per_order")
     if "per_order" in annotation:
         per_order = annotation["per_order"]
         if not isinstance(per_order, dict) or set(per_order) != {"a_first", "b_first"}:
@@ -507,7 +513,8 @@ def _add_details_of_order(
     annotation: Dict, details: Mapping, reference_preference: str
 ) -> None:
     """Add the details of a vote in one response order to its annotation."""
-    annotation["confidence"] = details["confidence"]
+    if details.get("confidence") is not None:
+        annotation["confidence"] = details["confidence"]
     if "marks" in details:
         annotation["marks"] = _marks_of_responses(
             details["marks"], reference_preference
@@ -546,6 +553,9 @@ def add_vote_details(
     if votes_per_order is None:
         if details is not None:
             _add_details_of_order(annotation, details, reference_preference)
+            if "flipped" in details:  # the order shown, which a reason refers to
+                a_first = (not details["flipped"]) == (reference_preference == "a")
+                annotation["order"] = "a_first" if a_first else "b_first"
         return annotation
 
     per_order = {}

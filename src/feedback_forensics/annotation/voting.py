@@ -688,11 +688,15 @@ def parse_request_response(
                 details[principle] = {"confidence": item["confidence"]}
             if item.get("reason") is not None:
                 details.setdefault(principle, {})["reason"] = item["reason"]
+            if principle in details:
+                details[principle]["flipped"] = request.flipped
         else:
             votes[principle] = values[item["vote"]]
             details[principle] = {
                 "confidence": item["confidence"],
                 "marks": dict(zip(sides, (item["marks"]["A"], item["marks"]["B"]))),
+                # (the order shown: a reason's "A" is the response shown first)
+                "flipped": request.flipped,
             }
             if item.get("reason") is not None:
                 details[principle]["reason"] = item["reason"]
