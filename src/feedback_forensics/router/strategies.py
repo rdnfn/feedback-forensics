@@ -43,11 +43,15 @@ from feedback_forensics.router.datatypes import (
 )
 
 # --- Assumptions of the estimates (not measured) --------------------------------
-# Output tokens per call where no stored answer of a call with the same model
-# and params gives a figure (`Call.expected_output_tokens`); capped by the
-# call's `max_tokens`. With reasoning, the reasoning tokens are output tokens:
-# claude-haiku-5.5 at reasoning effort "low" gave 3,039 output tokens per call
-# (2,000 of them reasoning) for the v2 annotation prompt (100 calls).
+# Output tokens per call where no stored answer of a call with the same task,
+# model and params gives a figure (`Call.expected_output_tokens`); capped by
+# the call's `max_tokens`. With reasoning, the reasoning tokens are output
+# tokens: 100 calls of claude-haiku-5.5 at reasoning effort "low" with the v2
+# annotation prompt gave 3,039 output tokens per call, 1,982 of them reasoning
+# tokens. Reasoning effort None (the provider's default) and "none" count as
+# no reasoning, so for models that reason by default the estimate is too low
+# until answers of such calls are stored. A resumed plan keeps the estimates
+# saved with it (see `_Run._load_plan` in `router.py`).
 ASSUMED_OUTPUT_TOKENS = 300
 ASSUMED_REASONING_OUTPUT_TOKENS = 3000
 # Duration of a live call

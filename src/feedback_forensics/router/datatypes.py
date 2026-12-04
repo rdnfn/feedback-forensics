@@ -75,8 +75,9 @@ class Call:
     depends on model, params, messages and seed only, not on the tag, and not on
     where the prompt is later cut for caching. `expected_output_tokens` is the
     planner's estimate of the answer's length (reasoning included; None: an
-    assumption, see `feedback_forensics.router.strategies`). The router sets it
-    from stored answers of calls with the same model and params.
+    assumption, see `feedback_forensics.router.strategies`). If it is not already
+    set, the router sets it from stored answers of calls with the same task,
+    model and params.
     """
 
     model: str
@@ -286,7 +287,7 @@ class Estimate:
     planned_usd: float = 0.0
     input_tokens: int = 0
     cached_tokens: float = 0.0  # expected
-    output_tokens: int = 0
+    output_tokens: float = 0.0  # expected
     duration: timedelta = timedelta(0)
 
 

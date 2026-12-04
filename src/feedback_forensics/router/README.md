@@ -93,7 +93,7 @@ Frozen dataclasses in `datatypes.py`:
 
 | Type | What it holds |
 | --- | --- |
-| `Call` | `model`, `messages` (`Message(role, text)`), `params` (`Params`: max tokens, reasoning effort, temperature), `tag` (opaque, returned untouched), `seed` (default 1) and `key`: a hash of model, params, messages and seed, independent of the tag and of where the prompt is cut for caching. The seed is not sent to the provider: it only tells answers to the same prompt apart, so that the same call can be asked again under another seed and both answers kept. |
+| `Call` | `model`, `messages` (`Message(role, text)`), `params` (`Params`: max tokens, reasoning effort, temperature), `tag` (opaque, returned untouched), `seed` (default 1), `expected_output_tokens` (the planner's estimate of the answer's length, reasoning included; set by the router from stored answers if not already set) and `key`: a hash of model, params, messages and seed, independent of the tag and of where the prompt is cut for caching. The seed is not sent to the provider: it only tells answers to the same prompt apart, so that the same call can be asked again under another seed and both answers kept. |
 | `Policy` | `deadline` (None: results are needed now, no batches), `max_wait` (how long this run waits for batches), `budget_usd`, `max_concurrency`, `retries`, `transport_retries`, `accept` (the caller's check that an answer is usable). |
 | `ModelProfile` | Prices and caching behaviour of a model. The planner never looks at the model name. See `profiles.py`. |
 | `PrefixTree`, `PrefixNode` | Shared prefixes of one model's calls: `end` (character offset), estimated `tokens`, `keys` of the calls below, `children`. |
@@ -166,8 +166,10 @@ def live_then_batch(tree, profiles, policy):
 no deadline or the model no batch variant; raise it yourself for anything else
 that rules the strategy out. Once
 registered, it can be named in `Router(strategy=...)` and is considered by
-`auto`. The assumptions behind the estimates (output tokens per call, duration
-of a live call, time until a batch ends) are constants in `strategies.py`.
+`auto`. Output tokens per call are estimated from stored answers of calls with the
+same task, model and params; where there are none, the estimates use
+assumptions, constants in `strategies.py`, as they do for the duration of a
+live call and the time until a batch ends.
 
 ## Profiles
 

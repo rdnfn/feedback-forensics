@@ -186,16 +186,17 @@ class Router:
                         f"{call.tag!r}"
                     ) from e
                 if call.expected_output_tokens is None:
-                    expected = self._observed_output_tokens(call)
+                    expected = self._observed_output_tokens(call, task)
                     if expected is not None:
                         call = replace(call, expected_output_tokens=expected)
                 self._queue[call.key] = call
                 self._folders[call.key] = (task, group)
         return keys
 
-    def _observed_output_tokens(self, call: Call) -> float | None:
+    def _observed_output_tokens(self, call: Call, task: str | None) -> float | None:
         """Mean output tokens (reasoning included) of the stored answers of
-        calls with the model and params of `call` (None: there are none)."""
+        calls with the same task, model and params as `call` (None: there are
+        none). Models are compared by their OpenRouter id (see `model_id`)."""
         if self._output_means is None:
             sums: dict[str, list[float]] = {}
             for key in self.store.keys():
@@ -203,14 +204,14 @@ class Router:
                 output = (record.get("usage") or {}).get("output_tokens")
                 if output is None:
                     continue
-                group = json.dumps(
-                    [record["model"], record.get("params")], sort_keys=True
+                group = _output_group(
+                    record.get("task"), record["model"], record.get("params")
                 )
                 total = sums.setdefault(group, [0.0, 0])
                 total[0] += output
                 total[1] += 1
             self._output_means = {g: s / n for g, (s, n) in sums.items()}
-        group = json.dumps([call.model, call.params.as_dict()], sort_keys=True)
+        group = _output_group(task, call.model, call.params.as_dict())
         return self._output_means.get(group)
 
     def dry_run(
@@ -273,6 +274,8 @@ class Router:
         try:
             # Answers another run stored since this router was created
             self.store.reload()
+            # The means of the output tokens are computed again (see `add`).
+            self._output_means = None
             return await _Run(self, policy).execute()
         finally:
             lock.release()
@@ -316,6 +319,11 @@ class Router:
         if result is None:
             return False
         return policy.accept is None or bool(policy.accept(result))
+
+
+def _output_group(task: str | None, model: str, params: dict | None) -> str:
+    """Calls whose stored answers are pooled for the mean output tokens."""
+    return json.dumps([task, model_id(model), params], sort_keys=True)
 
 
 def _read_json(path: Path) -> dict:
@@ -429,7 +437,9 @@ class _Run:
     def _load_plan(self, todo: set[str], unresolved: set[str]) -> Plan:
         """The plan of the run: that of an unfinished earlier run if it covers
         all calls to send (`todo`: those without answer that are not in a batch
-        under way; same strategy and deadline), else a new one."""
+        under way; same strategy and deadline), else a new one. A resumed plan
+        keeps the cost estimates saved with it, even if answers stored since
+        would give other figures for the output tokens."""
         deadline = self.policy.deadline
         settings = {
             "strategy": self.router.strategy,

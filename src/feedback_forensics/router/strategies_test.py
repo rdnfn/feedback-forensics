@@ -310,7 +310,7 @@ def test_calls_with_another_reasoning_effort_share_prefixes():
 def test_output_tokens_assumed_with_reasoning():
     """Without a figure from stored answers, calls with reasoning are assumed to
     give much longer answers; `max_tokens` caps the assumption, and a figure
-    from stored answers replaces it."""
+    from stored answers replaces it (also capped by `max_tokens`)."""
     from dataclasses import replace
 
     from feedback_forensics.router.datatypes import Params
@@ -328,3 +328,10 @@ def test_output_tokens_assumed_with_reasoning():
     capped = replace(call, params=Params(max_tokens=1000, reasoning_effort="low"))
     assert _output_tokens(capped) == 1000
     assert _output_tokens(replace(low, expected_output_tokens=4321.5)) == 4321.5
+    assert _output_tokens(replace(capped, expected_output_tokens=4321.5)) == 1000
+    none = replace(call, params=Params(max_tokens=12000, reasoning_effort="none"))
+    assert _output_tokens(none) == ASSUMED_OUTPUT_TOKENS
+    uncapped = replace(call, params=Params(max_tokens=None))
+    assert _output_tokens(uncapped) == ASSUMED_OUTPUT_TOKENS
+    uncapped_low = replace(call, params=Params(max_tokens=None, reasoning_effort="low"))
+    assert _output_tokens(uncapped_low) == ASSUMED_REASONING_OUTPUT_TOKENS
