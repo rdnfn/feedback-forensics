@@ -159,7 +159,7 @@ def test_cli_options_and_exit_code_for_pending_batches(tmp_path, provider, monke
         for line in file.read_text().splitlines()
     ]
     assert lines and {line["seed"] for line in lines} == {7}
-    # --max-wait only makes sense with a deadline (default: one day)
+    # --max-wait only makes sense with a deadline (default: about a day)
     with pytest.raises(SystemExit):
         ff_annotate.run(args + ["--deadline", "0", "--max-wait", "0"])
     with pytest.raises(ValueError, match="needs a deadline"):

@@ -48,6 +48,7 @@ from feedback_forensics.router.transports import (
     TransportError,
 )
 from feedback_forensics.router.datatypes import (
+    ANY_SETTINGS,
     BATCH,
     LIVE,
     TTL_1H,
@@ -309,17 +310,27 @@ def _read_json(path: Path) -> dict:
 
 def _observed_output_tokens(store: Store) -> dict[str, dict[str, float]]:
     """Mean output tokens of the stored answers: model id -> {settings
-    (`Params.signature`) -> mean}. Answers without token counts are left out."""
+    (`Params.signature`) -> mean}, with the mean of all answers of the model
+    under ANY_SETTINGS. Answers without model, settings or token count are
+    left out."""
     sums: dict[tuple[str, str], list[float]] = {}
     for key in store.keys():
         record = store.record(key)
-        tokens = (record.get("usage") or {}).get("output_tokens")
-        if tokens is None or "params" not in record:
+        model = record.get("model")
+        usage = record.get("usage")
+        tokens = usage.get("output_tokens") if isinstance(usage, dict) else None
+        if (
+            not isinstance(model, str)
+            or not isinstance(tokens, (int, float))
+            or isinstance(tokens, bool)
+            or "params" not in record
+        ):
             continue
         settings = json.dumps(record["params"], sort_keys=True)
-        total = sums.setdefault((model_id(record["model"]), settings), [0.0, 0])
-        total[0] += tokens
-        total[1] += 1
+        for name in (settings, ANY_SETTINGS):
+            total = sums.setdefault((model_id(model), name), [0.0, 0])
+            total[0] += tokens
+            total[1] += 1
     observed: dict[str, dict[str, float]] = {}
     for (model, settings), (tokens, count) in sums.items():
         observed.setdefault(model, {})[settings] = tokens / count

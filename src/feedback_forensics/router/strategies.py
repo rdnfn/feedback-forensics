@@ -27,6 +27,7 @@ from feedback_forensics.router.prefix import (
 )
 from feedback_forensics.router.profiles import get_profile
 from feedback_forensics.router.datatypes import (
+    ANY_SETTINGS,
     BATCH,
     LIVE,
     TTL_1H,
@@ -43,7 +44,7 @@ from feedback_forensics.router.datatypes import (
 )
 
 # --- Assumptions of the estimates (not measured) --------------------------------
-# Output tokens per call, for settings without earlier answers in the call store
+# Output tokens per call, for models without earlier answers in the call store
 # (`ModelProfile.observed_output_tokens`; capped by the call's `max_tokens`)
 ASSUMED_OUTPUT_TOKENS = 300
 # Duration of a live call
@@ -92,11 +93,13 @@ class Draft:
 
 
 def _output_tokens(call: Call, profile: ModelProfile) -> float:
-    """Expected output tokens of a call: the mean of earlier answers with the
-    same settings (`ModelProfile.observed_output_tokens`), else
-    ASSUMED_OUTPUT_TOKENS; at most its `max_tokens`."""
-    tokens = dict(profile.observed_output_tokens).get(
-        call.params.signature(), ASSUMED_OUTPUT_TOKENS
+    """Expected output tokens of a call: the mean of earlier answers of the
+    model with the same settings (`ModelProfile.observed_output_tokens`), else
+    of its answers with any settings, else ASSUMED_OUTPUT_TOKENS; at most its
+    `max_tokens`."""
+    observed = dict(profile.observed_output_tokens)
+    tokens = observed.get(
+        call.params.signature(), observed.get(ANY_SETTINGS, ASSUMED_OUTPUT_TOKENS)
     )
     if call.params.max_tokens is None:
         return tokens

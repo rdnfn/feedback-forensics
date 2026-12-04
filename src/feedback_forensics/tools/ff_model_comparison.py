@@ -40,7 +40,9 @@ from feedback_forensics.tools.ff_annotate import (
 
 CACHE_DIRNAME = "ff_cache"  # call store, in the output path
 COMBINED_AP_FILENAME = "combined_ap.json"
-DEFAULT_DEADLINE = 1440.0  # minutes: time for batches, so the cheapest way is used
+# Minutes: time for batches, so the cheapest way is used (a batch is assumed to
+# take a day; a live call that fills the cache before it needs a little more)
+DEFAULT_DEADLINE = 1500.0
 
 
 class GenerationMissingError(RuntimeError):
@@ -658,7 +660,7 @@ def run():
         default=DEFAULT_DEADLINE,
         help=(
             "Minutes each of generation and annotation may take (default: "
-            f"{DEFAULT_DEADLINE:g}, one day): the cheapest way is used, "
+            f"{DEFAULT_DEADLINE:g}, about a day): the cheapest way is used, "
             "OpenRouter's batch API at reduced price where that is cheapest. "
             "0: results are needed now (no batches). Models with calls still in "
             "batches afterwards (generation or annotation) are picked up again "

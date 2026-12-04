@@ -29,7 +29,9 @@ DEFAULT_REASONING_EFFORT = "low"
 # Annotator of earlier releases (still the default of ff-model-comparison)
 FORMER_DEFAULT_ANNOTATOR_MODEL = "openrouter/google/gemini-2.5-flash"
 EXIT_CODE_PENDING = 3
-DEFAULT_DEADLINE = 1440.0  # minutes: time for batches, so the cheapest way is used
+# Minutes: time for batches, so the cheapest way is used (a batch is assumed to
+# take a day; a live call that fills the cache before it needs a little more)
+DEFAULT_DEADLINE = 1500.0
 
 __all__ = ["run", "get_default_principles"]
 
@@ -204,8 +206,8 @@ def get_parser() -> argparse.ArgumentParser:
         type=non_negative_float,
         default=DEFAULT_DEADLINE,
         help=(
-            f"Minutes the annotation may take (default: {DEFAULT_DEADLINE:g}, one "
-            "day): the cheapest way is used, OpenRouter's batch API where that "
+            f"Minutes the annotation may take (default: {DEFAULT_DEADLINE:g}, about "
+            "a day): the cheapest way is used, OpenRouter's batch API where that "
             "is cheapest. 0: results are needed now (no batches). If requests "
             "are still in batches afterwards, the command exits with code "
             f"{EXIT_CODE_PENDING}: re-run it with the same settings to collect the "

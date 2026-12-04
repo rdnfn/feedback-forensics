@@ -9,11 +9,28 @@ from datetime import timedelta
 import pytest
 
 from feedback_forensics.router import router as router_module
-from feedback_forensics.router.datatypes import Policy, Result, Stage
+from feedback_forensics.router.datatypes import (
+    ANY_SETTINGS,
+    BATCH,
+    LIVE,
+    Params,
+    Policy,
+    Result,
+    Stage,
+    Usage,
+)
 from feedback_forensics.router.fakes import SimulatedCrash, run_virtual
 from feedback_forensics.router.router import Router, RouterBusyError
-from feedback_forensics.router.strategies import STRATEGIES, make_plan, strategy
+from feedback_forensics.router.store import Store
+from feedback_forensics.router.strategies import (
+    ASSUMED_OUTPUT_TOKENS,
+    STRATEGIES,
+    _output_tokens,
+    make_plan,
+    strategy,
+)
 from feedback_forensics.router.testutils import (
+    FIXED,
     FIXED_END,
     MIDDLE_END,
     MODEL,
@@ -1221,3 +1238,96 @@ def test_run_inside_a_running_event_loop(tmp_path):
         return router.run(Policy())
 
     assert asyncio.run(in_a_loop()).complete
+
+
+# --- Output tokens measured from the call store ---------------------------------
+
+LOW = Params(max_tokens=12000, reasoning_effort="low")
+MEDIUM = Params(max_tokens=12000, reasoning_effort="medium")
+
+
+def reasoning_call(group, i, params=LOW, **kwargs):
+    return replace(make_call(group, i, **kwargs), params=params)
+
+
+def store_answer(store, call, output_tokens):
+    usage = Usage(output_tokens=output_tokens)
+    store.put(call, Result(key=call.key, text="answer", usage=usage))
+
+
+def test_observed_output_tokens_from_store(tmp_path):
+    """Means per model and settings, and per model over all settings. Lines
+    without model, settings or a numeric token count are left out."""
+    store = Store(tmp_path)
+    for i, tokens in enumerate([1000, 3000]):
+        store_answer(store, reasoning_call(0, i), tokens)
+    store_answer(store, reasoning_call(1, 0, MEDIUM), 5000)
+    store_answer(store, reasoning_call(2, 0, model="openrouter/other/model"), 70)
+    store_answer(store, reasoning_call(3, 0), None)
+    file = store.file_for(reasoning_call(0, 0))
+    with open(file, "a", encoding="utf-8") as f:
+        usage = {"output_tokens": 9000}
+        f.write(json.dumps({"key": "no-model", "params": {}, "usage": usage}) + "\n")
+        odd = {"key": "odd", "model": MODEL, "params": {}}
+        f.write(json.dumps({**odd, "usage": {"output_tokens": "many"}}) + "\n")
+        f.write(json.dumps({**odd, "key": "odd-usage", "usage": "none"}) + "\n")
+    observed = router_module._observed_output_tokens(Store(tmp_path))
+    assert observed == {
+        PROFILE.model: {
+            LOW.signature(): 2000,
+            MEDIUM.signature(): 5000,
+            ANY_SETTINGS: 3000,
+        },
+        "other/model": {LOW.signature(): 70, ANY_SETTINGS: 70},
+    }
+    # The router puts them into the profiles of its models
+    router, _ = make_router(tmp_path)
+    assert dict(router.profiles[PROFILE.model].observed_output_tokens) == (
+        observed[PROFILE.model]
+    )
+
+
+def test_expected_output_tokens():
+    """The mean of the same settings, else that of the model, else the
+    assumption; at most `max_tokens`."""
+    observed = ((LOW.signature(), 2000.0), (ANY_SETTINGS, 3000.0))
+    profile = replace(PROFILE, observed_output_tokens=observed)
+    assert _output_tokens(reasoning_call(0, 0), profile) == 2000
+    assert _output_tokens(reasoning_call(0, 0, MEDIUM), profile) == 3000
+    assert _output_tokens(reasoning_call(0, 0), PROFILE) == ASSUMED_OUTPUT_TOKENS
+    assert _output_tokens(make_call(0, 0), profile) == 50  # (max_tokens)
+    unlimited = Params(reasoning_effort="low")
+    assert _output_tokens(reasoning_call(0, 0, unlimited), profile) == 3000
+
+
+def test_auto_uses_batches_by_default_for_long_answers(tmp_path):
+    """With the default deadline of the CLIs: live calls are the cheapest while
+    300 output tokens are assumed (the long fixed start is read from the
+    cache), batches once the store shows that answers are long."""
+    from feedback_forensics.tools.ff_annotate import DEFAULT_DEADLINE
+
+    policy = Policy(deadline=timedelta(minutes=DEFAULT_DEADLINE))
+    fixed = FIXED * 20
+    calls = [reasoning_call(g, i, fixed=fixed) for g in range(3) for i in range(4)]
+
+    def planned():
+        router = Router(tmp_path, profiles=PROFILES)
+        router.add(calls)
+        return router.dry_run(policy)[0]
+
+    plan = planned()
+    assert plan.strategy == "live_ordered"
+    assert {step.lane for step in plan.steps} == {LIVE}
+    store = Store(tmp_path)
+    for i in range(3):
+        store_answer(store, reasoning_call(9, i, MEDIUM), 3000)
+    plan = planned()
+    assert plan.strategy == "batch"
+    assert {step.lane for step in plan.steps} == {BATCH}
+    assert plan.estimate.output_tokens == 3000 * len(calls)
+    # With a measured cache hit rate, the cheaper plan with a live call that
+    # fills the cache first also meets the default deadline
+    profile = replace(PROFILE, observed_hit_rate=1.0)
+    router = Router(tmp_path, profiles={profile.model: profile})
+    router.add(calls)
+    assert router.dry_run(policy)[0].strategy == "warm_then_batch"

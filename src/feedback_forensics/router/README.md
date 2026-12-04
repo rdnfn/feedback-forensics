@@ -30,9 +30,9 @@ models are supported (`openrouter/<provider>/<model>`, with `OPENROUTER_API_KEY`
 - `ff-annotate` (`annotate_dataset`): the call store is `ff_cache` in the
   current directory. An answer without a valid vote is not usable: it is asked
   again once in a run, and again by later runs.
-- Options of both: `--cache-dir`; `--deadline MINUTES` (default: results are
-  needed now, so no batches; with about a day, batches are used where that is
-  cheapest); `--max-wait MINUTES` (how long this run waits for batches; those
+- Options of both: `--cache-dir`; `--deadline MINUTES` (default: 1500, about a
+  day, so batches are used where that is cheapest; 0: results are needed now,
+  no batches); `--max-wait MINUTES` (how long this run waits for batches; those
   still pending are collected by the next run). `ff-annotate` also has
   `--cache-seed`.
 

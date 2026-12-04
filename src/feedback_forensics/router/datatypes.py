@@ -9,6 +9,8 @@ from typing import Any, Callable
 LIVE, BATCH = "live", "batch"
 # Cache lifetimes a breakpoint can ask for (`Step.cache_ttl`)
 TTL_5M, TTL_1H = "5m", "1h"
+# In `ModelProfile.observed_output_tokens`: the entry for all settings together
+ANY_SETTINGS = ""
 
 
 @dataclass(frozen=True)
@@ -208,7 +210,9 @@ class ModelProfile:
             not measured). Recorded by the router.
         observed_output_tokens: Mean output tokens (reasoning included) of the
             answers in the call store, per generation settings: pairs of
-            (`Params.as_dict()` as JSON, mean). Measured by the router.
+            (`Params.as_dict()` as JSON, mean), and one pair for the answers
+            of all settings together (ANY_SETTINGS, mean). Measured by the
+            router.
     """
 
     model: str
