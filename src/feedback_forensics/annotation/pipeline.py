@@ -35,6 +35,8 @@ from pathlib import Path
 import pandas as pd
 from loguru import logger
 
+from feedback_forensics.annotation.prompts.render_v2 import COUNTS, traits_for
+from feedback_forensics.annotation.prompts.utils import load_prompt_template
 from feedback_forensics.annotation.traits import load_traits_v2
 from feedback_forensics.annotation.usage import (
     UsageTracker,
@@ -257,6 +259,21 @@ def annotate_dataset(
         if cache_seed != 1:
             annotation_config["cache_seed"] = cache_seed
         trait_names = {t["instruction"]: t["name"] for t in load_traits_v2()}
+        principle_details = None
+        if config.prompt_version == "v2":
+            # What the prompt states, so that the file records exactly what the
+            # annotator saw: the template, the counts it shows for both
+            # responses, and each trait's relevance rule and example
+            annotation_config["prompt_template"] = load_prompt_template("v2")
+            annotation_config["prompt_counts"] = [label for label, _ in COUNTS]
+            principle_details = {
+                principle: {
+                    key: trait[key]
+                    for key in ("relevant_if_either_response", "example")
+                    if key in trait
+                }
+                for principle, trait in zip(principles, traits_for(principles))
+            }
 
         annotated_pairs = create_annotated_pairs(
             df=data,
@@ -270,6 +287,7 @@ def annotate_dataset(
             prompt_column="input" if config.prompt_version == "v1" else "prompt",
             annotation_config=annotation_config,
             principle_names={p: trait_names[p] for p in principles if p in trait_names},
+            principle_details=principle_details,
             votes_per_order=result.votes_per_order,
             vote_details=result.details,
             annotation_usage=result.usage,

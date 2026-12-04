@@ -454,6 +454,7 @@ def test_v2_prompt_and_principles(tmp_path, mock_llm_server, generations):
     settings recorded, and no mixing with annotations of the former prompt."""
     from feedback_forensics.annotation import get_default_principles
     from feedback_forensics.annotation.prompts import render_v2
+    from feedback_forensics.annotation.prompts.utils import load_prompt_template
 
     server = mock_llm_server()
     args = {"annotator_model": "openrouter/mock/annotator-a", "position_debias": True}
@@ -474,9 +475,12 @@ def test_v2_prompt_and_principles(tmp_path, mock_llm_server, generations):
         "max_output_tokens": 12000,
         "reasoning_effort": "low",
         "prompt_version": "v2",
+        "prompt_template": load_prompt_template("v2"),
+        "prompt_counts": [label for label, _ in render_v2.COUNTS],
     }
     annotators = [a for a in combined["annotators"].values() if "principle" in str(a)]
     assert len(annotators) == len(principles)
+    assert all("relevant_if_either_response" in a for a in annotators)
 
     # The former prompt (the default) in the same output path: refused
     with pytest.raises(ValueError, match="other annotation settings") as exc_info:

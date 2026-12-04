@@ -592,6 +592,7 @@ def add_annotators(
     additional_columns: List[str] | None = None,
     principle_names: Mapping[str, str] | None = None,
     config_name: str | None = None,
+    principle_details: Mapping[str, Mapping] | None = None,
 ) -> Dict[str, Dict[str, str]]:
     """Add all annotators to the output structure (in-place).
 
@@ -608,6 +609,9 @@ def add_annotators(
             the names of traits
         config_name: name of the annotation config of the principle annotators
             (see `metadata.annotation_configs`)
+        principle_details: further fields of principle annotators (principle ->
+            fields), e.g. the relevance rule and example of a trait that the
+            annotation prompt states
 
     Returns:
         The annotator ids: {"principles": {principle: id}, "columns": {column: id}}
@@ -632,6 +636,7 @@ def add_annotators(
         if name is not None:
             annotator = {"name": name, **annotator}
         annotator["config"] = config_name or UNKNOWN_CONFIG
+        annotator.update((principle_details or {}).get(principle, {}))
         annotators[annotator_id] = annotator
         ids["principles"][principle] = annotator_id
 
@@ -691,6 +696,7 @@ def create_annotated_pairs(
     prompt_column: str = "input",
     annotation_config: Mapping | None = None,
     principle_names: Mapping[str, str] | None = None,
+    principle_details: Mapping[str, Mapping] | None = None,
     votes_per_order: Mapping | None = None,
     vote_details: Mapping | None = None,
     annotation_usage: Mapping | None = None,
@@ -716,6 +722,8 @@ def create_annotated_pairs(
             under a name (see `get_config_name`), which the principle
             annotators refer to.
         principle_names: Short names of principles (principle -> name)
+        principle_details: Further fields of principle annotators (principle ->
+            fields), see `add_annotators`
         votes_per_order: With position debiasing, the votes for each response
             order: df index -> {"preferred_first": {principle id: vote},
             "rejected_first": {...}}
@@ -775,6 +783,7 @@ def create_annotated_pairs(
         additional_columns=all_additional_columns,
         principle_names=principle_names,
         config_name=config_name,
+        principle_details=principle_details,
     )
 
     # Metadata columns: not standard, not annotators, not ignored

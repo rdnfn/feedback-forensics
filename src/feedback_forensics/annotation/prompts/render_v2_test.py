@@ -25,6 +25,7 @@ from feedback_forensics.annotation.mock_api import (
     mock_vote_value,
     pair_key,
 )
+from feedback_forensics.annotation.prompts.utils import load_prompt_template
 from feedback_forensics.annotation.traits import load_traits_v2
 from feedback_forensics.annotation.testutils import MOCK_MODEL, make_pairs_df
 from feedback_forensics.annotation.voting import (
@@ -299,18 +300,29 @@ def test_annotation_with_trait_prompt(tmp_path, mock_llm_server):
             "max_output_tokens": 12000,
             "reasoning_effort": None,
             "prompt_version": "v2",
+            # What the prompt states besides the traits
+            "prompt_template": load_prompt_template("v2"),
+            "prompt_counts": [label for label, _ in render_v2.COUNTS],
         }
     }
     # Readable annotator ids: name of the trait (or start of the principle) and
-    # name of the config
+    # name of the config. Traits have the relevance rule and example of the prompt
+    verbosity = next(t for t in load_traits_v2() if t["name"] == "Verbosity")
     assert ap["annotators"]["verbosity-annotator"] == {
         "name": "Verbosity",
         "description": "Select the response that is more verbose",
         "type": "principle",
         "config": "annotator",
+        "relevant_if_either_response": verbosity["relevant_if_either_response"],
+        "example": verbosity["example"],
     }
     assert ids[CUSTOM_PRINCIPLE] == "sounds-more-like-a-pirate-annotator"
-    assert "name" not in ap["annotators"][ids[CUSTOM_PRINCIPLE]]
+    custom = ap["annotators"][ids[CUSTOM_PRINCIPLE]]
+    assert "name" not in custom and "example" not in custom
+    # (a principle that is not a trait: the general rule the prompt gives it)
+    assert (
+        custom["relevant_if_either_response"] == render_v2.DEFAULT_RELEVANCE_RULE
+    )
     assert len(ids) == len(principles)
 
     seen = set()
