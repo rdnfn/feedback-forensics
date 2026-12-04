@@ -79,6 +79,8 @@ class FakeProvider:
         batch_cache: Whether batch requests read from and write to the cache.
         batch_reads_live_cache: Whether batch requests read entries written by
             live calls.
+        reasoning_tokens: Reasoning tokens of every answer (output tokens
+            in addition to those of the answer text).
 
     Attributes to set up failures:
         live_errors: key -> exceptions to raise on the next live attempts.
@@ -106,6 +108,7 @@ class FakeProvider:
         answer=None,
         batch_cache: bool = True,
         batch_reads_live_cache: bool = True,
+        reasoning_tokens: int = 0,
     ):
         self.profiles = profiles
         self.latency = latency
@@ -113,6 +116,7 @@ class FakeProvider:
         self.answer = answer or (lambda request: f"answer {request.key[:8]}")
         self.batch_cache = batch_cache
         self.batch_reads_live_cache = batch_reads_live_cache
+        self.reasoning_tokens = reasoning_tokens
         self.cache: dict[tuple, tuple[float, str]] = {}  # -> (expiry, written by)
         self.live_errors: dict[str, list[Exception]] = {}
         self.crash_after: int | None = None
@@ -166,7 +170,7 @@ class FakeProvider:
         ttl = writes[-1][1] if writes else TTL_5M
 
         text = self.answer(request)
-        output = math.ceil(len(text) / 4)
+        output = math.ceil(len(text) / 4) + self.reasoning_tokens
         price = profile.batch_price_multiplier if lane == "batch" else 1.0
         cost = (
             price
@@ -198,7 +202,9 @@ class FakeProvider:
                     "cached_tokens": cached,
                     "cache_write_tokens": written,
                 },
-                "completion_tokens_details": {"reasoning_tokens": 0},
+                "completion_tokens_details": {
+                    "reasoning_tokens": self.reasoning_tokens
+                },
                 "cost": cost,
             },
         }

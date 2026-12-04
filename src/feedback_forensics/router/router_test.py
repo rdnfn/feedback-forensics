@@ -9,8 +9,9 @@ from datetime import timedelta
 import pytest
 
 from feedback_forensics.router import router as router_module
-from feedback_forensics.router.datatypes import Policy, Result, Stage
+from feedback_forensics.router.datatypes import Params, Policy, Result, Stage
 from feedback_forensics.router.fakes import SimulatedCrash, run_virtual
+from feedback_forensics.router.profiles import model_id
 from feedback_forensics.router.router import Router, RouterBusyError
 from feedback_forensics.router.strategies import STRATEGIES, make_plan, strategy
 from feedback_forensics.router.testutils import (
@@ -1221,3 +1222,87 @@ def test_run_inside_a_running_event_loop(tmp_path):
         return router.run(Policy())
 
     assert asyncio.run(in_a_loop()).complete
+
+
+# --- Cost estimate of answers with reasoning ------------------------------------
+
+
+def reasoning_calls(seed=1, **params):
+    """Annotation-like calls with reasoning, as the pipeline sends them."""
+    params = {"max_tokens": 12000, "reasoning_effort": "low", **params}
+    return [
+        replace(call, params=Params(**params), seed=seed)
+        for call in make_calls(groups=2, per_group=5)
+    ]
+
+
+def test_estimate_counts_reasoning_tokens(tmp_path):
+    """Without stored answers, the assumption for calls with reasoning gives an
+    estimate close to the cost of answers of the size claude-haiku-5.5 gave at
+    reasoning effort "low" for the annotation prompt (~3,000 output tokens)."""
+    router, _ = make_router(tmp_path, reasoning_tokens=2700)
+    router.add(reasoning_calls())
+    report = run(router)
+    assert report.output_tokens > 10 * 2700
+    assert report.estimated_usd == pytest.approx(report.cost_usd, rel=0.15)
+
+
+def test_estimate_uses_stored_output_tokens(tmp_path):
+    """Calls with the same model and params as stored answers are estimated with
+    the mean output tokens of these answers; calls with other params are not."""
+    router, _ = make_router(tmp_path, reasoning_tokens=6000)
+    router.add(reasoning_calls())
+    run(router)
+
+    router, _ = make_router(tmp_path, reasoning_tokens=6000)
+    router.add(reasoning_calls(seed=2, reasoning_effort="high"))
+    assert {c.expected_output_tokens for c in router._queue.values()} == {None}
+
+    router, _ = make_router(tmp_path, reasoning_tokens=6000)
+    router.add(reasoning_calls(seed=2))  # new calls, same params
+    expected = [c.expected_output_tokens for c in router._queue.values()]
+    assert expected == [pytest.approx(6000, abs=20)] * 10
+    report = run(router)
+    assert report.estimated_usd == pytest.approx(report.cost_usd, rel=0.1)
+
+
+def test_stored_output_tokens_after_a_run_on_the_same_router(tmp_path):
+    """Calls added after a run on the same router are estimated with the
+    answers that run stored."""
+    router, _ = make_router(tmp_path, reasoning_tokens=6000)
+    router.add(reasoning_calls())
+    run(router)
+    router.add(reasoning_calls(seed=2))
+    expected = {c.expected_output_tokens for c in router._queue.values() if c.seed == 2}
+    assert expected == {6004}  # 6,000 reasoning tokens and 4 for the answer text
+
+
+def test_stored_output_tokens_are_a_mean_per_task_model_and_params(tmp_path):
+    """The figure is the mean of the stored answers of calls with the same task,
+    model and params (models compared by their OpenRouter id); answers of
+    another task, another model or another `max_tokens` are left out."""
+    other = replace(PROFILE, model="anthropic/claude-other", batch_model=None)
+    profiles = {**PROFILES, other.model: other}
+
+    def store(reasoning_tokens, calls, task="annotation"):
+        router, _ = make_router(
+            tmp_path, profiles=profiles, reasoning_tokens=reasoning_tokens
+        )
+        router.add(calls, task=task)
+        run(router)
+
+    # Answer text: 4 tokens
+    store(6000, reasoning_calls(seed=1))
+    store(2000, reasoning_calls(seed=2))
+    store(9000, reasoning_calls(seed=3), task="other")
+    store(9000, reasoning_calls(seed=4, max_tokens=11000))
+    store(9000, [replace(c, model=other.model) for c in reasoning_calls(seed=5)])
+
+    router, _ = make_router(tmp_path, profiles=profiles)
+    router.add(reasoning_calls(seed=6), task="annotation")
+    without_prefix = [
+        replace(c, model=model_id(MODEL)) for c in reasoning_calls(seed=7)
+    ]
+    router.add(without_prefix, task="annotation")
+    expected = {c.expected_output_tokens for c in router._queue.values()}
+    assert expected == {(6004 + 2004) / 2}
