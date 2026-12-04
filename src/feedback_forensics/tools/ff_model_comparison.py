@@ -40,6 +40,7 @@ from feedback_forensics.tools.ff_annotate import (
 
 CACHE_DIRNAME = "ff_cache"  # call store, in the output path
 COMBINED_AP_FILENAME = "combined_ap.json"
+DEFAULT_DEADLINE = 1440.0  # minutes: time for batches, so the cheapest way is used
 
 
 class GenerationMissingError(RuntimeError):
@@ -654,14 +655,14 @@ def run():
     parser.add_argument(
         "--deadline",
         type=non_negative_float,
-        default=None,
+        default=DEFAULT_DEADLINE,
         help=(
-            "Minutes each of generation and annotation may take (default: results "
-            "are needed now). With time for it (about a day, e.g. 1500), "
-            "OpenRouter's batch API is used, at reduced price, where that is "
-            "cheapest. Models with calls still in batches afterwards (generation "
-            "or annotation) are picked up again in the next run: the command "
-            f"then exits with code {EXIT_CODE_PENDING}."
+            "Minutes each of generation and annotation may take (default: "
+            f"{DEFAULT_DEADLINE:g}, one day): the cheapest way is used, "
+            "OpenRouter's batch API at reduced price where that is cheapest. "
+            "0: results are needed now (no batches). Models with calls still in "
+            "batches afterwards (generation or annotation) are picked up again "
+            f"in the next run: the command then exits with code {EXIT_CODE_PENDING}."
         ),
     )
     parser.add_argument(
@@ -730,10 +731,10 @@ def run():
         logger.error("No prompts provided")
         return 1
 
-    if args.max_wait is not None and args.deadline is None:
+    if args.max_wait is not None and not args.deadline:
         parser.error(
-            "--max-wait needs --deadline: without a deadline, results are needed "
-            "now and no batches are sent."
+            "--max-wait needs a --deadline above 0: with --deadline 0, results are "
+            "needed now and no batches are sent."
         )
 
     try:
@@ -745,7 +746,7 @@ def run():
             annotator_model=args.annotator_model,
             position_debias=args.position_debias,
             cache_dir=args.cache_dir,
-            deadline=args.deadline,
+            deadline=args.deadline or None,  # (0: results are needed now)
             max_wait=args.max_wait,
             prompt_version=args.prompt_version,
             reasoning_effort=args.reasoning_effort,

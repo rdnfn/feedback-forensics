@@ -19,6 +19,7 @@ Working state is kept in `<store>/.router/`:
 """
 
 import asyncio
+from dataclasses import replace
 import hashlib
 import json
 import random
@@ -109,6 +110,13 @@ class Router:
             if model in self.profiles:
                 self.profiles[model] = with_observation(
                     self.profiles[model], observed["observed_hit_rate"]
+                )
+        output_tokens = _observed_output_tokens(self.store)
+        for name, profile in self.profiles.items():
+            observed = output_tokens.get(model_id(name))
+            if observed:
+                self.profiles[name] = replace(
+                    profile, observed_output_tokens=tuple(sorted(observed.items()))
                 )
         self._queue: dict[str, Call] = {}
         self._folders: dict[str, tuple[str, str | None]] = {}
@@ -297,6 +305,25 @@ def _read_json(path: Path) -> dict:
         return {}
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def _observed_output_tokens(store: Store) -> dict[str, dict[str, float]]:
+    """Mean output tokens of the stored answers: model id -> {settings
+    (`Params.signature`) -> mean}. Answers without token counts are left out."""
+    sums: dict[tuple[str, str], list[float]] = {}
+    for key in store.keys():
+        record = store.record(key)
+        tokens = (record.get("usage") or {}).get("output_tokens")
+        if tokens is None or "params" not in record:
+            continue
+        settings = json.dumps(record["params"], sort_keys=True)
+        total = sums.setdefault((model_id(record["model"]), settings), [0.0, 0])
+        total[0] += tokens
+        total[1] += 1
+    observed: dict[str, dict[str, float]] = {}
+    for (model, settings), (tokens, count) in sums.items():
+        observed.setdefault(model, {})[settings] = tokens / count
+    return observed
 
 
 def _now() -> str:

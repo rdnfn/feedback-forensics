@@ -159,9 +159,9 @@ def test_cli_options_and_exit_code_for_pending_batches(tmp_path, provider, monke
         for line in file.read_text().splitlines()
     ]
     assert lines and {line["seed"] for line in lines} == {7}
-    # --max-wait only makes sense with a deadline
+    # --max-wait only makes sense with a deadline (default: one day)
     with pytest.raises(SystemExit):
-        ff_annotate.run(args + ["--max-wait", "0"])
+        ff_annotate.run(args + ["--deadline", "0", "--max-wait", "0"])
     with pytest.raises(ValueError, match="needs a deadline"):
         annotate(tmp_path, max_wait=0)
 
@@ -343,7 +343,7 @@ def test_pending_model_is_skipped_and_reported(tmp_path, provider, monkeypatch):
     assert ff_model_comparison.run() == ff_model_comparison.EXIT_CODE_PENDING
     assert [len(s) for s in provider.submissions] == [len(PROMPTS)]
     assert not list((tmp_path / "annotations").glob("*.json"))
-    monkeypatch.setattr(sys, "argv", args + ["--max-wait", "0"])
+    monkeypatch.setattr(sys, "argv", args + ["--deadline", "0", "--max-wait", "0"])
     with pytest.raises(SystemExit):
         ff_model_comparison.run()
 
@@ -368,8 +368,17 @@ def test_account_error_during_generation(tmp_path, provider, monkeypatch):
         for f in (tmp_path / "generations").glob("*.jsonl")
     )
     assert saved == 3
-    # The CLI shows the error without traceback, and annotates nothing
-    args = ["ff-model-comparison", "-p", *PROMPTS, "-o", str(tmp_path)]
+    # The CLI shows the error without traceback, and annotates nothing (live
+    # calls: --deadline 0)
+    args = [
+        "ff-model-comparison",
+        "-p",
+        *PROMPTS,
+        "-o",
+        str(tmp_path),
+        "--deadline",
+        "0",
+    ]
     args += ["-m", REFERENCE, MODEL_X, "-r", REFERENCE, "--annotator-model", ANNOTATOR]
     monkeypatch.setattr(sys, "argv", args)
     assert ff_model_comparison.run() == 1

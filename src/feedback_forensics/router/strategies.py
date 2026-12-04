@@ -43,7 +43,8 @@ from feedback_forensics.router.datatypes import (
 )
 
 # --- Assumptions of the estimates (not measured) --------------------------------
-# Output tokens per call (capped by the call's `max_tokens`)
+# Output tokens per call, for settings without earlier answers in the call store
+# (`ModelProfile.observed_output_tokens`; capped by the call's `max_tokens`)
 ASSUMED_OUTPUT_TOKENS = 300
 # Duration of a live call
 ASSUMED_LIVE_LATENCY = timedelta(seconds=20)
@@ -90,10 +91,16 @@ class Draft:
     ttl: str = TTL_5M
 
 
-def _output_tokens(call: Call) -> int:
+def _output_tokens(call: Call, profile: ModelProfile) -> float:
+    """Expected output tokens of a call: the mean of earlier answers with the
+    same settings (`ModelProfile.observed_output_tokens`), else
+    ASSUMED_OUTPUT_TOKENS; at most its `max_tokens`."""
+    tokens = dict(profile.observed_output_tokens).get(
+        call.params.signature(), ASSUMED_OUTPUT_TOKENS
+    )
     if call.params.max_tokens is None:
-        return ASSUMED_OUTPUT_TOKENS
-    return min(ASSUMED_OUTPUT_TOKENS, call.params.max_tokens)
+        return tokens
+    return min(tokens, call.params.max_tokens)
 
 
 def finish_plan(
@@ -153,7 +160,7 @@ def finish_plan(
             deepest = nodes[-1].tokens if nodes else 0
             cached = rate * hit_tokens
             write = (deepest - hit_tokens) + (1 - rate) * hit_tokens
-            output = _output_tokens(call)
+            output = _output_tokens(call, profile)
             lane_price = profile.batch_price_multiplier if draft.lane == BATCH else 1.0
             usd = (
                 lane_price
@@ -210,7 +217,7 @@ def finish_plan(
             planned_usd=planned,
             input_tokens=input_total,
             cached_tokens=cached_total,
-            output_tokens=output_total,
+            output_tokens=round(output_total),
             duration=duration,
         ),
         choices=((tree.model, name),) if tree.calls else (),
@@ -223,7 +230,10 @@ def plain_cost(call: Call, profile: ModelProfile, lane: str) -> float:
     tokens = estimate_tokens(len(call.text), profile)
     return (
         lane_price
-        * (profile.input_price * tokens + profile.output_price * _output_tokens(call))
+        * (
+            profile.input_price * tokens
+            + profile.output_price * _output_tokens(call, profile)
+        )
         / 1e6
     )
 

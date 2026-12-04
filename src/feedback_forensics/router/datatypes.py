@@ -41,6 +41,10 @@ class Params:
             ),
         }
 
+    def signature(self) -> str:
+        """The settings as JSON (see `ModelProfile.observed_output_tokens`)."""
+        return json.dumps(self.as_dict(), sort_keys=True)
+
 
 def call_key(
     model: str, params: Params, messages: tuple[Message, ...], seed: int = 1
@@ -202,6 +206,9 @@ class ModelProfile:
         observed_hit_rate: Of the batch requests planned to read a prefix from
             the cache, the share that did, in the last run that had any (None:
             not measured). Recorded by the router.
+        observed_output_tokens: Mean output tokens (reasoning included) of the
+            answers in the call store, per generation settings: pairs of
+            (`Params.as_dict()` as JSON, mean). Measured by the router.
     """
 
     model: str
@@ -218,6 +225,7 @@ class ModelProfile:
     batch_price_multiplier: float = 0.5
     cache_in_batch: bool | None = None
     observed_hit_rate: float | None = None
+    observed_output_tokens: tuple[tuple[str, float], ...] = ()
 
     def cache_write_multiplier(self, ttl: str) -> float:
         if ttl == TTL_1H:

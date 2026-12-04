@@ -29,6 +29,7 @@ DEFAULT_REASONING_EFFORT = "low"
 # Annotator of earlier releases (still the default of ff-model-comparison)
 FORMER_DEFAULT_ANNOTATOR_MODEL = "openrouter/google/gemini-2.5-flash"
 EXIT_CODE_PENDING = 3
+DEFAULT_DEADLINE = 1440.0  # minutes: time for batches, so the cheapest way is used
 
 __all__ = ["run", "get_default_principles"]
 
@@ -201,13 +202,14 @@ def get_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--deadline",
         type=non_negative_float,
-        default=None,
+        default=DEFAULT_DEADLINE,
         help=(
-            "Minutes the annotation may take (default: results are needed now). "
-            "With time for it (about a day, e.g. 1500), OpenRouter's batch API "
-            "is used where that is cheapest. If requests are still in batches "
-            f"afterwards, the command exits with code {EXIT_CODE_PENDING}: "
-            "re-run it with the same settings to collect the results."
+            f"Minutes the annotation may take (default: {DEFAULT_DEADLINE:g}, one "
+            "day): the cheapest way is used, OpenRouter's batch API where that "
+            "is cheapest. 0: results are needed now (no batches). If requests "
+            "are still in batches afterwards, the command exits with code "
+            f"{EXIT_CODE_PENDING}: re-run it with the same settings to collect the "
+            "results."
         ),
     )
     parser.add_argument(
@@ -230,10 +232,10 @@ def run(argv: list[str] | None = None) -> int:
         args.reasoning_effort = None
     try:
         check_model_settings(args.model, args.reasoning_effort)
-        if args.max_wait is not None and args.deadline is None:
+        if args.max_wait is not None and not args.deadline:
             raise ValueError(
-                "--max-wait needs --deadline: without a deadline, results are "
-                "needed now and no batches are sent."
+                "--max-wait needs a --deadline above 0: with --deadline 0, results "
+                "are needed now and no batches are sent."
             )
     except ValueError as e:
         parser.error(str(e))
@@ -264,7 +266,7 @@ def run(argv: list[str] | None = None) -> int:
             prompt_version=args.prompt_version,
             cache_dir=args.cache_dir,
             cache_seed=args.cache_seed,
-            deadline=args.deadline,
+            deadline=args.deadline or None,  # (0: results are needed now)
             max_wait=args.max_wait,
         )
     except (
