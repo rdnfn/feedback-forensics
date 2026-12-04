@@ -23,7 +23,7 @@ def test_csv_to_ap(tmp_path):
     assert "comparisons" in result
 
     assert result["metadata"]["dataset_name"] == "Test Dataset"
-    assert result["metadata"]["version"] == "2.0"
+    assert result["metadata"]["version"] == "2.1"
     assert "created_at" in result["metadata"]
 
     assert len(result["comparisons"]) == 2

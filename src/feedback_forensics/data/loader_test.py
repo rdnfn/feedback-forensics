@@ -136,7 +136,7 @@ class TestLoader:
         assert "text_a" in df.columns
         assert "text_b" in df.columns
         assert "prompt" in df.columns
-        assert "d36860d4" in df.columns  # default annotator
+        assert DEFAULT_ANNOTATOR_HASH in df.columns  # default annotator
         assert "2f45a6d0" in df.columns  # principle annotator
         assert "435cef52" in df.columns  # principle annotator
         assert "weight" in df.columns
@@ -145,8 +145,10 @@ class TestLoader:
 
         # Check annotator metadata
         annotator_metadata = votes_dict["annotator_metadata"]
-        assert "d36860d4" in annotator_metadata
-        assert annotator_metadata["d36860d4"]["variant"] == "default_annotator"
+        assert DEFAULT_ANNOTATOR_HASH in annotator_metadata
+        assert (
+            annotator_metadata[DEFAULT_ANNOTATOR_HASH]["variant"] == "default_annotator"
+        )
         assert "2f45a6d0" in annotator_metadata
         assert annotator_metadata["2f45a6d0"]["variant"] == "icai_principle"
         assert "435cef52" in annotator_metadata
@@ -162,12 +164,12 @@ class TestLoader:
 
         # Check principle annotations
         # For the first comparison, all annotators prefer text_a
-        assert df.loc[0, "d36860d4"] == "text_a"
+        assert df.loc[0, DEFAULT_ANNOTATOR_HASH] == "text_a"
         assert df.loc[0, "2f45a6d0"] == "text_a"
         assert df.loc[0, "435cef52"] == "text_a"
 
         # For the second comparison, default annotator and first principle prefer text_b, second principle prefers text_a
-        assert df.loc[1, "d36860d4"] == "text_b"
+        assert df.loc[1, DEFAULT_ANNOTATOR_HASH] == "text_b"
         assert df.loc[1, "2f45a6d0"] == "text_b"
         assert df.loc[1, "435cef52"] == "text_a"
 
@@ -249,7 +251,7 @@ class TestLoader:
         assert "model_a" in df.columns
         assert "model_b" in df.columns
         assert "prompt" in df.columns
-        assert "d36860d4" in df.columns  # default annotator
+        assert DEFAULT_ANNOTATOR_HASH in df.columns  # default annotator
         assert "2f45a6d0" in df.columns  # principle annotator
         assert "435cef52" in df.columns  # principle annotator
         assert "weight" in df.columns
@@ -258,8 +260,10 @@ class TestLoader:
 
         # Check annotator metadata
         annotator_metadata = votes_dict["annotator_metadata"]
-        assert "d36860d4" in annotator_metadata
-        assert annotator_metadata["d36860d4"]["variant"] == "default_annotator"
+        assert DEFAULT_ANNOTATOR_HASH in annotator_metadata
+        assert (
+            annotator_metadata[DEFAULT_ANNOTATOR_HASH]["variant"] == "default_annotator"
+        )
         assert "2f45a6d0" in annotator_metadata
         assert annotator_metadata["2f45a6d0"]["variant"] == "icai_principle"
         assert "435cef52" in annotator_metadata
@@ -288,10 +292,10 @@ class TestLoader:
         assert df.loc[1, "rating_b"] == 5
 
         # Check annotations - a/b should be converted to text_a/text_b
-        assert df.loc[0, "d36860d4"] == "text_a"
+        assert df.loc[0, DEFAULT_ANNOTATOR_HASH] == "text_a"
         assert df.loc[0, "2f45a6d0"] == "text_a"
         assert df.loc[0, "435cef52"] == "text_a"
-        assert df.loc[1, "d36860d4"] == "text_b"
+        assert df.loc[1, DEFAULT_ANNOTATOR_HASH] == "text_b"
         assert df.loc[1, "2f45a6d0"] == "text_b"
         assert df.loc[1, "435cef52"] == "text_a"
 
@@ -332,3 +336,97 @@ class TestLoader:
             assert "model_id" in meta
             assert "annotator_visible_name" in meta
             assert meta["annotator_visible_name"].startswith("Model: ")
+
+
+EXAMPLE_PATH = Path(__file__).parent / "annotated_pairs_example_v2_1.jsonc"
+
+
+def load_example() -> dict:
+    """The canonical example of the AnnotatedPairs format (without comments)."""
+    lines = EXAMPLE_PATH.read_text(encoding="utf-8").splitlines()
+    return json.loads("\n".join(l for l in lines if not l.strip().startswith("//")))
+
+
+def test_annotators_keyed_by_content(tmp_path):
+    """Annotator ids only need to be unique within a file: the app keys the
+    default annotator and principle annotators by content, so that they are the
+    same in every dataset (as needed to compare datasets)."""
+    from feedback_forensics.data.loader import get_annotator_keys
+
+    example = load_example()
+    (config,) = example["metadata"]["annotation_configs"]  # its name
+    settings = example["metadata"]["annotation_configs"][config]
+    warmth = f"warmth-towards-user-{config}"
+    description = example["annotators"][warmth]["description"]
+    keys = get_annotator_keys(example)
+    assert keys["preferred_text"] == DEFAULT_ANNOTATOR_HASH
+    # A principle has the hash of its description, whatever its config: the
+    # same key as in files of format 2.0, and as in datasets with other configs
+    assert keys[warmth] == hash_string(description)
+    assert len(set(keys.values())) == len(example["annotators"]) == 3
+
+    # Other ids, another config (name and settings): the same keys
+    other = json.loads(json.dumps(example))
+    other["metadata"]["annotation_configs"] = {
+        "my-config": {**settings, "reasoning_effort": "high"}
+    }
+    other["metadata"]["default_annotator"] = "reference"
+    renamed = {"preferred_text": "reference", warmth: "w"}
+    other["annotators"] = {
+        renamed.get(annotator_id, annotator_id): (
+            {**annotator, "config": "my-config"}
+            if annotator["type"] == "principle"
+            else annotator
+        )
+        for annotator_id, annotator in example["annotators"].items()
+    }
+    other_keys = get_annotator_keys(other)
+    assert other_keys["reference"] == DEFAULT_ANNOTATOR_HASH
+    assert other_keys["w"] == keys[warmth]
+
+    # One dataset with the principle under two configs: two annotators, told
+    # apart by the settings of their configs (not by the names of the configs)
+    both = json.loads(json.dumps(example))
+    both["metadata"]["annotation_configs"]["my-config"] = {
+        **settings,
+        "reasoning_effort": "high",
+    }
+    both["annotators"]["w"] = {**example["annotators"][warmth], "config": "my-config"}
+    both["comparisons"][0]["annotations"]["w"] = {"pref": "b"}
+    both_keys = get_annotator_keys(both)
+    assert both_keys[warmth] == hash_string(
+        description + "|" + json.dumps(settings, sort_keys=True)
+    )
+    assert both_keys["w"] not in (both_keys[warmth], hash_string(description))
+    assert len(set(both_keys.values())) == 4
+    path = tmp_path / "both_ap.json"
+    path.write_text(json.dumps(both), encoding="utf-8")
+    both_votes = get_votes_dict_from_annotated_pairs_json(path)
+    names = {
+        key: metadata["annotator_visible_name"]
+        for key, metadata in both_votes["annotator_metadata"].items()
+    }
+    # (the name of the config is shown where it is needed to tell them apart)
+    assert names[both_keys[warmth]].endswith(f"towards the user ({config})")
+    assert names[both_keys["w"]].endswith("towards the user (my-config)")
+    assert not names[both_keys[f"follow-up-question-{config}"]].endswith(")")
+    assert len(set(names.values())) == 4
+    assert both_votes["df"].loc[0, both_keys["w"]] == "text_b"
+
+    # Loading: columns and annotator metadata have the keys, and the reference
+    # annotator is the default annotator of the file
+    path = tmp_path / "example_ap.json"
+    path.write_text(json.dumps(example), encoding="utf-8")
+    votes_dict = get_votes_dict_from_annotated_pairs_json(path)
+    assert votes_dict["reference_annotator_col"] == DEFAULT_ANNOTATOR_HASH
+    assert set(votes_dict["annotator_metadata"]) == set(keys.values())
+    assert votes_dict["shown_annotator_rows"] == [
+        keys[warmth],
+        keys[f"follow-up-question-{config}"],
+    ]
+    df = votes_dict["df"]
+    assert df.loc[0, DEFAULT_ANNOTATOR_HASH] == "text_a"
+    assert df.loc[0, keys[warmth]] == "text_a"
+    metadata = votes_dict["annotator_metadata"]
+    assert metadata[DEFAULT_ANNOTATOR_HASH]["variant"] == "default_annotator"
+    assert metadata[keys[warmth]]["principle_text"] == description

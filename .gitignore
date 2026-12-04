@@ -180,6 +180,7 @@ exp/
 forensics-data/
 icai-tmp-data/
 secrets.toml
+.devcontainer/devcontainer.env
 
 data/input
 data/output
@@ -191,3 +192,8 @@ tmp/
 docs/apidocs/
 data/paper
 anon_utils
+# Call store of the model-call router (default location)
+/ff_cache/
+
+# Local instructions for Claude Code
+CLAUDE.local.md

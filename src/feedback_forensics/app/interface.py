@@ -26,7 +26,6 @@ from feedback_forensics.app.metrics import get_default_avail_metrics
 import feedback_forensics.app.callbacks
 from loguru import logger
 
-
 # Gradio v5 -> v6 introduced two breaking changes that affect this module:
 #   1. gr.Textbox: `show_copy_button=True` was replaced by `buttons=["copy"]`.
 #   2. gr.Blocks: `theme=` / `css=` are no longer accepted at construction time
@@ -39,9 +38,7 @@ _IS_GRADIO_V6_PLUS = _GRADIO_MAJOR >= 6
 _TEXTBOX_COPY_KWARGS = (
     {"buttons": ["copy"]} if _IS_GRADIO_V6_PLUS else {"show_copy_button": True}
 )
-_BLOCKS_THEME_KWARGS = (
-    {} if _IS_GRADIO_V6_PLUS else {"theme": THEME, "css": CUSTOM_CSS}
-)
+_BLOCKS_THEME_KWARGS = {} if _IS_GRADIO_V6_PLUS else {"theme": THEME, "css": CUSTOM_CSS}
 
 
 def _add_title_row(title: str):

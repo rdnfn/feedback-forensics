@@ -1,9 +1,11 @@
 """Tests for merge operations module."""
 
+import copy
 from unittest.mock import patch
 
 import pytest
 
+from feedback_forensics.data.ap_format import check_annotated_pairs
 from feedback_forensics.data.operations.merge import (
     merge_ap,
     _categorize_comparisons,
@@ -340,6 +342,41 @@ class TestMergeMetadata:
             == "Merged: First dataset description + Second dataset description"
         )
 
+    @patch("feedback_forensics.data.operations.merge.logger")
+    def test_merge_metadata_annotation_settings(self, mock_logger):
+        """Annotation settings (see `annotate_dataset`) are only kept if they are the
+        same for both datasets: else they don't apply to the merged dataset."""
+        settings = {"annotator_model": "openai/a", "position_debias": False}
+        meta1 = {"dataset_name": "A", "annotation": settings}
+
+        merged = _merge_metadata(meta1, {"dataset_name": "B", "annotation": settings})
+        assert merged["annotation"] == settings
+        mock_logger.warning.assert_not_called()
+
+        for meta2 in [
+            {"dataset_name": "B", "annotation": {**settings, "position_debias": True}},
+            {"dataset_name": "B"},  # e.g. annotated by ICAI or not annotated
+        ]:
+            mock_logger.reset_mock()
+            assert "annotation" not in _merge_metadata(meta1, meta2)
+            assert "annotation" not in _merge_metadata(meta2, meta1)
+            assert "annotation settings" in mock_logger.warning.call_args.args[0]
+
+    def test_merge_metadata_drops_annotation_usage_of_former_format(self):
+        """API usage not per annotation config (one summary, or per file) is
+        ambiguous: it is not kept."""
+        meta = {
+            "dataset_name": "A",
+            "annotation_usage": {"num_calls": 3},
+            "annotation_usage_per_file": {"a_ap.json": {"num_calls": 3}},
+        }
+        for merged in (
+            _merge_metadata(meta, {"dataset_name": "B"}),
+            _merge_metadata(meta, meta),
+        ):
+            assert "annotation_usage" not in merged
+            assert "annotation_usage_per_file" not in merged
+
 
 class TestMergeAP:
     """Tests for merge_ap function (data-only merging)."""
@@ -499,3 +536,301 @@ class TestGenericMergeFunctions:
             mock_logger.warning.assert_called_with(
                 'Conflicting value for "key" key in test: "value1" vs "value2", using first dataset value'
             )
+
+
+HAIKU = {"annotator_model": "haiku", "prompt_version": "v2"}
+GEMINI = {"annotator_model": "gemini", "prompt_version": "v2"}
+VERBOSE = "Select the response that is more verbose"
+WARM = "Select the response that is warmer"
+
+
+def _dataset(default_id, configs, annotators, annotations, version="2.1"):
+    """A dataset with one comparison (the same in every dataset)."""
+    return {
+        "metadata": {
+            "version": version,
+            "dataset_name": "d",
+            "default_annotator": default_id,
+            **({"annotation_configs": configs} if configs else {}),
+        },
+        "annotators": {
+            default_id: {
+                "name": "preferred_text",
+                "description": "Default",
+                "type": "unknown",
+            },
+            **annotators,
+        },
+        "comparisons": [
+            {
+                "id": "c1",
+                "prompt": "p",
+                "response_a": {"text": "a"},
+                "response_b": {"text": "b"},
+                "annotations": {default_id: {"pref": "a"}, **annotations},
+            }
+        ],
+    }
+
+
+def _principle(description, config=None, name=None):
+    annotator = {"description": description, "type": "principle"}
+    if name is not None:
+        annotator["name"] = name
+    if config is not None:
+        annotator["config"] = config
+    return annotator
+
+
+def test_annotators_matched_by_content_not_id():
+    """Ids only need to be unique within a file: the same annotator can have
+    different ids in two files, and two annotators the same id."""
+    first = _dataset(
+        "preferred_text-1",
+        {"config1": HAIKU},
+        {
+            "verbosity-config1-1": _principle(VERBOSE, "config1", "Verbosity"),
+            "x-1": _principle(WARM, "config1"),
+        },
+        {"verbosity-config1-1": {"pref": "a"}, "x-1": {"pref": "b"}},
+    )
+    second = _dataset(
+        "default",  # other id, same annotator
+        # The settings of "config1" under another name, and other settings under
+        # the name "config1"
+        {"mine": HAIKU, "config1": GEMINI},
+        {
+            # same annotator as in the first dataset (same description and settings)
+            "x-1": _principle(VERBOSE, "mine"),
+            # same description, other settings: another annotator
+            "verbosity-config1-1": _principle(VERBOSE, "config1"),
+        },
+        {"x-1": {"pref": "a"}, "verbosity-config1-1": {"pref": "b"}},
+    )
+    original = repr(second)
+    merged = merge_ap(first, second)
+    assert repr(second) == original  # not changed in place
+
+    assert merged["metadata"]["annotation_configs"] == {
+        "config1": HAIKU,
+        "config1-v2": GEMINI,
+    }
+    assert merged["metadata"]["default_annotator"] == "preferred_text-1"
+    assert merged["annotators"] == {
+        "preferred_text-1": first["annotators"]["preferred_text-1"],
+        "verbosity-config1-1": _principle(VERBOSE, "config1", "Verbosity"),
+        "x-1": _principle(WARM, "config1"),
+        "verbosity-config1-1-v2": _principle(VERBOSE, "config1-v2"),
+    }
+    assert merged["comparisons"][0]["annotations"] == {
+        "preferred_text-1": {"pref": "a"},
+        "verbosity-config1-1": {"pref": "a"},
+        "x-1": {"pref": "b"},
+        "verbosity-config1-1-v2": {"pref": "b"},
+    }
+
+
+def test_merge_of_minor_versions_and_hash_ids():
+    """Files of format 2.0 (ids are hashes of the description, no configs) merge
+    as before, also with a file of a newer minor version."""
+    old = _dataset("ba751e7b", None, {"11bb8171": _principle(VERBOSE)}, {}, "2.0")
+    old["comparisons"][0]["annotations"]["11bb8171"] = {"pref": "a"}
+    new = _dataset(
+        "ba751e7b",
+        None,
+        {"11bb8171": _principle(VERBOSE, name="Verbosity"), "w-1": _principle(WARM)},
+        {"11bb8171": {"pref": "a"}, "w-1": {"pref": "b"}},
+    )
+    for first, second in ((old, new), (new, old)):
+        merged = merge_ap(first, second)
+        assert merged["metadata"]["version"] == "2.1"
+        assert set(merged["annotators"]) == {"ba751e7b", "11bb8171", "w-1"}
+        # (a field that only one of them has is kept)
+        assert merged["annotators"]["11bb8171"]["name"] == "Verbosity"
+        assert set(merged["comparisons"][0]["annotations"]) == set(merged["annotators"])
+    with pytest.raises(AssertionError, match="major version"):
+        merge_ap(old, _dataset("ba751e7b", None, {}, {}, "3.0"))
+
+
+def test_settings_of_format_2_0_are_a_config_when_merging():
+    """A 2.0 file with annotation settings and a 2.1 file whose config has the
+    same settings: their principle annotators are the same, in either order."""
+    old = _dataset("ba751e7b", None, {"11bb8171": _principle(VERBOSE)}, {}, "2.0")
+    old["metadata"]["annotation"] = dict(HAIKU)
+    old["comparisons"][0]["annotations"]["11bb8171"] = {"pref": "a"}
+    new = _dataset(
+        "preferred_text",
+        {"haiku": HAIKU},
+        {"verbosity-haiku": _principle(VERBOSE, "haiku", "Verbosity")},
+        {"verbosity-haiku": {"pref": "a"}},
+    )
+    old_before = repr(old)
+    for first, second in ((old, new), (new, old)):
+        merged = merge_ap(first, second)
+        assert len(merged["annotators"]) == 2
+        assert len(merged["comparisons"][0]["annotations"]) == 2
+        assert list(merged["metadata"]["annotation_configs"].values()) == [HAIKU]
+        assert "annotation" not in merged["metadata"]
+        (principle,) = [
+            a for a in merged["annotators"].values() if a["type"] == "principle"
+        ]
+        assert principle["config"] in merged["metadata"]["annotation_configs"]
+        assert principle["name"] == "Verbosity"
+    assert repr(old) == old_before  # not changed in place
+
+    # Other settings: another annotator
+    old["metadata"]["annotation"] = dict(GEMINI)
+    assert len(merge_ap(old, new)["annotators"]) == 3
+
+
+def test_comparisons_with_other_ids_are_paired_by_content():
+    """The id of a comparison covers its prompt since format 2.1. A file
+    annotated with the former prompt (prompt only in the metadata, id without
+    it) and one with the prompt in its `prompt` field pair by content."""
+    from feedback_forensics.data.ap_format import hash_comparison
+
+    responses = [({"text": "Yes."}, {"text": "Yes, it is."})] * 2 + [
+        ({"text": "No."}, {"text": "Never."})
+    ]
+    prompts = ["Is 2 even?", "Is 4 even?", "Is 3 even?"]
+
+    def dataset(new_format, annotator):
+        comparisons = []
+        for (response_a, response_b), prompt in zip(responses, prompts):
+            comparisons.append(
+                {
+                    "id": hash_comparison(
+                        response_a, response_b, prompt if new_format else None
+                    ),
+                    "prompt": prompt if new_format else None,
+                    "response_a": response_a,
+                    "response_b": response_b,
+                    "annotations": {"d": {"pref": "a"}, annotator: {"pref": "b"}},
+                    **({} if new_format else {"metadata": {"prompt": prompt}}),
+                }
+            )
+        return {
+            "metadata": {
+                "version": "2.1" if new_format else "2.0",
+                "dataset_name": "d",
+                "default_annotator": "d",
+            },
+            "annotators": {
+                "d": {"name": "preferred_text", "description": "D", "type": "unknown"},
+                annotator: _principle(f"Select {annotator}"),
+            },
+            "comparisons": comparisons,
+        }
+
+    old, new = dataset(False, "x"), dataset(True, "y")
+    # (in the old file, the first two comparisons even share an id)
+    assert old["comparisons"][0]["id"] == old["comparisons"][1]["id"]
+    for first, second in ((new, old), (old, new)):
+        merged = merge_ap(first, second)
+        by_prompt = {c["prompt"]: c for c in merged["comparisons"]}
+        assert set(by_prompt) == set(prompts) and len(merged["comparisons"]) == 3
+        for prompt, comparison in by_prompt.items():
+            assert set(comparison["annotations"]) == {"d", "x", "y"}
+            # The id by content, as format 2.1
+            assert comparison["id"] == hash_comparison(
+                comparison["response_a"], comparison["response_b"], prompt
+            )
+
+
+def _usage_summary(num_calls, cost_usd):
+    return {
+        "num_calls": num_calls,
+        "input_tokens": 10 * num_calls,
+        "cost_usd": cost_usd,
+        "num_calls_with_cost": num_calls,
+        "cost_complete": True,
+        "list_price_cost_usd": None,
+    }
+
+
+def test_annotation_usage_is_merged_per_config():
+    """The API usage of the annotation is kept per annotation config, in the
+    dataset's metadata (summed where both datasets have a config) and in the
+    metadata of each comparison (the first dataset's where both have it)."""
+    first = _dataset(
+        "default",
+        {"config1": HAIKU},
+        {"v-1": _principle(VERBOSE, "config1")},
+        {"v-1": {"pref": "a"}},
+    )
+    first["metadata"]["annotation_usage"] = {"config1": _usage_summary(2, 0.5)}
+    first["comparisons"][0]["metadata"] = {
+        "annotation": {"usage": {"config1": {"calls": 2, "cost_usd": 0.5}}}
+    }
+    second = _dataset(
+        "default",
+        # (the settings of "config1" under another name, other settings under
+        # the name "config1")
+        {"mine": HAIKU, "config1": GEMINI},
+        {"v-1": _principle(VERBOSE, "mine"), "w-1": _principle(WARM, "config1")},
+        {"v-1": {"pref": "a"}, "w-1": {"pref": "b"}},
+    )
+    second["metadata"]["annotation_usage"] = {
+        "mine": _usage_summary(3, 1.0),
+        "config1": _usage_summary(1, 0.25),
+    }
+    second["comparisons"][0]["metadata"] = {
+        "topic": "x",
+        "annotation": {
+            "usage": {
+                "mine": {"calls": 3, "cost_usd": 1.0},
+                "config1": {"calls": 1, "cost_usd": 0.25},
+            }
+        },
+    }
+    for dataset in (first, second):
+        dataset["metadata"]["available_metadata_keys_per_comparison"] = ["topic"]
+
+    with patch("feedback_forensics.data.operations.merge.logger") as mock_logger:
+        merged = merge_ap(first, second)
+    assert merged["metadata"]["annotation_configs"] == {
+        "config1": HAIKU,
+        "config1-v2": GEMINI,
+    }
+    # Both datasets have annotations of the comparison with the config: summed
+    # as two annotation runs, with a warning (it could be the same run twice)
+    (warning,) = [call.args[0] for call in mock_logger.warning.call_args_list]
+    assert "'config1'" in warning and "counted twice" in warning
+    usage = merged["metadata"]["annotation_usage"]
+    assert list(usage) == ["config1", "config1-v2"]
+    assert usage["config1"]["num_calls"] == 5
+    assert usage["config1"]["num_annotation_runs"] == 2
+    assert usage["config1"]["cost_usd"] == 1.5
+    assert usage["config1"]["cost_complete"] is True
+    assert usage["config1-v2"] == _usage_summary(1, 0.25)
+    assert merged["comparisons"][0]["metadata"] == {
+        "topic": "x",
+        "annotation": {
+            "usage": {
+                "config1-v2": {"calls": 1, "cost_usd": 0.25},
+                "config1": {"calls": 2, "cost_usd": 0.5},
+            }
+        },
+    }
+    assert check_annotated_pairs(merged) == []
+
+    # Merging the result again adds up the runs
+    third = copy.deepcopy(first)
+    usage = merge_ap(merged, third)["metadata"]["annotation_usage"]
+    assert usage["config1"]["num_annotation_runs"] == 3
+    assert usage["config1"]["num_calls"] == 7
+
+    # A dataset with the config, but without its usage: totals incomplete
+    del third["metadata"]["annotation_usage"]
+    usage = merge_ap(merged, third)["metadata"]["annotation_usage"]
+    assert usage["config1"]["num_annotation_runs_without_usage"] == 1
+    assert usage["config1"]["cost_complete"] is False
+
+    # No warning if the datasets have no comparison in common
+    third["comparisons"][0]["response_a"] = {"text": "another response"}
+    third["comparisons"][0].pop("id", None)
+    third["metadata"]["annotation_usage"] = {"config1": _usage_summary(2, 0.5)}
+    with patch("feedback_forensics.data.operations.merge.logger") as mock_logger:
+        usage = merge_ap(merged, third)["metadata"]["annotation_usage"]
+    assert usage["config1"]["num_calls"] == 7
+    mock_logger.warning.assert_not_called()

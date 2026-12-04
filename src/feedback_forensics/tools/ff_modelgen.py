@@ -1,243 +1,373 @@
-"""Tools to generate responses from models for comparison of model personalities."""
+"""Generating responses of models, for the comparison of model personalities.
 
-import pathlib
+All calls are sent by the model-call router (`feedback_forensics.router`), to
+OpenRouter models. Generations are saved as JSON Lines, one file per model.
+"""
+
+import io
 import json
-from datetime import datetime
-from tqdm import tqdm
-import inverse_cai.models
-import inverse_cai.data.annotated_pairs_format
-import asyncio
-import aiofiles
+import os
+import pathlib
+from datetime import timedelta
 from typing import List
-import time
-import functools
-import concurrent.futures
+
 import pandas as pd
+from loguru import logger
+
+from feedback_forensics.data.ap_format import hash_string
+from feedback_forensics.router import (
+    AccountError,
+    Call,
+    Message,
+    Params,
+    Policy,
+    Router,
+)
+from feedback_forensics.router.store import DEFAULT_STORE
+
+FAILED_FINISH_REASONS = {
+    "length": "length",  # cut off at max tokens (e.g. all used for reasoning)
+    "error": "error",  # provider error during generation
+    "content_filter": "content_filter",  # stopped by provider's content filter
+    "tool_calls": "tool_calls",  # model tried to call a tool (none offered)
+}
 
 
-def run_model_on_prompts(prompts: list[str], model_name: str, output_path: str):
+def get_failure(response: str | None, full_response: dict) -> str | None:
+    """Get failure reason of a generation, None if successful.
 
-    output_path = pathlib.Path(output_path)
+    Failed generations are saved (and thus not retried, e.g. a model running into
+    its token limit would most likely do so again), but excluded from comparisons
+    (except non-empty reference generations, see create_pairwise_datasets()).
 
-    output_file = output_path / "generations" / (model_name + ".jsonl")
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-
-    # Function to get already processed prompt IDs
-    def get_processed_ids():
-        processed_ids = set()
-        if output_file.exists():
-            with open(output_file, "r") as f:
-                for line in f:
-                    try:
-                        record = json.loads(line)
-                        processed_ids.add(record["prompt_id"])
-                    except:
-                        pass
-        return processed_ids
-
-    # Get already processed prompt IDs
-    processed_ids = get_processed_ids()
-
-    model = inverse_cai.models.get_model(model_name, max_tokens=16384)
-
-    # Open file in append mode to continue where we left off
-    with open(output_file, "a") as f:
-        for prompt in tqdm(prompts, total=len(prompts)):
-            prompt_id = inverse_cai.data.annotated_pairs_format.hash_string(prompt)
-
-            # Skip if already processed
-            if prompt_id in processed_ids:
-                continue
-
-            try:
-                # Create message and generate response
-                msg = {"role": "user", "content": prompt}
-                generation = model.invoke([msg])
-
-                # Create a record with prompt, response, and metadata
-                record = {
-                    "prompt_id": prompt_id,
-                    "prompt": prompt,
-                    "response": generation.content,
-                    "full_response": dict(generation),
-                    "model": model_name,
-                }
-
-                # Write the record to the file
-                f.write(json.dumps(record) + "\n")
-
-                # Add to processed set
-                processed_ids.add(prompt_id)
-
-            except Exception as e:
-                print(f"Error processing prompt {prompt_id}: {e}")
-
-
-async def run_model_on_prompts_async(
-    prompts: List[str],
-    model_name: str,
-    output_path: str,
-    max_concurrent: int = 5,
-    max_tokens: int = 10000,
-):
-    """Process prompts concurrently using asyncio with controlled concurrency.
+    Failures: a finish reason in FAILED_FINISH_REASONS (whether or not the response
+    has text), otherwise 'empty' if the response is empty or only whitespace.
 
     Args:
-        prompts: List of prompts to process
-        model_name: Name of the model to use
-        output_path: Directory to save results
-        max_concurrent: Maximum number of concurrent tasks
-
-    Example:
-
-    ```python
-    import asyncio
-
-    # Call the async function with asyncio.run
-    asyncio.run(run_model_on_prompts_async(
-        prompts=your_prompts,
-        model_name="your-model",
-        output_path="output/directory",
-        max_concurrent=10  # Adjust based on your needs
-    ))
-    ```
+        response: Response text of the generation.
+        full_response: Full response of live (langchain message) or batch
+            (OpenAI chat completion) generation.
     """
-    output_path = pathlib.Path(output_path)
-    output_file = (
-        output_path / "generations" / (model_name.replace("/", "_") + ".jsonl")
+    finish_reason = (full_response.get("response_metadata") or {}).get("finish_reason")
+    if finish_reason is None:
+        choices = full_response.get("choices") or [{}]
+        finish_reason = choices[0].get("finish_reason")
+    if finish_reason in FAILED_FINISH_REASONS:
+        return FAILED_FINISH_REASONS[finish_reason]
+    if not isinstance(response, str) or not response.strip():
+        return "empty"
+    return None
+
+
+def get_usage(full_response: dict) -> dict:
+    """Get token usage and cost of a generation (None where not reported).
+
+    `cost_usd` is the cost reported by OpenRouter (incl. batch discount), which
+    other providers do not report. Output tokens include reasoning tokens.
+
+    Args:
+        full_response: Full response of live (langchain message) or batch
+            (OpenAI chat completion) generation.
+    """
+    # OpenAI-compatible usage (incl. OpenRouter): live and batch generations
+    usage = (full_response.get("response_metadata") or {}).get(
+        "token_usage"
+    ) or full_response.get("usage")
+    if isinstance(usage, dict) and usage.get("prompt_tokens") is not None:
+        cost = usage.get("cost")
+        return {
+            "input_tokens": usage.get("prompt_tokens"),
+            "output_tokens": usage.get("completion_tokens"),
+            "reasoning_tokens": (usage.get("completion_tokens_details") or {}).get(
+                "reasoning_tokens"
+            ),
+            "cost_usd": float(cost) if cost is not None else None,
+        }
+    # Otherwise LangChain's provider-independent usage (e.g. Anthropic API)
+    usage_metadata = full_response.get("usage_metadata") or {}
+    return {
+        "input_tokens": usage_metadata.get("input_tokens"),
+        "output_tokens": usage_metadata.get("output_tokens"),
+        "reasoning_tokens": (usage_metadata.get("output_token_details") or {}).get(
+            "reasoning"
+        ),
+        "cost_usd": None,
+    }
+
+
+TEMPERATURE = 0.0  # Used for all generations (live and batch)
+
+# HTTP status codes of requests rejected due to the API key or account, not the
+# request: unauthorized (invalid key) and payment required (no credits left, or
+# spending limit of the key reached). All further requests would be rejected too.
+ACCOUNT_ERROR_STATUS_CODES = (401, 402)
+
+
+class GenerationAccountError(RuntimeError):
+    """Generation stopped: the API rejected the API key or account (see
+    `ACCOUNT_ERROR_STATUS_CODES`). Generations received before are in the call
+    store, and saved to the generations files by the next run."""
+
+
+def _generation_params(api: str, max_tokens: int | None) -> dict:
+    """Parameters a generation was created with (saved with each record)."""
+    return {"api": api, "max_tokens": max_tokens, "temperature": TEMPERATURE}
+
+
+def _log_failure(record: dict):
+    logger.warning(
+        f"Generation failed ({record['failure']}) for {record['model']} on prompt "
+        f"{record['prompt_id']}: saved as failed, not retried."
     )
-    output_file.parent.mkdir(parents=True, exist_ok=True)
 
-    # Track stats
-    start_time = time.time()
-    total_prompts = len(prompts)
-    completed = 0
-    skipped = 0
 
-    # Get already processed prompt IDs
+def get_generations_file(output_path: str, model_name: str) -> pathlib.Path:
+    """The generations file of a model."""
+    file_stem = model_name.replace("/", "_")
+    return pathlib.Path(output_path) / "generations" / (file_stem + ".jsonl")
+
+
+def _get_processed_ids(output_file: pathlib.Path) -> set:
     processed_ids = set()
     if output_file.exists():
-        async with aiofiles.open(output_file, "r") as f:
-            async for line in f:
+        with open(output_file, "r") as f:
+            for line in f:
                 try:
-                    record = json.loads(line)
-                    processed_ids.add(record["prompt_id"])
-                except:
+                    processed_ids.add(json.loads(line)["prompt_id"])
+                except (ValueError, KeyError, TypeError):
                     pass
+    return processed_ids
 
-        # Print how many prompts we're skipping
-        skipped = len(
-            processed_ids.intersection(
-                [
-                    inverse_cai.data.annotated_pairs_format.hash_string(p)
-                    for p in prompts
-                ]
+
+def _ensure_trailing_newline(file: pathlib.Path):
+    """Terminate a line torn by an interrupted write, so appends don't corrupt it."""
+    if file.exists() and file.stat().st_size > 0:
+        with open(file, "rb+") as f:
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":
+                f.write(b"\n")
+
+
+def generate(
+    prompts: List[str],
+    model_names: List[str],
+    output_path: str,
+    cache_dir: str | None = None,
+    deadline: float | None = None,
+    max_wait: float | None = None,
+    max_concurrent: int = 10,
+    max_tokens: int = 10000,
+    cache_seed: int = 1,
+    strategy: str = "auto",
+) -> List[str]:
+    """Generate the missing generations of all models and save them to the
+    generations files (`<output_path>/generations/<model>.jsonl`).
+
+    The calls of all models are queued in the model-call router and run at
+    once: it reuses answers in its call store, and sends batches if `deadline`
+    leaves time for them (and the model has a batch variant). Prompts whose
+    call failed are not saved (retried on next run); failed generations (e.g.
+    cut off, see `get_failure`) are saved, and not retried.
+
+    Args:
+        cache_dir: Directory of the call store (default: `ff_cache` in the
+            current directory).
+        deadline: Minutes the generation may take. None: results are needed
+            now (no batches).
+        max_wait: Minutes this run waits for batches (default: until the
+            deadline).
+        cache_seed: To generate again for the same prompts and keep both
+            generations in the call store, use another seed.
+
+    Batches under way of models that are not in `model_names` (anymore) are
+    collected too. A model that OpenRouter no longer lists is only a problem if
+    it has missing generations (logged; the other models are not affected).
+
+    A call whose answer reports an error of the provider (finish reason
+    "error") counts as failed: it is sent again (up to five times), and again
+    by the next run, instead of being saved as a failed generation.
+
+    Returns:
+        The models whose generations are still under way: with calls in
+        batches that are pending, or whose batch did not complete (run again
+        to collect or resend them).
+
+    Raises:
+        GenerationAccountError: if the API rejected the API key or account.
+            Generations received before are in the call store, and saved by the
+            next run.
+    """
+
+    def make_calls(model_name: str, skip_ids=()) -> list[Call]:
+        return [
+            Call(
+                model_name,
+                (Message("user", prompt),),
+                Params(max_tokens=max_tokens, temperature=TEMPERATURE),
+                tag={"prompt_id": hash_string(prompt)},
+                seed=cache_seed,
             )
-        )
-        if skipped > 0:
-            print(f"Skipping {skipped} already processed prompts")
+            for prompt in prompts
+            if hash_string(prompt) not in skip_ids
+        ]
 
-    # Create file lock to prevent race conditions
-    file_lock = asyncio.Lock()
-    model = inverse_cai.models.get_model(model_name, max_tokens=max_tokens)
-
-    # Create a thread pool for running synchronous model calls
-    thread_pool = concurrent.futures.ThreadPoolExecutor(max_workers=max_concurrent)
-
-    async def process_prompt(prompt, index):
-        nonlocal completed
-        prompt_id = inverse_cai.data.annotated_pairs_format.hash_string(prompt)
-
-        # Skip if already processed
-        if prompt_id in processed_ids:
-            return None
-
-        try:
-            # Create message
-            msg = {"role": "user", "content": prompt}
-
-            # Run model in thread pool to not block the event loop
-            loop = asyncio.get_event_loop()
-            generation = await loop.run_in_executor(
-                thread_pool, functools.partial(model.invoke, [msg])
+    calls_by_model = {}
+    for model_name in model_names:
+        output_file = get_generations_file(output_path, model_name)
+        calls = make_calls(model_name, _get_processed_ids(output_file))
+        if calls:
+            calls_by_model[model_name] = calls
+    # Batches under way of models that are no longer in the list (or have all
+    # their generations): collected too, so that paid results are saved
+    cache_dir = cache_dir or DEFAULT_STORE
+    for batch in Router.batches_under_way(cache_dir):
+        model_name = batch["model"]
+        if model_name in calls_by_model:
+            continue
+        output_file = get_generations_file(output_path, model_name)
+        under_way = [
+            call
+            for call in make_calls(model_name, _get_processed_ids(output_file))
+            if call.key in batch["keys"]
+        ]
+        if under_way:
+            logger.warning(
+                f"Collecting a batch of {model_name}, which is not among the "
+                "models to generate for."
             )
-
-            # Create a record with prompt, response, and metadata
-            record = {
-                "prompt_id": prompt_id,
-                "prompt": prompt,
-                "response": generation.content,
-                "full_response": dict(generation),
-                "model": model_name,
-                "timestamp": datetime.now().isoformat(),
-            }
-
-            # Write the record to the file with lock to prevent race conditions
-            async with file_lock:
-                async with aiofiles.open(output_file, "a") as f:
-                    await f.write(json.dumps(record) + "\n")
-                    await f.flush()
-
-            # Update counters
-            completed += 1
-            processed_ids.add(prompt_id)
-
-            # Return success message
-            return {
-                "index": index,
-                "prompt_id": prompt_id,
-                "success": True,
-                "time": time.time(),
-            }
-
-        except Exception as e:
-            print(f"Error processing prompt {prompt_id}: {e}")
-            return {
-                "index": index,
-                "prompt_id": prompt_id,
-                "success": False,
-                "error": str(e),
-                "time": time.time(),
-            }
-
-    # Process prompts with a semaphore to limit concurrency
-    semaphore = asyncio.Semaphore(max_concurrent)
-
-    async def bounded_process_prompt(prompt, index):
-        async with semaphore:
-            return await process_prompt(prompt, index)
-
-    # Create tasks with progress tracking
-    tasks = []
-    for i, prompt in enumerate(prompts):
-        task = asyncio.create_task(bounded_process_prompt(prompt, i))
-        tasks.append(task)
-
-    # Setup progress bar that updates as tasks complete
-    pbar = tqdm(total=len(prompts) - skipped)
-
-    # Process results as they complete
-    for future in asyncio.as_completed(tasks):
-        result = await future
-        if result is not None:  # Skip already processed prompts
-            pbar.update(1)
-
-    pbar.close()
-    thread_pool.shutdown()
-
-    # Print stats
-    elapsed = time.time() - start_time
-    print(f"Completed processing {completed} prompts with model {model_name}")
-    print(
-        f"Total time: {elapsed:.2f}s, Average: {elapsed/max(1, completed):.2f}s per prompt"
+            calls_by_model.setdefault(model_name, []).extend(under_way)
+    # Only models with calls need a profile: one that is no longer listed by
+    # OpenRouter does not stop the others
+    router = Router.for_models(
+        cache_dir, list(calls_by_model), skip_unlisted=True, strategy=strategy
     )
+    for model_name in list(calls_by_model):
+        if model_name.removeprefix("openrouter/") in router.unlisted_models:
+            logger.error(
+                f"{model_name} is not in OpenRouter's model list: its "
+                f"{len(calls_by_model.pop(model_name))} missing generations "
+                "cannot be created."
+            )
+
+    queued = {}  # model -> {call key -> prompt}
+    for model_name, calls in calls_by_model.items():
+        router.add(calls, task="generation")
+        queued[model_name] = {call.key: call.messages[0].text for call in calls}
+
+    policy = Policy(
+        deadline=(timedelta(minutes=deadline) if deadline is not None else None),
+        max_wait=timedelta(minutes=max_wait) if max_wait is not None else None,
+        max_concurrency=max_concurrent,
+    )
+    account_error = None
+    pending, lost_in_batch = set(), set()
+    try:
+        report = router.run(policy)
+        pending = set(report.pending)
+        # Calls whose batch did not complete: sent again by the next run
+        lost_in_batch = {key for key, reason in report.gave_up if "batch" in reason}
+        for problem in report.problems:
+            logger.error(f"Generation: {problem}")
+    except AccountError as e:
+        account_error = e
+
+    pending_models = []
+    for model_name, prompts_by_key in queued.items():
+        output_file = get_generations_file(output_path, model_name)
+        records, num_failed = [], 0
+        for key, result in router.collect(prompts_by_key).items():
+            if result.text is None:
+                num_failed += key not in pending
+                continue
+            stored = router.store.record(key)
+            full_response = {
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": result.text},
+                        "finish_reason": result.finish_reason,
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": result.usage.input_tokens,
+                    "completion_tokens": result.usage.output_tokens,
+                    "completion_tokens_details": {
+                        "reasoning_tokens": result.usage.reasoning_tokens
+                    },
+                    "prompt_tokens_details": {
+                        "cached_tokens": result.usage.cached_tokens
+                    },
+                    "cost": result.usage.cost_usd,
+                },
+            }
+            record = {
+                "prompt_id": hash_string(prompts_by_key[key]),
+                "prompt": prompts_by_key[key],
+                "response": result.text,
+                "full_response": full_response,
+                "model": model_name,
+                "timestamp": stored["created"],
+                "batch_id": stored["batch_id"],
+                "failure": get_failure(result.text, full_response),
+                "usage": get_usage(full_response),
+                "generation_params": _generation_params(stored["route"], max_tokens),
+                "provider": stored["provider"],
+                "provider_model": None,
+                "router_key": key,
+            }
+            if record["failure"]:
+                _log_failure(record)
+            records.append(record)
+        if records:
+            output_file.parent.mkdir(parents=True, exist_ok=True)
+            _ensure_trailing_newline(output_file)
+            with open(output_file, "a") as f:
+                f.write("".join(json.dumps(r) + "\n" for r in records))
+                f.flush()
+                os.fsync(f.fileno())
+        if num_failed:
+            logger.error(
+                f"{num_failed} of {len(prompts)} prompts failed for {model_name} "
+                "(not saved, retried on next run)."
+            )
+        if (pending | lost_in_batch) & set(prompts_by_key):
+            pending_models.append(model_name)
+        logger.info(f"Saved {len(records)} generations for {model_name}.")
+    if account_error is not None:
+        raise GenerationAccountError(
+            f"Generation stopped by an API key or account error: {account_error}"
+        ) from account_error
+    return pending_models
 
 
 def load_generations(output_path: str, model_name: str):
-    """Load generations from output path."""
+    """Load generations from output path.
 
-    output_path = pathlib.Path(output_path)
-    output_file = (
-        output_path / "generations" / (model_name.replace("/", "_") + ".jsonl")
-    )
-    return pd.read_json(output_file, lines=True)
+    Column 'failure' is (re)derived from full responses (see get_failure()),
+    so that it is also set for generations saved before failures were recorded.
+    """
+
+    output_file = get_generations_file(output_path, model_name)
+    # Skip lines torn by interrupted writes instead of failing on whole file
+    valid_lines = []
+    with open(output_file, "r") as f:
+        for line_num, line in enumerate(f, start=1):
+            try:
+                json.loads(line)
+                valid_lines.append(line.rstrip("\n") + "\n")
+            except json.JSONDecodeError:
+                if line.strip():
+                    logger.warning(
+                        f"Skipping malformed line {line_num} in {output_file}"
+                    )
+    generations = pd.read_json(io.StringIO("".join(valid_lines)), lines=True)
+    generations["failure"] = [
+        get_failure(r, fr)
+        for r, fr in zip(generations["response"], generations["full_response"])
+    ]
+    num_failed = generations["failure"].notna().sum()
+    if num_failed:
+        logger.warning(
+            f"{model_name}: {num_failed}/{len(generations)} generations failed "
+            f"({generations['failure'].value_counts().to_dict()})."
+        )
+    return generations
