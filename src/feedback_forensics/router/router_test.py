@@ -594,6 +594,12 @@ def test_many_requests_failed_in_a_batch_are_not_repeated_live(tmp_path):
     fake.failed_in_batch = set(keys[:2])
     report = run(router, **LATER)
     assert sorted(fake.sent) == sorted(keys[:2]) and report.complete
+    # A single one always is, also in a small batch
+    router, fake = make_router(tmp_path / "small", strategy="batch")
+    keys = router.add(make_calls(groups=1, per_group=3))
+    fake.failed_in_batch = {keys[0]}
+    report = run(router, **LATER)
+    assert fake.sent == [keys[0]] and report.complete
 
 
 def test_requests_failed_in_a_batch_are_repeated_live(tmp_path, repeat_any_share):

@@ -1142,7 +1142,8 @@ class _Run:
             batch or model, and the live lane costs more: these are reported
             and left to the next run."""
             num_mine = sum(key in self.queue for key in keys)
-            if len(repeat) <= MAX_LIVE_REPEAT_SHARE * num_mine:
+            # (a single one always is: a small batch has no smaller share)
+            if len(repeat) <= max(1, MAX_LIVE_REPEAT_SHARE * num_mine):
                 return [again(key) for key in repeat]
             for key in repeat:
                 self._give_up(key, f"no usable answer in batch {batch_id}")

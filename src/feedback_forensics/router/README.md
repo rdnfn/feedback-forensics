@@ -199,7 +199,7 @@ Guarantees on the batch lane (as for annotation batches):
   for the run that queued them.
 - Results that are not of a call of the batch, or cannot be read, are saved as
   received (`.router/unmatched/<batch id>.json`).
-- Requests that failed within a completed batch are repeated on the live lane, if they are at most 20% of the batch's requests (`MAX_LIVE_REPEAT_SHARE`). More are reported and left to the next run.
+- Requests that failed within a completed batch are repeated on the live lane, if they are at most 20% of the batch's requests (`MAX_LIVE_REPEAT_SHARE`), or a single one. More are reported and left to the next run.
   They go without cache breakpoints: a breakpoint makes the call pay a
   surcharge to write the prefix to the provider's cache, which only pays off
   if later calls read it, and the other calls with that prefix were already
