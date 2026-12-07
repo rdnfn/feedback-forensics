@@ -157,7 +157,9 @@ def compare(output_path, models, **kwargs):
 def test_model_comparison_through_the_router(tmp_path, provider, deadline):
     """Generation, pairwise datasets and annotation, with every call going
     through the router (live, or in batches when there is time)."""
-    not_annotated = compare(tmp_path, [MODEL_X, MODEL_Y], deadline=deadline)
+    not_annotated = compare(
+        tmp_path, [MODEL_X, MODEL_Y], deadline=deadline, combine=True
+    )
     assert not_annotated == DONE
 
     # Stage 1: generations, in the format of live and batch generation

@@ -327,7 +327,6 @@ def test_pairwise_dataset_is_rebuilt_when_generations_are_completed(tmp_path, pr
     result = compare(tmp_path, [MODEL_X])
     assert result == DONE  # (live: annotated on three generations)
     (tmp_path / "annotations" / "openrouter_mock_model-x_ap.json").unlink()
-    (tmp_path / "annotations" / "combined_ap.json").unlink()
     provider.send = send
     assert compare(tmp_path, [MODEL_X]) == DONE
     csv = pd.read_csv(

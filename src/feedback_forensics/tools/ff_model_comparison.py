@@ -141,14 +141,18 @@ class AnnotationSettingsError(ValueError):
 def check_annotation_settings(annotations_dir: pathlib.Path, settings: dict) -> None:
     """Check that all annotation files in a directory were created with `settings`.
 
-    Existing annotation files are reused (not annotated again) and merged into the
-    combined dataset, so files annotated with other settings would be mixed in.
+    Existing annotation files are reused (not annotated again) and, with
+    `combine`, merged into the combined dataset, so files annotated with other
+    settings would be mixed in. The combined file of an earlier run is skipped
+    (never loaded: it can be very large).
 
     Raises:
         AnnotationSettingsError: if any file was created with other settings.
     """
     mismatches = []
     for path in sorted(annotations_dir.glob("*.json")):
+        if path.name == COMBINED_AP_FILENAME:
+            continue
         try:
             recorded = get_recorded_annotation_settings(load_ap(path))
         except ValueError as e:
@@ -282,6 +286,7 @@ def compare_models(
     max_wait: float | None = None,
     prompt_version: str = "v1",
     reasoning_effort: str | None = None,
+    combine: bool = False,
 ):
     """Compare models' personalities.
 
@@ -315,6 +320,9 @@ def compare_models(
             and `get_default_principles`): "v1" (the former ones) or "v2".
         reasoning_effort: Reasoning effort of the annotator (None: provider
             default).
+        combine: Also merge all annotation files in `annotations/` into
+            `annotations/combined_ap.json` (off by default: with many models the
+            file gets very large).
 
     Returns:
         What is not done yet: {"pending": [...], "failed": [...],
@@ -323,8 +331,8 @@ def compare_models(
         whose annotation batch did not complete or could not be submitted (see
         log). 'pending_models': models whose generations are still under way
         (in batches), which were skipped; if a reference model is among them,
-        nothing is compared yet. All of these are missing in the combined
-        dataset until a later run completes them.
+        nothing is compared yet. All of these are missing in `annotations/`
+        (and in the combined dataset) until a later run completes them.
 
     Raises:
         AnnotationSettingsError: if existing annotations in the output path were
@@ -540,7 +548,7 @@ def compare_models(
             not_annotated[reason].append(csv_file.name)
 
     if unsaved:
-        # Before merging: the combined dataset would lack these models
+        # Before merging (if combining): results would lack these models
         raise AnnotationFailedError(
             f"Annotations of {len(unsaved)} pairwise dataset(s) are incomplete and "
             "were not saved:\n"
@@ -550,6 +558,19 @@ def compare_models(
             f"annotated then (calls that succeeded are not repeated: their "
             f"answers are in the call store, {cache_dir})."
         )
+
+    if not combine:
+        if any(not_annotated.values()):
+            logger.warning(
+                f"Comparison incomplete: datasets not annotated yet ({not_annotated}) "
+                f"are missing in {final_annotations_dir}. Run again to annotate them."
+            )
+        else:
+            logger.info(
+                f"Comparison complete. Per-model annotation files in "
+                f"{final_annotations_dir}"
+            )
+        return not_annotated
 
     # Merge annotations
     logger.info("Merging annotations")
@@ -707,6 +728,15 @@ def run():
         choices=["minimal", "low", "medium", "high"],
         help="Reasoning effort of the annotator (default: provider default).",
     )
+    parser.add_argument(
+        "--combine",
+        action="store_true",
+        help=(
+            f"Build the combined dataset annotations/{COMBINED_AP_FILENAME} from all "
+            "annotation files. Off by default: the file gets very large with many "
+            "models."
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -752,6 +782,7 @@ def run():
             max_wait=args.max_wait,
             prompt_version=args.prompt_version,
             reasoning_effort=args.reasoning_effort,
+            combine=args.combine,
         )
     except (
         AnnotationSettingsError,
@@ -776,9 +807,17 @@ def run():
             "again later to complete the comparison."
         )
         return EXIT_CODE_PENDING
-    logger.success(
-        f"Model personality comparison data generated successfully! To see results, run\n   feedback-forensics -d {args.output_path}/annotations/combined_ap.json"
-    )
+    annotations_dir = pathlib.Path(args.output_path) / "annotations"
+    if args.combine:
+        logger.success(
+            "Model personality comparison data generated successfully! To see "
+            f"results, run\n   feedback-forensics -d {annotations_dir / COMBINED_AP_FILENAME}"
+        )
+    else:
+        logger.success(
+            "Model personality comparison data generated successfully! Per-model "
+            f"annotation files are in {annotations_dir}/"
+        )
     return 0
 
 

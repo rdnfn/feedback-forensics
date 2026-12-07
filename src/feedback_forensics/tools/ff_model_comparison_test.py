@@ -103,26 +103,47 @@ def test_rerun_with_other_annotation_settings_fails_before_api_calls(
 
 def test_all_existing_annotations_are_checked(tmp_path, mock_llm_server, generations):
     """Also annotations of models not compared in this run (all annotation files are
-    merged), and an earlier combined dataset."""
+    merged with --combine), but not an earlier combined dataset (never loaded)."""
     mock_llm_server()
-    compare(tmp_path, [MODEL_X, MODEL_Y], annotator_model="openrouter/mock/annotator-a")
+    args = {"annotator_model": "openrouter/mock/annotator-a"}
+    compare(tmp_path, [MODEL_X, MODEL_Y], **args, combine=True)
     annotations_dir = tmp_path / "annotations"
 
     with pytest.raises(ValueError, match="other annotation settings") as exc_info:
         compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-b")
-    for name in (
-        "combined_ap.json",
-        "openrouter_mock_model-x_ap.json",
-        "openrouter_mock_model-y_ap.json",
-    ):
+    for name in ("openrouter_mock_model-x_ap.json", "openrouter_mock_model-y_ap.json"):
         assert f"{annotations_dir / name}: annotator_model=" in str(exc_info.value)
+    assert "combined_ap.json" not in str(exc_info.value)
 
-    # Only the combined dataset is left over
+    # Only the combined dataset is left over: no complaint, and it is left alone
     (annotations_dir / "openrouter_mock_model-x_ap.json").unlink()
     (annotations_dir / "openrouter_mock_model-y_ap.json").unlink()
-    with pytest.raises(ValueError, match="other annotation settings") as exc_info:
-        compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-b")
-    assert f"{annotations_dir / 'combined_ap.json'}: " in str(exc_info.value)
+    combined = (annotations_dir / "combined_ap.json").read_bytes()
+    compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-b")
+    assert (annotations_dir / "combined_ap.json").read_bytes() == combined
+
+
+def test_no_combined_dataset_by_default(tmp_path, mock_llm_server, generations):
+    mock_llm_server()
+    compare(tmp_path, [MODEL_X, MODEL_Y], annotator_model="openrouter/mock/annotator-a")
+    assert sorted(p.name for p in (tmp_path / "annotations").glob("*.json")) == [
+        "openrouter_mock_model-x_ap.json",
+        "openrouter_mock_model-y_ap.json",
+    ]
+
+
+def test_earlier_combined_dataset_not_read(tmp_path, mock_llm_server, generations):
+    """It can be too large to load (hundreds of MB with many models)."""
+    mock_llm_server()
+    combined_path = tmp_path / "annotations" / "combined_ap.json"
+    combined_path.parent.mkdir()
+    combined_path.write_text("not JSON")
+    ff_model_comparison.check_annotation_settings(
+        combined_path.parent, ff_model_comparison.get_annotation_settings("m", False)
+    )
+    compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-a")
+    assert combined_path.read_text() == "not JSON"
+    assert (tmp_path / "annotations" / "openrouter_mock_model-x_ap.json").exists()
 
 
 def test_rerun_with_same_settings_reuses_annotations(
@@ -136,7 +157,7 @@ def test_rerun_with_same_settings_reuses_annotations(
     compare(tmp_path, [MODEL_X], **settings)
     server.reset()
 
-    compare(tmp_path, [MODEL_X, MODEL_Y], **settings)
+    compare(tmp_path, [MODEL_X, MODEL_Y], **settings, combine=True)
     # Only the new model's comparisons were annotated (in both response orders)
     assert len(server.requests) == 2 * len(PROMPTS)
     combined = load_ap(tmp_path / "annotations" / "combined_ap.json")
@@ -171,13 +192,14 @@ def test_earlier_combined_dataset_is_not_merged(tmp_path, mock_llm_server, gener
     """Its votes could be outdated (e.g. of a deleted annotation file) and would take
     precedence over the annotation files' votes when merged first."""
     mock_llm_server()
-    compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-a")
+    args = {"annotator_model": "openrouter/mock/annotator-a", "combine": True}
+    compare(tmp_path, [MODEL_X], **args)
     combined_path = tmp_path / "annotations" / "combined_ap.json"
     outdated = load_ap(combined_path)
     outdated["comparisons"].append({**outdated["comparisons"][0], "id": "outdated"})
     save_ap(outdated, combined_path)
 
-    compare(tmp_path, [MODEL_X], annotator_model="openrouter/mock/annotator-a")
+    compare(tmp_path, [MODEL_X], **args)
     combined = load_ap(combined_path)
     assert "outdated" not in {c["id"] for c in combined["comparisons"]}
     assert len(combined["comparisons"]) == len(PROMPTS)
@@ -278,7 +300,7 @@ def test_out_of_credits_stops_annotation_without_saving(
     answered = [json.dumps(body["messages"]) for body in server.requests]
     monkeypatch.setattr(server, "_handle", handle)
     server.reset()
-    compare(tmp_path, models, **args)
+    compare(tmp_path, models, **args, combine=True)
     repeated = [json.dumps(body["messages"]) for body in server.requests]
     assert 3 * len(PROMPTS) - num_ok <= len(set(repeated)) < 3 * len(PROMPTS)
     # (only answers without valid vote are asked again)
@@ -343,7 +365,7 @@ def test_annotations_with_failed_calls_not_saved(
     # valid vote (the failed call and, depending on the mock, unparsable ones)
     monkeypatch.setattr(server, "_handle", handle)
     server.reset()
-    compare(tmp_path, models, **args)
+    compare(tmp_path, models, **args, combine=True)
     assert {annotated_model(body) for body in server.requests} == {MODEL_Y}
     assert any("Prompt 2" in str(body["messages"]) for body in server.requests)
     assert len({json.dumps(body["messages"]) for body in server.requests}) < len(
@@ -398,7 +420,7 @@ def test_icai_era_annotations_reused_with_default_settings(
 
     # As in the workflow: default settings, a model added
     with log_warnings() as warnings:
-        compare(tmp_path, [MODEL_X, MODEL_Y, MODEL_Z])
+        compare(tmp_path, [MODEL_X, MODEL_Y, MODEL_Z], combine=True)
     # Only the new model's comparisons were annotated
     # (answers without valid vote are asked again, once)
     distinct = {json.dumps(r["messages"]) for r in server.requests}
@@ -438,11 +460,7 @@ def test_icai_era_annotations_with_other_settings_fail_before_api_calls(
 
     with pytest.raises(ValueError, match="other annotation settings") as exc_info:
         compare(tmp_path, [MODEL_X, MODEL_Y, MODEL_Z], **settings)
-    for name in (
-        "combined_ap.json",
-        "openrouter_mock_model-x_ap.json",
-        "openrouter_mock_model-y_ap.json",
-    ):
+    for name in ("openrouter_mock_model-x_ap.json", "openrouter_mock_model-y_ap.json"):
         assert f"{tmp_path / 'annotations' / name}: " in str(exc_info.value)
     assert server.requests == []
     assert len(generations) == num_generations
@@ -459,7 +477,7 @@ def test_v2_prompt_and_principles(tmp_path, mock_llm_server, generations):
     server = mock_llm_server()
     args = {"annotator_model": "openrouter/mock/annotator-a", "position_debias": True}
     v2 = {"prompt_version": "v2", "reasoning_effort": "low"}
-    compare(tmp_path, [MODEL_X], **args, **v2)
+    compare(tmp_path, [MODEL_X], **args, **v2, combine=True)
 
     principles = get_default_principles("v2")
     assert len(server.requests) == 2 * len(PROMPTS)  # both response orders
