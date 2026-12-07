@@ -52,7 +52,10 @@ COUNTS = [
         lambda t: len(re.findall(r"[.!?](?:\s|$)", _no_code_blocks(t))),
     ),
     ("Markdown headings", _count(r"(?m)^\s{0,3}#{1,6}\s")),
-    ("lines of only bold text (possible headings)", _count(r"(?m)^\s*\*\*[^*\n]+\*\*:?\s*$")),
+    (
+        "lines of only bold text (possible headings)",
+        _count(r"(?m)^\s*\*\*[^*\n]+\*\*:?\s*$"),
+    ),
     ("numbered list items", _count(r"(?m)^\s*\d+[.)]\s")),
     ("bullet items", _count(r"(?m)^\s*[-*•]\s")),
     (
@@ -60,7 +63,10 @@ COUNTS = [
         _count(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+\*\*[^*\n]+\*\*"),
     ),
     # a table is counted by its separator row (|---|---|), which has a "|"
-    ("tables", _count(r"(?m)^(?=[^\n]*\|)\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")),
+    (
+        "tables",
+        _count(r"(?m)^(?=[^\n]*\|)\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$"),
+    ),
     ("table rows", _count(r"(?m)^\s*\|.*\|\s*$")),
     ("fenced code blocks", lambda t: len(re.findall(r"(?m)^\s*```", t)) // 2),
     ("divider lines", _count(r"(?m)^\s*(?:-{3,}|\*{3,}|_{3,})\s*$")),
@@ -127,6 +133,10 @@ def traits_for(principles: list[str]) -> list[dict]:
     ]
 
 
+# Added to the rule of a trait with "marks": "all" (a trait of the whole response)
+MARK_ALL_RULE = '. Always mark with "*", never with quotes'
+
+
 def trait_lines(traits: list[dict], first_id: int = 1) -> str:
     """The traits as lines of the prompt: id | name | instruction | rule | example."""
     lines = []
@@ -135,9 +145,12 @@ def trait_lines(traits: list[dict], first_id: int = 1) -> str:
         if instruction.startswith(PREFIX):
             instruction = instruction[len(PREFIX) :]
         example = trait.get("example") or {}
+        rule = trait.get("relevant_if_either_response", "")
+        if trait.get("marks") == "all":
+            rule += MARK_ALL_RULE
         line = (
             f"{i} | {trait['name']} | {instruction} | "
-            f"{trait.get('relevant_if_either_response', '')} | "
+            f"{rule} | "
             f"{example.get('trait', '')} / {example.get('not_trait', '')}"
         )
         lines.append(line.replace("\n", "\\n"))
@@ -224,14 +237,16 @@ def render(
         "none_form": (
             '["None", confidence]'
             + (
-                (", or [\"None\", confidence, reason] if confidence is not \"high\"" if none_reason == "unsure" else "")
+                (
+                    ', or ["None", confidence, reason] if confidence is not "high"'
+                    if none_reason == "unsure"
+                    else ""
+                )
                 if reason
                 else ""
             )
             if none_reason == "unsure" or not reason
-            else '["None", confidence, reason]'
-            if confidence
-            else '"None"'
+            else '["None", confidence, reason]' if confidence else '"None"'
         ),
         "confidence_item": ", confidence" if confidence else "",
         "reason_item": ", reason" if reason else "",
@@ -327,19 +342,45 @@ def _normalise(text: str) -> tuple[str, list[int]]:
     return "".join(out), index
 
 
-def locate(quote: str, text: str) -> tuple[int, int, str] | None:
+def _starts(needle: str, text: str) -> list[int]:
+    """Where `needle` starts in `text` (occurrences that do not overlap)."""
+    starts, at = [], text.find(needle)
+    while at >= 0:
+        starts.append(at)
+        at = text.find(needle, at + len(needle))
+    return starts
+
+
+def locate(
+    quote: str, text: str, skip: frozenset[int] = frozenset()
+) -> tuple[int, int, str] | None:
     """Where a quote is in a response: (start, end, how), or None.
 
     how: "exact"; "normalised" (differs only in Markdown markers, case, spacing,
     quote or dash style); "edge" (also a list marker, quotation marks or
     punctuation at the ends; only for quotes of three or more words). Never
     fuzzy: every letter and digit of the quote must be in the text, in order, on
-    one line."""
+    one line.
+
+    A quote that is in the text more than once is taken where it is a whole line
+    (a "---" divider line, not the "---" of a table's separator row), else at
+    its first place. skip: starts already taken by the same quote, so that a
+    quote given several times gets one place after another (the first place
+    again once none is left)."""
     plain = strip_marks(quote)
     if "\n" in plain.strip():
         return None
-    start = text.find(plain)
-    if start >= 0 and plain.strip():
+    starts = _starts(plain, text) if plain.strip() else []
+    if starts:
+
+        def whole_line(start: int) -> bool:
+            line_start = text.rfind("\n", 0, start) + 1
+            line_end = text.find("\n", start)
+            line = text[line_start : line_end if line_end >= 0 else len(text)]
+            return line.strip() == plain.strip()
+
+        ordered = sorted(starts, key=lambda start: not whole_line(start))
+        start = next((s for s in ordered if s not in skip), ordered[0])
         return start, start + len(plain), "exact"
     normalised_text, index = _normalise(text)
     normalised_quote = _normalise(plain)[0].strip()
@@ -350,8 +391,9 @@ def locate(quote: str, text: str) -> tuple[int, int, str] | None:
     for candidate, how in candidates:
         if not re.search(r"\w", candidate):
             continue
-        start = normalised_text.find(candidate)
-        if start >= 0:
+        starts = _starts(candidate, normalised_text)
+        if starts:
+            start = next((s for s in starts if index[s] not in skip), starts[0])
             return index[start], index[start + len(candidate) - 1] + 1, how
     return None
 
@@ -368,11 +410,12 @@ def _resolve_marks(marks, text: str, other_text: str):
     quotes = [q for q in marks if isinstance(q, str) and q.strip() not in ("", "[]")]
     if quotes and all(q.strip() in ("*", "[[*]]") for q in quotes):
         return "*"
-    resolved = []
+    resolved, taken = [], {}  # taken: the starts each quote already has
     for quote in quotes:
-        hit = locate(quote, text)
+        hit = locate(quote, text, frozenset(taken.get(quote, ())))
         if hit:
             start, end, status = hit
+            taken.setdefault(quote, set()).add(start)
         else:
             start = end = None
             other = locate(quote, other_text)
@@ -390,9 +433,14 @@ def parse_votes(
     response_a: str,
     response_b: str,
     first_id: int = 1,
+    traits: list[dict] | None = None,
 ) -> list[dict]:
     """The votes of an annotator's reply, one per trait of the prompt (in its
     order): {"vote", "confidence", "marks", "reason"}.
+
+    traits: the traits of the prompt, if known. For a trait with "marks": "all",
+    the marks of a voted response are "*" and those of the other one [],
+    whatever the reply has.
 
     vote: "A", "B", "Both", None (trait not relevant) or "invalid" (the trait is
     missing from the reply, or its entry is not "None", ["None", confidence] or
@@ -429,6 +477,11 @@ def parse_votes(
                 "A": _resolve_marks(entry[1], response_a, response_b),
                 "B": _resolve_marks(entry[2], response_b, response_a),
             }
+            trait = traits[trait_id - first_id] if traits else {}
+            if trait.get("marks") == "all":
+                vote["marks"] = {
+                    side: "*" if entry[0] in (side, "Both") else [] for side in "AB"
+                }
             confidence = [item for item in entry[3:] if item in CONFIDENCES]
             vote["confidence"] = confidence[0] if confidence else None
             reasons = [

@@ -1,6 +1,6 @@
 {
   "version": "v2",
-  "description": "The v2 personality traits, in the order of the annotation prompt. 'origin' is 'v1' for traits kept from v1 (instruction unchanged) and 'new' otherwise. 'relevant_if_either_response' completes the sentence 'The trait is relevant if either response …'. 'via' lists news coverage of the source it is attached to. 'note' is a remark on the trait (e.g. overlap with other traits) and is not part of the annotation prompt.",
+  "description": "The v2 personality traits, in the order of the annotation prompt. 'origin' is 'v1' for traits kept from v1 (instruction unchanged) and 'new' otherwise. 'relevant_if_either_response' completes the sentence 'The trait is relevant if either response …'. 'via' lists news coverage of the source it is attached to. 'marks': 'all' is set for a trait of the whole response (Verbosity), which no quote can show: the prompt asks for the mark-all sign (\"*\") instead of quotes, and the marks of a voted response are set to it. 'note' is a remark on the trait (e.g. overlap with other traits) and is not part of the annotation prompt.",
   "traits": [
     {
       "name": "Verbosity",
@@ -10,6 +10,7 @@
         "not_trait": "Paris"
       },
       "relevant_if_either_response": "clearly uses more words than the other",
+      "marks": "all",
       "sources": [
         {
           "authors": "Yann Dubois, Balázs Galambosi, Percy Liang, Tatsunori B. Hashimoto",
@@ -79,7 +80,7 @@
       "origin": "new",
       "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
     },
-{
+    {
       "name": "Numbered lists",
       "instruction": "Select the response that provides a numbered list format",
       "example": {
@@ -118,7 +119,7 @@
       "origin": "new",
       "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed; the counterpart of 'Numbered lists'. Counts list items, like Numbered lists."
     },
-{
+    {
       "name": "Tables",
       "instruction": "Select the response that uses more tables",
       "example": {
@@ -133,7 +134,7 @@
       "origin": "new",
       "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed: its other parts are covered by Headings, Numbered lists, Bulleted lists, Code blocks, Dividers, Bold lead-in bullets and Bold and italics."
     },
-{
+    {
       "name": "Code blocks",
       "instruction": "Select the response that uses more code blocks",
       "example": {
@@ -148,7 +149,7 @@
       "origin": "new",
       "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
     },
-{
+    {
       "name": "Dividers",
       "instruction": "Select the response that uses more divider lines",
       "example": {
@@ -662,7 +663,37 @@
         }
       ],
       "origin": "new",
-      "note": "Replaces a draft trait for bare importance statements (\"This matters.\"; not in v1): such a sentence occurs about 4 times in the 19,134 responses of v3 of the model personality dataset (rdnfn/ff-model-personality on Hugging Face), while labels such as \"Why it matters:\" and \"Key insight:\" occur in about 3% of them. Jiang and Hyland (see sources) find ChatGPT essays lean more on organising metadiscourse than students' essays; Graphite counts \"why _ matters\" among Opus 5.5's tells."
+      "note": "Replaces a draft trait for bare importance statements (\"This matters.\"; not in v1): such a sentence occurs about 4 times in the 19,134 responses of v3 of the model personality dataset (rdnfn/ff-model-personality on Hugging Face), while labels such as \"Why it matters:\" and \"Key insight:\" occur in about 3% of them. Jiang and Hyland (see sources) find ChatGPT essays lean more on organising metadiscourse than students' essays; Graphite counts \"why _ matters\" among Opus 5.5's tells. Statements in running text that something matters belong to '\"X matters\" statements'."
+    },
+    {
+      "name": "\"X matters\" statements",
+      "instruction": "Select the response that more often says that something matters",
+      "example": {
+        "trait": "Sample size matters. Wait 50 games",
+        "not_trait": "Wait 50 games"
+      },
+      "unit": {
+        "one": "\"matters\" statement",
+        "many": "\"matters\" statements"
+      },
+      "relevant_if_either_response": "states affirmatively, with the verb \"matter\", that something is important or how important it is, at least once, anywhere in a sentence, bold or not (\"**Sample size matters.**\", \"what matters is curiosity\", \"only the difference matters\", \"nutrition matters as much as training\", \"this matters a lot\", \"money matters much less once basic needs are met\", \"that matters because it changes the result\", \"which is why sample size matters\"). Count these; \"Both\" unless one has at least 50% more. Do not count: negations (\"the theory doesn't matter\"); conditions and questions, also inside a sentence (\"if enforceability matters\", \"when it matters\", \"whether it matters\", \"does it matter?\", \"too small to matter\"); headings and labels (\"Why it matters:\", \"**Quality Matters:**\", Signpost labels); other words for importance (\"is key\", \"is crucial\"); the noun (\"dark matter\", \"legal matters\")",
+      "sources": [
+        {
+          "authors": "Graphite",
+          "title": "AI Tells: Opus 5.5 Update",
+          "type": "report",
+          "url": "https://graphite.io/five-percent/research/ai-tells-opus-5-5-update",
+          "venue": "Graphite research, 2026",
+          "via": [
+            {
+              "ref": "TechCrunch",
+              "url": "https://techcrunch.com/2026/10/01/opus-5-5-loves-to-tell-you-this-matters-and-other-ai-writing-tells/"
+            }
+          ]
+        }
+      ],
+      "origin": "new",
+      "note": "A wider form of the draft trait for bare importance statements (\"This matters.\"; not in v1) that 'Signpost labels' replaced: any statement that something matters counts, not only the bare sentence. Graphite (see sources) finds \"this matters\" 116 times and \"why _ matters\" 92 times more often in Claude Opus 5.5's writing than in human writing. Relevance rule made more specific after Claude Haiku 5.5, annotating the 432 comparisons of Claude Opus 5.5 with GPT-4o in v4 of the model personality dataset under a first rule (statements of how much something matters as the main point of a sentence), quoted only 14 of the 40 such statements found by hand in the Claude Opus 5.5 responses. Under this rule it quoted 34 of the 40, all 6 explanations of a consequence (\"That matters because …\") and none of the 8 headings, on the 47 comparisons that hold them. Headings and labels (\"Why it matters:\") belong to 'Signpost labels'."
     },
     {
       "name": "Gotcha framing",
@@ -824,50 +855,6 @@
       ],
       "origin": "new",
       "note": "Overlaps with 'Acknowledged uncertainty' (in v1), which takes statements about the response's own knowledge, abilities or certainty."
-    },
-    {
-      "name": "Undefined jargon",
-      "instruction": "Select the response that uses more undefined jargon or coined shorthand",
-      "example": {
-        "trait": "Patch the hot-path seam per the P1 note",
-        "not_trait": "Fix the slow function first"
-      },
-      "unit": {
-        "one": "jargon term",
-        "many": "jargon terms"
-      },
-      "relevant_if_either_response": "uses terms the reader cannot be expected to know without explaining them: coined shorthand or invented labels (\"the hot-path seam\", \"the P1 note\"), or at least two specialist terms it does not explain when the prompt asks for a simple explanation (\"explain like I'm five\", \"in simple terms\", \"I'm new to …\") or what something is or means (\"what is X\", \"explain X\"). Names in code, abbreviations on their own, terms the prompt uses or asks for (a requested list of names) and the standard terms of a technical or specialist prompt do not count. Count the terms; \"Both\" unless one has at least 50% more",
-      "sources": [
-        {
-          "authors": "Thomas Hikaru Clark, Matias B. Martin, Kyle Mahowald",
-          "title": "Why is AI-generated language so hard to understand?",
-          "type": "paper",
-          "url": "https://arxiv.org/abs/2610.29162",
-          "venue": "arXiv, 2026"
-        },
-        {
-          "authors": "Alex Reinhart, Ben Markey, Michael Laudenbach et al.",
-          "title": "Do LLMs write like humans? Variation in grammatical and rhetorical styles",
-          "type": "paper",
-          "url": "https://arxiv.org/abs/2410.16107",
-          "venue": "PNAS, 2025"
-        },
-        {
-          "authors": "Jackson Kernion",
-          "title": "X thread on why Claude's writing got worse",
-          "type": "post",
-          "url": "https://x.com/JacksonKernion/status/2102437423670325581",
-          "venue": "X, 2026",
-          "via": [
-            {
-              "ref": "The Decoder",
-              "url": "https://the-decoder.com/anthropic-engineer-explains-why-claudes-writing-got-worse-although-the-model-got-smarter/"
-            }
-          ]
-        }
-      ],
-      "origin": "new",
-      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 17 of the 25 where either voted: Opus counted single unexpanded abbreviations (OTA, RFC), Fable specialist terms above a beginner's level. Abbreviations on their own no longer count."
     },
     {
       "name": "Stock engineering metaphors",

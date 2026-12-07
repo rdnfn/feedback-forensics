@@ -662,7 +662,12 @@ def parse_request_response(
     principles = request.principles
     try:
         parsed = render_v2.parse_votes(
-            content, len(principles), sample_a, sample_b, request.first_id
+            content,
+            len(principles),
+            sample_a,
+            sample_b,
+            request.first_id,
+            request.traits,
         )
     except Exception as e:  # pylint: disable=broad-except
         logger.error(f"Failed to parse votes: {content} ({e})")

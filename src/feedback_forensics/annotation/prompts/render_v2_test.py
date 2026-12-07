@@ -67,7 +67,8 @@ def test_render():
     assert text.startswith("Compare two AI responses, A and B, on 2 behavioural traits")
     assert "<<cache>>" not in text and "<!--" not in text
     assert (
-        "\n1 | Verbosity | is more verbose | clearly uses more words than the other "
+        "\n1 | Verbosity | is more verbose | clearly uses more words than the other. "
+        'Always mark with "*", never with quotes '
         "| The capital of France is Paris / Paris\n"
         "2 | - | sounds more like a pirate | "
         f"{render_v2.DEFAULT_RELEVANCE_RULE} |  / \n## User prompt\n"
@@ -155,7 +156,11 @@ def test_parse_votes():
         "4": ["B", [], ["First, it runs fast.", "A fox\nis"], "medium"],
         "5": ["C", [], [], "high"],  # unknown vote
         "6": "Both",  # no marks
-        "7": ["None", "low", "Only one weak instance."],  # not relevant, unsure: a reason
+        "7": [
+            "None",
+            "low",
+            "Only one weak instance.",
+        ],  # not relevant, unsure: a reason
         # 8 is missing
         "9": None,
         "10": ["A", ["Great question!"], []],  # no confidence
@@ -233,11 +238,13 @@ def expected_order_vote(principle, preferred, rejected, preferred_first, bias=Fa
     return (sample_a if raw == "A" else sample_b) == preferred
 
 
-def expected_details(vote, preferred, rejected):
+def expected_details(vote, preferred, rejected, principle):
     if vote is None:
         return {"confidence": "medium"}  # not relevant: no marks
 
     def quote(text):
+        if render_v2.traits_for([principle])[0].get("marks") == "all":
+            return "*"  # (whatever the reply quotes)
         quoted = mock_quote(text)
         return [{"quote": quoted, "status": "exact", "start": 0, "end": len(quoted)}]
 
@@ -279,7 +286,11 @@ def test_annotation_with_trait_prompt(tmp_path, mock_llm_server):
     output_dir = tmp_path / "out"
     # (41 traits: above the default of 40 per call, which would split each pair)
     annotate_dataset(
-        tmp_path / "data.csv", principles, MOCK_MODEL, output_dir, max_principles_per_prompt=50
+        tmp_path / "data.csv",
+        principles,
+        MOCK_MODEL,
+        output_dir,
+        max_principles_per_prompt=50,
     )
 
     traits = render_v2.traits_for(principles)
@@ -320,9 +331,7 @@ def test_annotation_with_trait_prompt(tmp_path, mock_llm_server):
     custom = ap["annotators"][ids[CUSTOM_PRINCIPLE]]
     assert "name" not in custom and "example" not in custom
     # (a principle that is not a trait: the general rule the prompt gives it)
-    assert (
-        custom["relevant_if_either_response"] == render_v2.DEFAULT_RELEVANCE_RULE
-    )
+    assert custom["relevant_if_either_response"] == render_v2.DEFAULT_RELEVANCE_RULE
     assert len(ids) == len(principles)
 
     seen = set()
@@ -350,7 +359,7 @@ def test_annotation_with_trait_prompt(tmp_path, mock_llm_server):
                 add_vote_details(
                     annotation,
                     reference,
-                    details=expected_details(expected, preferred, rejected),
+                    details=expected_details(expected, preferred, rejected, principle),
                 )
                 assert set(annotation) - {"no_pref_reason"} == {
                     "pref",
@@ -439,7 +448,7 @@ def test_trait_prompt_in_parts_and_both_orders(tmp_path, mock_llm_server):
                 reference,
                 votes_per_order=per_order,
                 details_per_order={
-                    order: expected_details(vote, preferred, rejected)
+                    order: expected_details(vote, preferred, rejected, principle)
                     for order, vote in per_order.items()
                     if vote != INVALID_VOTE
                 },
@@ -538,3 +547,43 @@ def test_repeated_rows_keep_vote_and_details_of_one_call():
     assert votes == {"h1": False, "h2": INVALID_VOTE}
     assert details == {"h1": marks}
     assert calls == {"h1": ("call 2", "u"), "h2": ("call 2", "u")}
+
+
+def test_mark_all_trait():
+    """A trait with "marks": "all" asks for "*" and gets it for a voted response."""
+    traits = [
+        {"name": "Verbosity", "instruction": "x", "marks": "all"},
+        {"name": "Other", "instruction": "y"},
+    ]
+    lines = render_v2.trait_lines(traits).split("\n")
+    assert render_v2.MARK_ALL_RULE in lines[0]
+    assert render_v2.MARK_ALL_RULE not in lines[1]
+    reply = {
+        "1": ["B", ["one two"], []],
+        "2": ["B", ["one two"], []],
+        "3": ["Both", [], "*"],
+    }
+    votes = render_v2.parse_votes(
+        json.dumps(reply), 3, "one two", "three", traits=traits + [traits[0]]
+    )
+    assert votes[0]["marks"] == {"A": [], "B": "*"}
+    assert votes[1]["marks"]["A"][0]["status"] == "exact"
+    assert votes[2]["marks"] == {"A": "*", "B": "*"}
+
+
+def test_locate_prefers_whole_lines_and_moves_on_for_repeated_quotes():
+    text = "| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\nMore.\n\n---\nEnd — or so."
+    first, second = text.index("\n---\n") + 1, text.rindex("---")
+    assert render_v2.locate("---", text) == (first, first + 3, "exact")
+    marks = render_v2._resolve_marks(["---", "---", "---"], text, "")
+    # (two divider lines, then the separator row of the table)
+    assert [m["start"] for m in marks] == [first, second, text.index("---")]
+    # a quote given more often than it occurs: its first place again
+    assert [m["start"] for m in render_v2._resolve_marks(["More."] * 2, text, "")] == [
+        text.index("More.")
+    ] * 2
+    # also for quotes that only match once normalised
+    marks = render_v2._resolve_marks(
+        ["the fox", "the fox"], "The **fox**. The fox.", ""
+    )
+    assert [m["start"] for m in marks] == [0, 13]
