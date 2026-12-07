@@ -83,6 +83,7 @@ def record_to_call(record: dict) -> tuple[Call, Result, dict]:
     extra = dict(
         batch_id=record.get("batch_id"),
         provider=record.get("provider"),
+        provider_model=record.get("provider_model"),
         created=record.get("timestamp"),
     )
     return call, result, extra

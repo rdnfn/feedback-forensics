@@ -739,6 +739,7 @@ class _Run:
                 breakpoints=step.breakpoints,
                 batch_id=batch_id,
                 provider=provider,
+                provider_model=body.get("model"),
             )
             self._log(call.key, "answered", lane=route, batch_id=batch_id)
             self.answered.add(call.key)

@@ -26,7 +26,7 @@ import math
 
 from feedback_forensics.models import openrouter
 from feedback_forensics.router.datatypes import TTL_1H, TTL_5M
-from feedback_forensics.router.profiles import get_profile
+from feedback_forensics.router.profiles import get_profile, model_id
 from feedback_forensics.router.transports import (
     BatchNotFound,
     Request,
@@ -183,7 +183,7 @@ class FakeProvider:
         )
         completion = {
             "id": f"gen-{len(self.calls)}",
-            "model": request.model,
+            "model": model_id(request.model),  # as the provider reports it
             "provider": "Fake",
             "choices": [
                 {

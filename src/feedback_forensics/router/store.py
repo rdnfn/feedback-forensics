@@ -81,6 +81,8 @@ Fields of a line:
 - `route`: how the answer was obtained, `live` or `batch` (null: not known).
 - `batch_id`: id of the batch (null for live calls).
 - `provider`: the provider that served the call, if reported.
+- `provider_model`: the model id the provider reported in its answer (for an
+  alias, the model behind it), if reported.
 - `created`: when the answer was received (ISO 8601).
 - `origin`: `router`, or `migrated` (converted from files written before the
   router existed).
@@ -328,6 +330,7 @@ class Store:
         batch_id: str | None = None,
         provider: str | None = None,
         created: str | None = None,
+        provider_model: str | None = None,
     ) -> dict:
         """Store the answer of a call (replaces an earlier answer of the call)."""
         if result.error is not None or result.text is None:
@@ -373,6 +376,7 @@ class Store:
             "route": result.route if result.route in ("live", "batch") else None,
             "batch_id": batch_id,
             "provider": provider,
+            "provider_model": provider_model,
             "created": created or _now(),
             "origin": origin,
         }

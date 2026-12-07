@@ -7,7 +7,9 @@ from feedback_forensics.router.profiles import (
     HAIKU_5_5,
     as_profile_map,
     get_profile,
+    model_id,
     profiles_from_listing,
+    snapshot_label,
 )
 
 LISTING = [
@@ -98,3 +100,10 @@ def test_profile_lookup():
     assert as_profile_map(None) == DEFAULT_PROFILES
     with pytest.raises(KeyError, match="No model profile"):
         get_profile(profiles, "openrouter/x/unknown")
+    # A snapshot model: the profile of the model without label, without batches
+    snapshot = "openrouter/anthropic/claude-haiku-5.5@2026-01-01"
+    assert model_id(snapshot) == "anthropic/claude-haiku-5.5"
+    assert snapshot_label(snapshot) == "2026-01-01"
+    assert snapshot_label("openrouter/anthropic/claude-haiku-5.5") is None
+    profile = get_profile(profiles, snapshot)
+    assert profile.batch_model is None and profile.input_price == HAIKU_5_5.input_price

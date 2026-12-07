@@ -54,12 +54,23 @@ DEFAULT_PROFILES = {HAIKU_5_5.model: HAIKU_5_5}
 
 
 def model_id(model: str) -> str:
-    """OpenRouter id of a model name ('openrouter/provider/model' -> 'provider/model')."""
-    return model.removeprefix(OPENROUTER_PREFIX)
+    """OpenRouter id of a model name ('openrouter/provider/model' -> 'provider/model',
+    without the label of a snapshot model, see `snapshot_label`)."""
+    return model.removeprefix(OPENROUTER_PREFIX).partition("@")[0]
+
+
+def snapshot_label(model: str) -> str | None:
+    """Label of a snapshot model ('<model>@<label>', e.g. '...-latest@2026-12-07'),
+    None for other models. A snapshot model is sent to the model without label,
+    and is a model of its own everywhere else (call keys, file names)."""
+    _, at, label = model.partition("@")
+    return label if at else None
 
 
 def get_profile(profiles: Mapping[str, ModelProfile], model: str) -> ModelProfile:
-    """Profile of a model, looked up by its name or OpenRouter id."""
+    """Profile of a model, looked up by its name or OpenRouter id. A snapshot
+    model has no batch variant: a batch can return up to a day later, after
+    the model behind its name may have changed."""
     profile = profiles.get(model) or profiles.get(model_id(model))
     if profile is None:
         raise KeyError(
@@ -67,6 +78,8 @@ def get_profile(profiles: Mapping[str, ModelProfile], model: str) -> ModelProfil
             "`profiles` to the router: create a `ModelProfile`, or use "
             "`feedback_forensics.router.profiles.fetch_profiles`."
         )
+    if snapshot_label(model) is not None:
+        profile = replace(profile, batch_model=None)
     return profile
 
 

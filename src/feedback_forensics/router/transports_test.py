@@ -376,3 +376,35 @@ def test_cost_with_a_provider_key_of_ones_own():
     assert parse_usage({"usage": usage}).cost_usd == pytest.approx(0.00025371)
     usage.update(is_byok=False, cost=0.0003)
     assert parse_usage({"usage": usage}).cost_usd == pytest.approx(0.0003)
+
+
+def test_snapshot_models(tmp_path, live_api, batch_api):
+    """A snapshot model ('<model>@<label>') is sent to the model without label,
+    on the live lane even where a deadline allows batches, and is a model of its
+    own in the store: two labels do not share answers. The model the provider
+    reports is recorded."""
+    model = "openrouter/anthropic/claude-haiku-5.5"
+    labels = ["2026-01-01", "2026-01-02"]
+    calls = {
+        label: make_calls(groups=2, per_group=2, model=f"{model}@{label}")
+        for label in labels
+    }
+    plain = make_calls(groups=2, per_group=2)
+    router = make_router(tmp_path, "auto")
+    keys = {label: router.add(calls[label], task="generation") for label in labels}
+    router.add(plain, task="generation")
+    report = router.run(LATER)
+    assert report.complete
+    # The deadline allows batches: the model without label is sent in one
+    assert report.sent_batch == len(plain) and len(batch_api.batches) == 1
+    assert report.sent_live == 2 * 4
+    assert {r["model"] for r in live_api.requests} == {"anthropic/claude-haiku-5.5"}
+    assert not set(keys[labels[0]]) & set(keys[labels[1]])
+    for label in labels:
+        name = f"openrouter_anthropic_claude-haiku-5.5_{label}.jsonl"
+        lines = (tmp_path / "generation" / name).read_text().splitlines()
+        records = [json.loads(line) for line in lines]
+        assert sorted(r["key"] for r in records) == sorted(keys[label])
+        assert {r["model"] for r in records} == {f"{model}@{label}"}
+        assert {r["route"] for r in records} == {"live"}
+        assert {r["provider_model"] for r in records} == {"anthropic/claude-haiku-5.5"}

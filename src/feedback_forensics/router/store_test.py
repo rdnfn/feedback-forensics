@@ -24,6 +24,7 @@ FIELDS = {
     "route",
     "batch_id",
     "provider",
+    "provider_model",
     "created",
     "origin",
 }

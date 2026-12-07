@@ -8,7 +8,8 @@ import io
 import json
 import os
 import pathlib
-from datetime import timedelta
+import re
+from datetime import datetime, timedelta, timezone
 from typing import List
 
 import pandas as pd
@@ -23,6 +24,7 @@ from feedback_forensics.router import (
     Policy,
     Router,
 )
+from feedback_forensics.router.profiles import model_id, snapshot_label
 from feedback_forensics.router.store import DEFAULT_STORE
 
 FAILED_FINISH_REASONS = {
@@ -121,6 +123,16 @@ def _log_failure(record: dict):
     )
 
 
+def is_frozen(model_name: str) -> bool:
+    """Whether a model is a snapshot dated before or after today (UTC), e.g.
+    '<model>@2026-12-07' on another day: no generations are created for it.
+    A snapshot label that is not a date (YYYY-MM-DD) is never frozen."""
+    label = snapshot_label(model_name)
+    if label is None or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", label):
+        return False
+    return label != datetime.now(timezone.utc).date().isoformat()
+
+
 def get_generations_file(output_path: str, model_name: str) -> pathlib.Path:
     """The generations file of a model."""
     file_stem = model_name.replace("/", "_")
@@ -179,6 +191,11 @@ def generate(
         cache_seed: To generate again for the same prompts and keep both
             generations in the call store, use another seed.
 
+    A snapshot model ('<model>@<label>', see
+    `feedback_forensics.router.profiles.snapshot_label`) is sent to the model
+    without label, and on the live lane only. A snapshot dated another day than
+    today (UTC) is frozen: its missing generations are not created (logged).
+
     Batches under way of models that are not in `model_names` are left alone:
     run again with the model to collect them. A model that OpenRouter no longer lists is only a problem if
     it has missing generations (logged; the other models are not affected).
@@ -215,7 +232,12 @@ def generate(
     for model_name in model_names:
         output_file = get_generations_file(output_path, model_name)
         calls = make_calls(model_name, _get_processed_ids(output_file))
-        if calls:
+        if calls and is_frozen(model_name):
+            logger.error(
+                f"{model_name} is a snapshot of another day (frozen): its "
+                f"{len(calls)} missing generations cannot be created."
+            )
+        elif calls:
             calls_by_model[model_name] = calls
     # (batches under way of other models are left alone: a run only sends and
     # collects calls of the models it was asked for)
@@ -226,7 +248,7 @@ def generate(
         cache_dir, list(calls_by_model), skip_unlisted=True, strategy=strategy
     )
     for model_name in list(calls_by_model):
-        if model_name.removeprefix("openrouter/") in router.unlisted_models:
+        if model_id(model_name) in router.unlisted_models:
             logger.error(
                 f"{model_name} is not in OpenRouter's model list: its "
                 f"{len(calls_by_model.pop(model_name))} missing generations "
@@ -295,7 +317,7 @@ def generate(
                 "usage": get_usage(full_response),
                 "generation_params": _generation_params(stored["route"], max_tokens),
                 "provider": stored["provider"],
-                "provider_model": None,
+                "provider_model": stored.get("provider_model"),
                 "router_key": key,
             }
             if record["failure"]:

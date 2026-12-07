@@ -104,6 +104,18 @@ Frozen dataclasses in `datatypes.py`:
 Model names follow the repository (`openrouter/<provider>/<model>`). Character
 offsets count characters of the message texts joined together.
 
+A snapshot model, `<model>@<label>` (e.g.
+`openrouter/openai/gpt-chat-latest@2026-12-07`), is for an endpoint whose
+underlying model changes over time. Requests go to `<model>` (the label is also
+dropped to look up the profile), but everywhere else the full name is the
+model: call keys, store files, generations and dataset file names. A different
+label is a different model, and nothing is shared between labels. Snapshot
+models are sent on the live lane only (their profile has no batch variant): a
+batch can return up to a day later. `ff_modelgen.generate` creates no new
+generations for a snapshot whose label is a date (YYYY-MM-DD) other than
+today's (UTC): it is frozen. The model id the provider reports in an answer is
+stored as `provider_model`.
+
 ## Strategies
 
 | Name | Plan |

@@ -3,6 +3,7 @@ router (no network): the full model comparison pipeline, with live calls and
 with batches."""
 
 import json
+from datetime import datetime, timezone
 
 import pandas as pd
 import pytest
@@ -253,6 +254,34 @@ def test_generation_failures_are_retried_on_the_next_run(tmp_path, provider):
     provider.send = original
     modelgen.generate(more, [MODEL_X], str(tmp_path), **cache)
     assert len(modelgen.load_generations(str(tmp_path), MODEL_X)) == 4
+
+
+def test_snapshot_models_are_frozen_after_their_date(tmp_path, provider):
+    """A snapshot dated today is generated for (live, though the deadline would
+    allow batches), one dated another day is not; other models are not affected."""
+    today = datetime.now(timezone.utc).date().isoformat()
+    current, frozen = f"{MODEL_X}@{today}", f"{MODEL_X}@2026-01-01"
+    output = str(tmp_path)
+    pending = modelgen.generate(
+        PROMPTS,
+        [frozen, current, MODEL_Y],
+        output,
+        cache_dir=str(tmp_path / "calls"),
+        deadline=1500,
+        max_wait=1500,
+    )
+    assert pending == []
+    assert {r.model for r in provider.requests} == {current}
+    # (the requests of the model without label went in a batch)
+    assert sum(map(len, provider.submissions)) == len(PROMPTS)
+    assert not modelgen.get_generations_file(output, frozen).exists()
+    assert modelgen.get_generations_file(output, current).name == (
+        f"openrouter_mock_model-x@{today}.jsonl"
+    )
+    generations = modelgen.load_generations(output, current)
+    assert len(generations) == len(PROMPTS)
+    assert set(generations["provider_model"]) == {"mock/model-x"}
+    assert len(modelgen.load_generations(output, MODEL_Y)) == len(PROMPTS)
 
 
 def test_model_comparison_continues_when_batches_were_pending(tmp_path, provider):
