@@ -68,6 +68,9 @@ from feedback_forensics.router.wire import build_body, parse_completion
 # Requests per batch (more are split into several batches): not a limit
 # verified with OpenRouter, chosen to keep the size of submissions manageable.
 MAX_REQUESTS_PER_BATCH = 10_000
+# Size of the requests of a batch (as JSON, with escaped non-ASCII characters):
+# OpenRouter rejects a batch input above 200 MB (error 413)
+MAX_BATCH_BYTES = 150_000_000
 POLL_INTERVAL = 60  # Seconds between status checks of pending batches
 MAX_RETRY_WAIT = 60  # Seconds, upper bound of the wait before a retry
 # Requests of a batch without usable answer are repeated on the live lane only
@@ -960,8 +963,17 @@ class _Run:
             profile = get_profile(self.router.profiles, model)
             if profile.batch_model is None:
                 raise ValueError(f"{model} has no batch variant.")
-            for i in range(0, len(model_steps), MAX_REQUESTS_PER_BATCH):
-                chunk = model_steps[i : i + MAX_REQUESTS_PER_BATCH]
+            # Split by number of requests and by size of the submission
+            chunks, size = [[]], 0
+            for step in model_steps:
+                step_size = len(json.dumps(self._request(step).body))
+                full = len(chunks[-1]) >= MAX_REQUESTS_PER_BATCH
+                if chunks[-1] and (full or size + step_size > MAX_BATCH_BYTES):
+                    chunks.append([])
+                    size = 0
+                chunks[-1].append(step)
+                size += step_size
+            for chunk in chunks:
                 cost = sum(step.estimated_usd for step in chunk)
                 if self.stopped or self.batch_trouble or self._over_budget(cost):
                     return

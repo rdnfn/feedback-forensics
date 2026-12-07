@@ -561,6 +561,18 @@ def test_interrupted_batch_submission(tmp_path, created):
     assert states.count('"submitted"') == (0 if created else 6)
 
 
+def test_batches_are_split_by_size(tmp_path, monkeypatch):
+    calls = make_calls(groups=1, per_group=6)
+    router, fake = make_router(tmp_path, strategy="batch")
+    keys = router.add(calls)
+    # (room for two requests of about 400 bytes per batch, not for three)
+    monkeypatch.setattr(router_module, "MAX_BATCH_BYTES", 1000)
+    assert run(router, **LATER).complete
+    sizes = [len(submission) for submission in fake.submissions]
+    assert len(sizes) > 1 and sum(sizes) == 6
+    assert sorted(key for s in fake.submissions for key in s) == sorted(keys)
+
+
 def test_rejected_batch_submission(tmp_path):
     router, fake = make_router(tmp_path, strategy="batch")
     keys = router.add(make_calls(groups=1, per_group=3))
