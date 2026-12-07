@@ -197,3 +197,6 @@ anon_utils
 
 # Local instructions for Claude Code
 CLAUDE.local.md
+
+# model personality page (draft, built from forensics-data)
+personality-site/
