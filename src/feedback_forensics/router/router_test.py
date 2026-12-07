@@ -572,7 +572,31 @@ def test_rejected_batch_submission(tmp_path):
     assert run(router, **LATER).complete and len(fake.submissions) == 1
 
 
-def test_requests_failed_in_a_batch_are_repeated_live(tmp_path):
+@pytest.fixture
+def repeat_any_share(monkeypatch):
+    """Tests on batches of a few requests: all of them may be repeated live."""
+    monkeypatch.setattr(router_module, "MAX_LIVE_REPEAT_SHARE", 1.0)
+
+
+def test_many_requests_failed_in_a_batch_are_not_repeated_live(tmp_path):
+    """More than a fifth of a batch without usable answer: left to the next run."""
+    calls = make_calls(groups=1, per_group=10)
+    router, fake = make_router(tmp_path, strategy="batch")
+    keys = router.add(calls)
+    fake.failed_in_batch = set(keys[:3])
+    report = run(router, **LATER)
+    assert fake.sent == [] and report.sent_live == 0
+    assert sorted(key for key, _ in report.gave_up) == sorted(keys[:3])
+    assert any("not repeated on the live lane" in p for p in report.problems)
+    # Two of ten are repeated
+    router, fake = make_router(tmp_path / "few", strategy="batch")
+    keys = router.add(calls)
+    fake.failed_in_batch = set(keys[:2])
+    report = run(router, **LATER)
+    assert sorted(fake.sent) == sorted(keys[:2]) and report.complete
+
+
+def test_requests_failed_in_a_batch_are_repeated_live(tmp_path, repeat_any_share):
     calls = make_calls(groups=1, per_group=4)
     router, fake = make_router(tmp_path, strategy="batch")
     keys = router.add(calls)
@@ -600,7 +624,7 @@ def test_requests_failed_in_a_batch_are_repeated_live(tmp_path):
     assert "not of a call of the batch" in report.problems[0]
 
 
-def test_unreadable_batch_result_is_kept_and_repeated(tmp_path):
+def test_unreadable_batch_result_is_kept_and_repeated(tmp_path, repeat_any_share):
     calls = make_calls(groups=1, per_group=2)
     router, fake = make_router(tmp_path, strategy="batch")
     keys = router.add(calls)
@@ -685,7 +709,7 @@ def test_batch_results_are_stored_once_if_storing_is_interrupted(tmp_path, monke
     assert len(lines) == 5 and len({line["key"] for line in lines}) == 5
 
 
-def test_rejected_batch_answers_are_retried_live(tmp_path):
+def test_rejected_batch_answers_are_retried_live(tmp_path, repeat_any_share):
     calls = make_calls(groups=1, per_group=3)
     seen = set()
 
@@ -855,7 +879,7 @@ def test_failed_request_to_the_batch_api_keeps_the_batches(tmp_path, monkeypatch
     assert len(fake.submissions) == 1
 
 
-def test_no_retries(tmp_path):
+def test_no_retries(tmp_path, repeat_any_share):
     calls = make_calls(groups=1, per_group=2)
     router, fake = make_router(tmp_path, strategy="batch", answer=lambda r: "bad")
     keys = router.add(calls)
@@ -1178,7 +1202,7 @@ def test_send_switched_off(tmp_path):
 
 
 def test_resume_after_interruption_while_storing_failed_batch_results(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, repeat_any_share
 ):
     """A batch with a rejected answer, a failed request and a request without
     result; storing its results is interrupted. The next run records nothing

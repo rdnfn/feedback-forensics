@@ -254,14 +254,18 @@ def finish_batches(provider):
         batch["ready"] = 0.0
 
 
-def test_batch_of_a_model_removed_from_the_list_is_collected(tmp_path, provider):
-    """Paid results are saved, and no batch stays under way forever."""
+def test_batch_of_a_model_removed_from_the_list_is_left_alone(tmp_path, provider):
+    """A run only collects (and sends) calls of the models it was asked for."""
     provider.batch_delay = 3600.0
     batch = dict(deadline=25 * 60, max_wait=0)
     assert generate(tmp_path, [MODEL_X, MODEL_Y], **batch) == [MODEL_X, MODEL_Y]
     finish_batches(provider)
     assert generate(tmp_path, [MODEL_X], **batch) == []
     assert len(modelgen.load_generations(str(tmp_path), MODEL_X)) == len(PROMPTS)
+    assert not modelgen.get_generations_file(str(tmp_path), MODEL_Y).exists()
+    assert (tmp_path / "ff_cache" / ".router" / "batches.json").exists()
+    # A run with the model collects its batch
+    assert generate(tmp_path, [MODEL_Y], **batch) == []
     assert len(modelgen.load_generations(str(tmp_path), MODEL_Y)) == len(PROMPTS)
     assert not (tmp_path / "ff_cache" / ".router" / "batches.json").exists()
     assert len(provider.submissions) == 2 and provider.sent == []

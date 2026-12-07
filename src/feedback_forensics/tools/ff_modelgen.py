@@ -179,8 +179,8 @@ def generate(
         cache_seed: To generate again for the same prompts and keep both
             generations in the call store, use another seed.
 
-    Batches under way of models that are not in `model_names` (anymore) are
-    collected too. A model that OpenRouter no longer lists is only a problem if
+    Batches under way of models that are not in `model_names` are left alone:
+    run again with the model to collect them. A model that OpenRouter no longer lists is only a problem if
     it has missing generations (logged; the other models are not affected).
 
     A call whose answer reports an error of the provider (finish reason
@@ -217,25 +217,9 @@ def generate(
         calls = make_calls(model_name, _get_processed_ids(output_file))
         if calls:
             calls_by_model[model_name] = calls
-    # Batches under way of models that are no longer in the list (or have all
-    # their generations): collected too, so that paid results are saved
+    # (batches under way of other models are left alone: a run only sends and
+    # collects calls of the models it was asked for)
     cache_dir = cache_dir or DEFAULT_STORE
-    for batch in Router.batches_under_way(cache_dir):
-        model_name = batch["model"]
-        if model_name in calls_by_model:
-            continue
-        output_file = get_generations_file(output_path, model_name)
-        under_way = [
-            call
-            for call in make_calls(model_name, _get_processed_ids(output_file))
-            if call.key in batch["keys"]
-        ]
-        if under_way:
-            logger.warning(
-                f"Collecting a batch of {model_name}, which is not among the "
-                "models to generate for."
-            )
-            calls_by_model.setdefault(model_name, []).extend(under_way)
     # Only models with calls need a profile: one that is no longer listed by
     # OpenRouter does not stop the others
     router = Router.for_models(

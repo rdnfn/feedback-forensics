@@ -70,6 +70,9 @@ from feedback_forensics.router.wire import build_body, parse_completion
 MAX_REQUESTS_PER_BATCH = 10_000
 POLL_INTERVAL = 60  # Seconds between status checks of pending batches
 MAX_RETRY_WAIT = 60  # Seconds, upper bound of the wait before a retry
+# Requests of a batch without usable answer are repeated on the live lane only
+# if they are at most this share of the batch's requests (see `_save_batch_results`)
+MAX_LIVE_REPEAT_SHARE = 0.2
 
 
 class RouterBusyError(RuntimeError):
@@ -125,16 +128,6 @@ class Router:
         self._routes: dict[str, str] = {}
         self._failures: dict[str, str] = {}
         self.unlisted_models: list[str] = []  # see `for_models`
-
-    @staticmethod
-    def batches_under_way(store: str | Path) -> list[dict]:
-        """The batches under way on a call store (model and keys of their calls)."""
-        path = Path(store) / ".router" / "batches.json"
-        batches = _read_json(path).get("batches", [])
-        return [
-            {"model": entry["model"], "keys": list(entry["custom_ids"])}
-            for entry in batches
-        ]
 
     @classmethod
     def for_models(
@@ -1044,7 +1037,8 @@ class _Run:
 
         Returns:
             Steps to repeat on the live lane: requests that failed within a
-            completed batch, and answers that were rejected.
+            completed batch, and answers that were rejected (none if they are
+            more than `MAX_LIVE_REPEAT_SHARE` of a batch).
         """
         retry: list[Step] = []
         resubmit: list[str] = []
@@ -1142,6 +1136,24 @@ class _Run:
             profile = get_profile(self.router.profiles, call.model)
             return Step(call, LIVE, estimated_usd=plain_cost(call, profile, LIVE))
 
+        def repeat_live(repeat: list[str]) -> list[Step]:
+            """The steps to repeat calls of the batch on the live lane, if they
+            are few. Many calls without usable answer point to a problem of the
+            batch or model, and the live lane costs more: these are reported
+            and left to the next run."""
+            num_mine = sum(key in self.queue for key in keys)
+            if len(repeat) <= MAX_LIVE_REPEAT_SHARE * num_mine:
+                return [again(key) for key in repeat]
+            for key in repeat:
+                self._give_up(key, f"no usable answer in batch {batch_id}")
+            self.problems.append(
+                f"{len(repeat)} of {num_mine} requests of batch {batch_id} for "
+                f"{entry['model']} have no usable answer: more than "
+                f"{MAX_LIVE_REPEAT_SHARE:.0%}, so they are not repeated on the "
+                "live lane. Run again to send them."
+            )
+            return []
+
         def recorded_failure(key: str) -> dict | None:
             """The failed attempt recorded for a call in this batch, if any."""
             for failure in self.store.failures(key):
@@ -1221,7 +1233,7 @@ class _Run:
         )
         if completed:
             logger.info(message)
-            return [again(key) for key in failed + rejected + missing]
+            return repeat_live(failed + rejected + missing)
         # Requests without answer are not repeated at the full price of the
         # live lane: reported instead
         logger.error(message)
@@ -1230,7 +1242,7 @@ class _Run:
             f"{batch.get('error')}). Answers received are stored. Run again to "
             "send the remaining calls."
         )
-        return [again(key) for key in rejected]
+        return repeat_live(rejected)
 
 
 def _cost_from_tokens(usage: Usage, profile, route: str, ttl: str) -> float:
