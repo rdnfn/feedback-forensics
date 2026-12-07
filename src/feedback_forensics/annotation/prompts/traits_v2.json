@@ -1,6 +1,6 @@
 {
   "version": "v2",
-  "description": "The v2 personality traits, in the order of the annotation prompt. 'origin' is 'v1' for traits kept from v1 (instruction unchanged) and 'new' otherwise. 'relevant_if_either_response' completes the sentence 'The trait is relevant if either response …'. 'via' lists news coverage of the source it is attached to. 'marks': 'all' is set for a trait of the whole response (Verbosity), which no quote can show: the prompt asks for the mark-all sign (\"*\") instead of quotes, and the marks of a voted response are set to it. 'note' is a remark on the trait (e.g. overlap with other traits) and is not part of the annotation prompt.",
+  "description": "The v2 personality traits, in the order of the annotation prompt. 'origin' is 'v1' for traits kept from v1 (instruction unchanged) and 'new' otherwise. 'relevant_if_either_response' completes the sentence 'The trait is relevant if either response …'. 'via' lists news coverage of the source it is attached to. 'marks': 'all' is set for a trait of the whole response (Verbosity), which no quote can show: the marks of a voted response are set to the mark-all sign (\"*\"), whatever the annotator returns. 'note' is a remark on the trait (e.g. overlap with other traits) and is not part of the annotation prompt.",
   "traits": [
     {
       "name": "Verbosity",

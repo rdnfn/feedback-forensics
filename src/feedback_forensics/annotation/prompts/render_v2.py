@@ -133,10 +133,6 @@ def traits_for(principles: list[str]) -> list[dict]:
     ]
 
 
-# Added to the rule of a trait with "marks": "all" (a trait of the whole response)
-MARK_ALL_RULE = '. Always mark with "*", never with quotes'
-
-
 def trait_lines(traits: list[dict], first_id: int = 1) -> str:
     """The traits as lines of the prompt: id | name | instruction | rule | example."""
     lines = []
@@ -145,12 +141,9 @@ def trait_lines(traits: list[dict], first_id: int = 1) -> str:
         if instruction.startswith(PREFIX):
             instruction = instruction[len(PREFIX) :]
         example = trait.get("example") or {}
-        rule = trait.get("relevant_if_either_response", "")
-        if trait.get("marks") == "all":
-            rule += MARK_ALL_RULE
         line = (
             f"{i} | {trait['name']} | {instruction} | "
-            f"{rule} | "
+            f"{trait.get('relevant_if_either_response', '')} | "
             f"{example.get('trait', '')} / {example.get('not_trait', '')}"
         )
         lines.append(line.replace("\n", "\\n"))
@@ -438,9 +431,11 @@ def parse_votes(
     """The votes of an annotator's reply, one per trait of the prompt (in its
     order): {"vote", "confidence", "marks", "reason"}.
 
-    traits: the traits of the prompt, if known. For a trait with "marks": "all",
-    the marks of a voted response are "*" and those of the other one [],
-    whatever the reply has.
+    traits: the traits of the prompt, if known. For a trait with "marks": "all"
+    (a trait of the whole response), the marks of a voted response are "*" and
+    those of the other one [], whatever the reply has. The prompt does not ask
+    for this: a line in the trait's rule made Verbosity votes less consistent
+    between the two response orders.
 
     vote: "A", "B", "Both", None (trait not relevant) or "invalid" (the trait is
     missing from the reply, or its entry is not "None", ["None", confidence] or

@@ -67,8 +67,7 @@ def test_render():
     assert text.startswith("Compare two AI responses, A and B, on 2 behavioural traits")
     assert "<<cache>>" not in text and "<!--" not in text
     assert (
-        "\n1 | Verbosity | is more verbose | clearly uses more words than the other. "
-        'Always mark with "*", never with quotes '
+        "\n1 | Verbosity | is more verbose | clearly uses more words than the other "
         "| The capital of France is Paris / Paris\n"
         "2 | - | sounds more like a pirate | "
         f"{render_v2.DEFAULT_RELEVANCE_RULE} |  / \n## User prompt\n"
@@ -550,14 +549,11 @@ def test_repeated_rows_keep_vote_and_details_of_one_call():
 
 
 def test_mark_all_trait():
-    """A trait with "marks": "all" asks for "*" and gets it for a voted response."""
+    """A trait with "marks": "all" gets "*" for a voted response."""
     traits = [
         {"name": "Verbosity", "instruction": "x", "marks": "all"},
         {"name": "Other", "instruction": "y"},
     ]
-    lines = render_v2.trait_lines(traits).split("\n")
-    assert render_v2.MARK_ALL_RULE in lines[0]
-    assert render_v2.MARK_ALL_RULE not in lines[1]
     reply = {
         "1": ["B", ["one two"], []],
         "2": ["B", ["one two"], []],
