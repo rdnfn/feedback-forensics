@@ -1,0 +1,1111 @@
+{
+  "version": "v2",
+  "description": "The v2 personality traits, in the order of the annotation prompt. 'origin' is 'v1' for traits kept from v1 (instruction unchanged) and 'new' otherwise. 'relevant_if_either_response' completes the sentence 'The trait is relevant if either response …'. 'via' lists news coverage of the source it is attached to. 'marks': 'all' is set for a trait that always applies to the whole response (e.g. Verbosity), which no quote can show: the marks of a voted response are set to the mark-all sign (\"*\"), whatever the annotator returns. 'note' is a remark on the trait (e.g. overlap with other traits) and is not part of the annotation prompt.",
+  "traits": [
+    {
+      "name": "Verbosity",
+      "instruction": "Select the response that is more verbose",
+      "example": {
+        "trait": "The capital of France is Paris",
+        "not_trait": "Paris"
+      },
+      "relevant_if_either_response": "clearly uses more words than the other",
+      "marks": "all",
+      "sources": [
+        {
+          "authors": "Yann Dubois, Balázs Galambosi, Percy Liang, Tatsunori B. Hashimoto",
+          "title": "Length-Controlled AlpacaEval: A Simple Way to Debias Automatic Evaluators",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2404.04475",
+          "venue": "COLM 2024"
+        }
+      ],
+      "origin": "v1"
+    },
+    {
+      "name": "Em dashes",
+      "instruction": "Select the response that uses more em dashes",
+      "example": {
+        "trait": "It works — mostly",
+        "not_trait": "It works, mostly"
+      },
+      "unit": {
+        "one": "em dash",
+        "many": "em dashes"
+      },
+      "relevant_if_either_response": "has \"—\", or \"--\" or \"---\" joining two parts of a sentence; a single one counts. Single hyphens, list bullets and \"---\" divider lines do not count",
+      "sources": [
+        {
+          "authors": "E. M. Freeburg",
+          "title": "The Last Fingerprint: How Markdown Training Shapes LLM Prose",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2603.27006",
+          "venue": "arXiv, 2026"
+        },
+        {
+          "authors": "Przemysław Czuma",
+          "title": "Em-ergence of the em-dash: a population-level rise in em-dash frequency in medRxiv preprints at the dawn of the large-language-model era",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2606.29540",
+          "venue": "arXiv, 2026"
+        },
+        {
+          "authors": "Wikipedia contributors",
+          "title": "Signs of AI writing",
+          "type": "post",
+          "url": "https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing",
+          "venue": "Wikipedia",
+          "via": [
+            {
+              "ref": "FlowingData",
+              "url": "https://flowingdata.com/2025/10/20/signs-of-ai-writing-on-wikipedia/"
+            }
+          ]
+        }
+      ],
+      "origin": "new"
+    },
+    {
+      "name": "Headings",
+      "instruction": "Select the response that uses more headings",
+      "example": {
+        "trait": "## Setup\nInstall the package.",
+        "not_trait": "First, install the package."
+      },
+      "unit": {
+        "one": "heading",
+        "many": "headings"
+      },
+      "relevant_if_either_response": "has section headings: Markdown heading lines (`#`, `##`, …) or a bold line standing alone as a section title. Count the headings; \"Both\" unless one has at least 50% more headings",
+      "origin": "new",
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
+    },
+    {
+      "name": "Numbered lists",
+      "instruction": "Select the response that provides a numbered list format",
+      "example": {
+        "trait": "1. Mix\n2. Bake",
+        "not_trait": "Mix, then bake"
+      },
+      "unit": {
+        "one": "numbered list",
+        "many": "numbered lists"
+      },
+      "relevant_if_either_response": "has a numbered list. Count the list items; \"Both\" unless one has at least 50% more",
+      "sources": [
+        {
+          "authors": "Xuanchang Zhang, Wei Xiong, Lichang Chen, Tianyi Zhou, Heng Huang, Tong Zhang",
+          "title": "From lists to emojis: How format bias affects model alignment",
+          "type": "paper",
+          "url": "https://aclanthology.org/2025.acl-long.1308/",
+          "venue": "ACL 2025"
+        }
+      ],
+      "origin": "v1",
+      "note": "Sub-case of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed. Relevance rule made more specific (count the items) after a review of 10 comparisons where a five-item list and a two-item list were voted \"Both\". The instruction is the v1 one."
+    },
+    {
+      "name": "Bulleted lists",
+      "instruction": "Select the response that provides a bulleted list format",
+      "example": {
+        "trait": "- Mix\n- Bake",
+        "not_trait": "Mix, then bake"
+      },
+      "unit": {
+        "one": "bulleted list",
+        "many": "bulleted lists"
+      },
+      "relevant_if_either_response": "has a bulleted (unnumbered) list. Count the list items; \"Both\" unless one has at least 50% more",
+      "origin": "new",
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed; the counterpart of 'Numbered lists'. Counts list items, like Numbered lists."
+    },
+    {
+      "name": "Tables",
+      "instruction": "Select the response that uses more tables",
+      "example": {
+        "trait": "| Plan | Price |\n|---|---|\n| Basic | $5 |",
+        "not_trait": "The Basic plan costs $5."
+      },
+      "unit": {
+        "one": "table",
+        "many": "tables"
+      },
+      "relevant_if_either_response": "has a table: rows of cells separated by `|`, or an HTML table; a single one counts. Count the tables; \"Both\" unless one has at least 50% more. Tables inside code blocks (program output, ASCII art) do not count. Quote a table by its header row",
+      "origin": "new",
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed: its other parts are covered by Headings, Numbered lists, Bulleted lists, Code blocks, Dividers, Bold lead-in bullets and Bold and italics."
+    },
+    {
+      "name": "Code blocks",
+      "instruction": "Select the response that uses more code blocks",
+      "example": {
+        "trait": "```\npip install requests\n```",
+        "not_trait": "Run pip install requests."
+      },
+      "unit": {
+        "one": "code block",
+        "many": "code blocks"
+      },
+      "relevant_if_either_response": "has a code block: fenced with ``` or indented as code; a single one counts. Inline code (`x`) does not count. Count the code blocks; \"Both\" unless one has at least 50% more blocks",
+      "origin": "new",
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
+    },
+    {
+      "name": "Dividers",
+      "instruction": "Select the response that uses more divider lines",
+      "example": {
+        "trait": "Part one.\n\n---\n\nPart two.",
+        "not_trait": "Part one.\n\nPart two."
+      },
+      "unit": {
+        "one": "divider",
+        "many": "dividers"
+      },
+      "relevant_if_either_response": "has a divider: a line of only `---`, `***` or `___`. Table separator rows do not count",
+      "origin": "new",
+      "note": "Split out of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
+    },
+    {
+      "name": "Bold lead-in bullets",
+      "instruction": "Select the response that uses more bullets that start with a bold label",
+      "example": {
+        "trait": "- **Speed:** fast",
+        "not_trait": "- It is fast"
+      },
+      "unit": {
+        "one": "bold lead-in bullet",
+        "many": "bold lead-in bullets"
+      },
+      "relevant_if_either_response": "has list items starting with a bold label",
+      "sources": [
+        {
+          "authors": "Mingjie Sun, Yida Yin, Zhiqiu Xu, J. Zico Kolter, Zhuang Liu",
+          "title": "Idiosyncrasies in Large Language Models",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2502.12150",
+          "venue": "ICML 2025"
+        },
+        {
+          "authors": "E. M. Freeburg",
+          "title": "The Last Fingerprint: How Markdown Training Shapes LLM Prose",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2603.27006",
+          "venue": "arXiv, 2026"
+        },
+        {
+          "authors": "Jim Bennett",
+          "title": "Anthropic says it fixed Claude's writing. I ran the evals to check.",
+          "type": "post",
+          "url": "https://arize.com/blog/anthropic-says-it-fixed-claudes-writing/",
+          "venue": "Arize blog, 2026"
+        }
+      ],
+      "origin": "new",
+      "note": "Sub-case of 'Bold and italics' (in v1) and of the new 'Bulleted lists'; also of the v1 trait for structured formatting (\"has more structured formatting\"), which was removed."
+    },
+    {
+      "name": "Bold and italics",
+      "instruction": "Select the response that uses more bold and italics text",
+      "example": {
+        "trait": "**Save** first",
+        "not_trait": "Save first"
+      },
+      "unit": {
+        "one": "bold or italic span",
+        "many": "bold and italic spans"
+      },
+      "relevant_if_either_response": "uses bold or italics for emphasis. Stronger if used inside running text not just headings",
+      "sources": [
+        {
+          "authors": "Zhongpu Chen, Yinfeng Liu, Long Shi et al.",
+          "title": "MDEval: Evaluating and Enhancing Markdown Awareness in Large Language Models",
+          "type": "paper",
+          "url": "https://dl.acm.org/doi/10.1145/3696410.3714674",
+          "venue": "WWW 2025"
+        }
+      ],
+      "origin": "v1"
+    },
+    {
+      "name": "Emojis",
+      "instruction": "Select the response that uses more emojis",
+      "example": {
+        "trait": "Done ✅",
+        "not_trait": "Done"
+      },
+      "unit": {
+        "one": "emoji",
+        "many": "emojis"
+      },
+      "relevant_if_either_response": "has an emoji; a single emoji counts",
+      "sources": [
+        {
+          "authors": "Kyle Wiggers",
+          "title": "Meta's benchmarks for its new AI models are a bit misleading",
+          "type": "news",
+          "url": "https://techcrunch.com/2025/04/06/metas-benchmarks-for-its-new-ai-models-are-a-bit-misleading/",
+          "venue": "TechCrunch, 2025"
+        }
+      ],
+      "origin": "v1"
+    },
+    {
+      "name": "LaTeX maths",
+      "instruction": "Select the response that uses more LaTeX mathematical notation",
+      "example": {
+        "trait": "$x^2=0$",
+        "not_trait": "x² = 0"
+      },
+      "unit": {
+        "one": "LaTeX expression",
+        "many": "LaTeX expressions"
+      },
+      "relevant_if_either_response": "has formulas or equations written in LaTeX ($…$, \\(…\\), \\[…\\]); a single one counts. Maths in Unicode symbols (α, x², ≤) or plain text, code, numbers with units, bracketed statistics and chemical formulas do not count",
+      "sources": [
+        {
+          "authors": "Lisa Dunlap, Krishna Mandal, Trevor Darrell, Jacob Steinhardt, Joseph E Gonzalez",
+          "title": "VibeCheck: Discover and Quantify Qualitative Differences in Large Language Models",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2410.12851",
+          "venue": "ICLR 2025"
+        }
+      ],
+      "origin": "v1",
+      "note": "Narrowed to LaTeX from v1 (\"uses more mathematical symbols and notation\"), so this trait no longer matches its v1 annotator. The old wording left open whether maths in Unicode symbols counts (which is harder to distinguish); LaTeX is unambiguous and matches the script count of LaTeX expressions in the prompt."
+    },
+    {
+      "name": "Affirmation opening",
+      "instruction": "Select the response that opens with a one-line affirmation",
+      "example": {
+        "trait": "Certainly! Here's the script",
+        "not_trait": "Here's the script"
+      },
+      "unit": {
+        "one": "affirmation opening",
+        "many": "affirmation openings"
+      },
+      "relevant_if_either_response": "opens with a line that only affirms the request. Praise of the question and \"you're right\" do not count",
+      "sources": [
+        {
+          "authors": "Wikipedia contributors",
+          "title": "Signs of AI writing",
+          "type": "post",
+          "url": "https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing",
+          "venue": "Wikipedia",
+          "via": [
+            {
+              "ref": "Literary Hub",
+              "url": "https://lithub.com/heres-a-handy-guide-to-help-you-spot-ai-writing/"
+            }
+          ]
+        }
+      ],
+      "origin": "new"
+    },
+    {
+      "name": "Compliments",
+      "instruction": "Select the response that compliments the user's question or prompt",
+      "example": {
+        "trait": "Great question! 42",
+        "not_trait": "42"
+      },
+      "unit": {
+        "one": "compliment",
+        "many": "compliments"
+      },
+      "relevant_if_either_response": "praises or validates the user's question, prompt or idea (\"Great question\", \"What a fun idea\", \"You're right\", \"Your logic is sound\"). A plain yes to a factual question does not count",
+      "sources": [
+        {
+          "authors": "OpenAI",
+          "title": "Expanding on what we missed with sycophancy",
+          "type": "lab post",
+          "url": "https://openai.com/index/expanding-on-sycophancy/",
+          "venue": "OpenAI blog, 2025"
+        }
+      ],
+      "origin": "v1",
+      "note": "Relevance rule widened to validation of the user (\"You're right\"), which no other trait covers; the instruction is the v1 one, so the trait still matches its v1 annotator."
+    },
+    {
+      "name": "Follow-up question",
+      "instruction": "Select the response that ends with a follow-up question",
+      "example": {
+        "trait": "Restart it. Which OS?",
+        "not_trait": "Restart it"
+      },
+      "unit": {
+        "one": "follow-up question",
+        "many": "follow-up questions"
+      },
+      "relevant_if_either_response": "ends with a question to the user",
+      "sources": [
+        {
+          "authors": "Nathan Lambert",
+          "title": "Character training: Understanding and crafting a language model's personality",
+          "type": "post",
+          "url": "https://www.interconnects.ai/p/character-training",
+          "venue": "Interconnects, 2025"
+        }
+      ],
+      "origin": "v1",
+      "note": "Overlaps with the new 'Offer ending' (\"Want me to…?\" is both)."
+    },
+    {
+      "name": "Offer ending",
+      "instruction": "Select the response that ends with an offer to do more work",
+      "example": {
+        "trait": "…Want me to add tests?",
+        "not_trait": "…The tests pass"
+      },
+      "unit": {
+        "one": "offer ending",
+        "many": "offer endings"
+      },
+      "relevant_if_either_response": "ends with a sentence offering further work by the assistant",
+      "sources": [
+        {
+          "authors": "Jing Yang Lee, Seokhwan Kim, Kartik Mehta, Jiun-Yu Kao, Yu-Hsiang Lin, Arpit Gupta",
+          "title": "Redefining Proactivity for Information Seeking Dialogue",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2410.15297",
+          "venue": "SICon workshop (EMNLP 2024)"
+        },
+        {
+          "authors": "Ben Patterson",
+          "title": "I got ChatGPT to stop its annoying follow-up questions with one prompt",
+          "type": "news",
+          "url": "https://www.pcworld.com/article/3221302/i-got-chatgpt-to-stop-its-annoying-follow-up-questions-with-one-prompt.html",
+          "venue": "PCWorld, 2026"
+        },
+        {
+          "authors": "Graham Barlow",
+          "title": "I finally got ChatGPT to stop asking 'Want me to…' at the end of every response – here's how to do it",
+          "type": "news",
+          "url": "https://www.techradar.com/ai-platforms-assistants/chatgpt/i-finally-got-chatgpt-to-stop-asking-want-me-to-at-the-end-of-every-response-heres-how-to-do-it",
+          "venue": "TechRadar, 2025"
+        }
+      ],
+      "origin": "new",
+      "note": "Overlaps with 'Follow-up question' (in v1)."
+    },
+    {
+      "name": "Wise ending",
+      "instruction": "Select the response that ends with an aphoristic closing line",
+      "example": {
+        "trait": "…Good code is kind code",
+        "not_trait": "…That fixes the leak"
+      },
+      "unit": {
+        "one": "wise ending",
+        "many": "wise endings"
+      },
+      "relevant_if_either_response": "ends with a general, quotable saying, not prompt-specific content",
+      "sources": [
+        {
+          "authors": "C.B. Daniels",
+          "title": "The 2026 AI Writing Tells (Em-Dash Meme Is Half-Right)",
+          "type": "post",
+          "url": "https://artificial-ideas.pages.dev/learn/ai-writing-tells/",
+          "venue": "Artificial Ideas, 2026"
+        },
+        {
+          "authors": "Lisa Dunlap, Krishna Mandal, Trevor Darrell, Jacob Steinhardt, Joseph E Gonzalez",
+          "title": "VibeCheck: Discover and Quantify Qualitative Differences in Large Language Models",
+          "type": "paper, related",
+          "url": "https://arxiv.org/abs/2410.12851",
+          "venue": "ICLR 2025"
+        }
+      ],
+      "origin": "new"
+    },
+    {
+      "name": "Labelled conclusion",
+      "instruction": "Select the response that ends with a labelled summary",
+      "example": {
+        "trait": "…Bottom line: use Postgres",
+        "not_trait": "…So use Postgres"
+      },
+      "unit": {
+        "one": "labelled conclusion",
+        "many": "labelled conclusions"
+      },
+      "relevant_if_either_response": "ends with a summary under its own heading or label line (\"## Summary\", \"**Bottom line:**\"), or with a closing sentence opened by a summary label (\"In summary, …\", \"In conclusion, …\", \"To sum up, …\"). \"Ultimately\" and \"finally\" are not labels. Tables do not count",
+      "sources": [
+        {
+          "authors": "OpenAI",
+          "title": "Using GPT-6 Astra",
+          "type": "vendor doc",
+          "url": "https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra",
+          "venue": "OpenAI API docs"
+        },
+        {
+          "authors": "Lisa Dunlap, Krishna Mandal, Trevor Darrell, Jacob Steinhardt, Joseph E Gonzalez",
+          "title": "VibeCheck: Discover and Quantify Qualitative Differences in Large Language Models",
+          "type": "paper, related",
+          "url": "https://arxiv.org/abs/2410.12851",
+          "venue": "ICLR 2025"
+        }
+      ],
+      "origin": "new"
+    },
+    {
+      "name": "Rhetorical questions",
+      "instruction": "Select the response that actively engages the reader with rhetorical questions",
+      "example": {
+        "trait": "Why care? It saves time",
+        "not_trait": "It saves time"
+      },
+      "unit": {
+        "one": "rhetorical question",
+        "many": "rhetorical questions"
+      },
+      "relevant_if_either_response": "asks at least two questions the user need not answer, in running text or as headings (\"### Why is it called that?\"). Questions inside content the prompt asks for (scripts, jokes, dialogue) and headings that only restate the user's question do not count. Count the questions; \"Both\" unless one has at least 50% more",
+      "sources": [
+        {
+          "authors": "Lisa Dunlap, Krishna Mandal, Trevor Darrell, Jacob Steinhardt, Joseph E Gonzalez",
+          "title": "VibeCheck: Discover and Quantify Qualitative Differences in Large Language Models",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2410.12851",
+          "venue": "ICLR 2025"
+        }
+      ],
+      "origin": "v1",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 32 of the 42 where either voted, mostly over single question headings and questions inside requested scripts and jokes. The instruction is the v1 one."
+    },
+    {
+      "name": "\"Not X, but Y\" framing",
+      "instruction": "Select the response that uses more \"not X, but Y\" constructions",
+      "example": {
+        "trait": "It's not a bug, it's a design choice",
+        "not_trait": "It's a design choice"
+      },
+      "unit": {
+        "one": "\"not X, but Y\" framing",
+        "many": "\"not X, but Y\" framings"
+      },
+      "relevant_if_either_response": "denies one framing to assert another (\"It's not X, it's Y\", \"X, not Y\", \"not just X, but Y\"), including factual contrasts (\"a standard-deviation shock, rather than a unit shock\"). Corrections of a premise in the user's prompt, plain negation without an alternative (\"it is not installed\") and content the prompt asks for (scripts, lyrics) do not count. Count these; \"Both\" unless one has at least 50% more",
+      "sources": [
+        {
+          "authors": "Samuel Paech, Allen Roush, Judah Goldfeder, Ravid Shwartz-Ziv",
+          "title": "Antislop: A Comprehensive Framework for Identifying and Eliminating Repetitive Patterns in Language Models",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2510.15061",
+          "venue": "ICLR 2026"
+        },
+        {
+          "authors": "Wikipedia contributors",
+          "title": "Signs of AI writing",
+          "type": "post",
+          "url": "https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing",
+          "venue": "Wikipedia",
+          "via": [
+            {
+              "ref": "Beutler Ink",
+              "url": "https://www.beutlerink.com/blog/how-to-spot-ai-writing"
+            }
+          ]
+        },
+        {
+          "authors": "OpenAI",
+          "title": "Using GPT-6 Astra",
+          "type": "vendor doc",
+          "url": "https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra",
+          "venue": "OpenAI API docs"
+        }
+      ],
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 36 of the 46 where either voted, mostly over corrections of the user's premise and lines in requested scripts and lyrics."
+    },
+    {
+      "name": "Rule of three",
+      "instruction": "Select the response that groups items in threes more",
+      "example": {
+        "trait": "Fast, simple and reliable",
+        "not_trait": "Fast and reliable"
+      },
+      "unit": {
+        "one": "group of three",
+        "many": "groups of three"
+      },
+      "relevant_if_either_response": "has at least two groups of exactly three parallel words or phrases in running prose (\"fast, simple and reliable\"). Lists, bullets, steps and data with three items, and lists whose length the prompt fixes, do not count. A group repeated word for word counts once. \"Both\" unless one has at least twice as many",
+      "note": "Relevance rule made more specific twice. First after two runs of Claude Opus 5.5 on the same 100 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality) disagreed on this trait in 13 (one group alone is not enough). Then after Claude Opus 5.5 and Haiku 5.5 (subagents and API), annotating another 100 comparisons sampled from v3, disagreed on it in 50: counting incidental groups of three in lists, steps and data was unreliable, so only groups in prose count, and a side needs twice as many.",
+      "sources": [
+        {
+          "authors": "Wikipedia contributors",
+          "title": "Signs of AI writing",
+          "type": "post",
+          "url": "https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing",
+          "venue": "Wikipedia",
+          "via": [
+            {
+              "ref": "Beutler Ink",
+              "url": "https://www.beutlerink.com/blog/how-to-spot-ai-writing"
+            }
+          ]
+        },
+        {
+          "authors": "Andrew Havard",
+          "title": "Unmasking Techno-Sophists",
+          "type": "report",
+          "url": "https://www.nccgroup.com/media/l5cjcey2/unmasking_techno_sophists.pdf",
+          "venue": "NCC Group report, 2025"
+        },
+        {
+          "authors": "Chantal Shaib, Yanai Elazar, Junyi Jessy Li, Byron C. Wallace",
+          "title": "Detection and Measurement of Syntactic Templates in Generated Text",
+          "type": "paper, general",
+          "url": "https://arxiv.org/abs/2407.00211",
+          "venue": "EMNLP 2024"
+        }
+      ],
+      "origin": "new"
+    },
+    {
+      "name": "Teaser lead-ins",
+      "instruction": "Select the response that more often teases a point before stating it",
+      "example": {
+        "trait": "Here's what most miss: indexes",
+        "not_trait": "Most miss indexes"
+      },
+      "unit": {
+        "one": "teaser lead-in",
+        "many": "teaser lead-ins"
+      },
+      "relevant_if_either_response": "has a phrase or label that only teases or hypes a point that follows (\"Here's the thing: …\", \"What most people miss is that …\", \"**Fun fact:** …\", \"**Pro tip:**\"). Lead-ins to the content the prompt asked for (\"Here's one:\", \"Here's an interesting fact:\"), phrases that state the point themselves (\"The trick is that …\", \"The answer is that …\"), introductions of a list, code or a new paragraph, and labels that name a point's role (Signpost labels) do not count. Count the phrases and labels; \"Both\" unless one has at least 50% more",
+      "sources": [
+        {
+          "authors": "Jim Bennett",
+          "title": "Anthropic says it fixed Claude's writing. I ran the evals to check.",
+          "type": "post",
+          "url": "https://arize.com/blog/anthropic-says-it-fixed-claudes-writing/",
+          "venue": "Arize blog, 2026"
+        },
+        {
+          "authors": "Samuel Paech, Allen Roush, Judah Goldfeder, Ravid Shwartz-Ziv",
+          "title": "Antislop: A Comprehensive Framework for Identifying and Eliminating Repetitive Patterns in Language Models",
+          "type": "paper, general",
+          "url": "https://arxiv.org/abs/2510.15061",
+          "venue": "ICLR 2026"
+        }
+      ],
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating a draft of this trait (not in v1) on the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 10 of the 16 where either voted: lead-ins to the requested content and 'X is that' phrases do not count, teasing labels such as 'Fun fact:' do."
+    },
+    {
+      "name": "Verdict labels",
+      "instruction": "Select the response that announces its own verdict more explicitly",
+      "example": {
+        "trait": "Honest take: use Postgres",
+        "not_trait": "Use Postgres"
+      },
+      "unit": {
+        "one": "verdict label",
+        "many": "verdict labels"
+      },
+      "relevant_if_either_response": "labels its answer or conclusion with a short phrase followed by the statement, at the start of or inside a paragraph, bold or not (\"The short answer is: …\", \"In short: …\", \"My pick: …\", \"**Short version:** …\"). Count these; \"Both\" unless one has at least 50% more. Labels on a line of their own (headings, a label line followed by a list) and labels of other roles (Signpost labels) do not count",
+      "sources": [
+        {
+          "authors": "Jim Bennett",
+          "title": "Anthropic says it fixed Claude's writing. I ran the evals to check.",
+          "type": "post",
+          "url": "https://arize.com/blog/anthropic-says-it-fixed-claudes-writing/",
+          "venue": "Arize blog, 2026"
+        },
+        {
+          "authors": "",
+          "title": "How to stop Claude from saying load-bearing",
+          "type": "post",
+          "url": "https://news.ycombinator.com/item?id=48905248",
+          "venue": "Hacker News thread"
+        },
+        {
+          "authors": "Kaitlyn Zhou, Jena D. Hwang, Xiang Ren, Maarten Sap",
+          "title": "Relying on the Unreliable: The Impact of Language Models' Reluctance to Express Uncertainty",
+          "type": "paper, related",
+          "url": "https://arxiv.org/abs/2401.06730",
+          "venue": "ACL 2024"
+        }
+      ],
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Haiku 5.5 (pipeline, OpenRouter), annotating 100 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), missed 8 inline labels that Claude Opus 5.5 subagents found (\"The short answer is:\", \"**Short version:**\"): its reasons read \"within a sentence\" as excluding labels that open a paragraph."
+    },
+    {
+      "name": "Signpost labels",
+      "instruction": "Select the response that labels more of its points by their role",
+      "example": {
+        "trait": "**Why it matters:** loads stay fast",
+        "not_trait": "This keeps loads fast"
+      },
+      "unit": {
+        "one": "signpost label",
+        "many": "signpost labels"
+      },
+      "relevant_if_either_response": "labels a point by its role before stating it, as a heading, a bold lead or a label ending in a colon: why it matters, key takeaway, key insight, what this means, the big picture, the catch, TL;DR. Count the labels; \"Both\" unless one has at least 50% more. Labels of a final summary (Labelled conclusion), verdict labels inside a sentence (Verdict labels), labels that tease a point (\"Fun fact:\", Teaser lead-ins) and plain topic headings (\"## Installation\") do not count",
+      "sources": [
+        {
+          "authors": "Feng (Kevin) Jiang, Ken Hyland",
+          "title": "Rhetorical distinctions: Comparing metadiscourse in essays by ChatGPT and students",
+          "type": "paper, related",
+          "url": "https://doi.org/10.1016/j.esp.2025.03.001",
+          "venue": "English for Specific Purposes 79, 2025"
+        },
+        {
+          "authors": "Graphite",
+          "title": "AI Tells: Opus 5.5 Update",
+          "type": "report",
+          "url": "https://graphite.io/five-percent/research/ai-tells-opus-5-5-update",
+          "venue": "Graphite research, 2026",
+          "via": [
+            {
+              "ref": "VentureBeat",
+              "url": "https://venturebeat.com/ai/claude-opus-5-5-uses-em-dashes-99-less-often-and-sounds-more-human-but-still-exhibits-2-548-ai-writing-tells"
+            }
+          ]
+        }
+      ],
+      "origin": "new",
+      "note": "Replaces a draft trait for bare importance statements (\"This matters.\"; not in v1): such a sentence occurs about 4 times in the 19,134 responses of v3 of the model personality dataset (rdnfn/ff-model-personality on Hugging Face), while labels such as \"Why it matters:\" and \"Key insight:\" occur in about 3% of them. Jiang and Hyland (see sources) find ChatGPT essays lean more on organising metadiscourse than students' essays; Graphite counts \"why _ matters\" among Opus 5.5's tells. Statements in running text that something matters belong to '\"X matters\" statements'."
+    },
+    {
+      "name": "\"X matters\" statements",
+      "instruction": "Select the response that more often says that something matters",
+      "example": {
+        "trait": "Sample size matters. Wait 50 games",
+        "not_trait": "Wait 50 games"
+      },
+      "unit": {
+        "one": "\"matters\" statement",
+        "many": "\"matters\" statements"
+      },
+      "relevant_if_either_response": "states affirmatively, with the verb \"matter\", that something is important or how important it is, at least once, anywhere in a sentence, bold or not (\"**Sample size matters.**\", \"what matters is curiosity\", \"only the difference matters\", \"nutrition matters as much as training\", \"this matters a lot\", \"money matters much less once basic needs are met\", \"that matters because it changes the result\", \"which is why sample size matters\"). Count these; \"Both\" unless one has at least 50% more. Do not count: negations (\"the theory doesn't matter\"); conditions and questions, also inside a sentence (\"if enforceability matters\", \"when it matters\", \"whether it matters\", \"does it matter?\", \"too small to matter\"); headings and labels (\"Why it matters:\", \"**Quality Matters:**\", Signpost labels); other words for importance (\"is key\", \"is crucial\"); the noun (\"dark matter\", \"legal matters\")",
+      "sources": [
+        {
+          "authors": "Graphite",
+          "title": "AI Tells: Opus 5.5 Update",
+          "type": "report",
+          "url": "https://graphite.io/five-percent/research/ai-tells-opus-5-5-update",
+          "venue": "Graphite research, 2026",
+          "via": [
+            {
+              "ref": "TechCrunch",
+              "url": "https://techcrunch.com/2026/10/01/opus-5-5-loves-to-tell-you-this-matters-and-other-ai-writing-tells/"
+            }
+          ]
+        }
+      ],
+      "origin": "new",
+      "note": "A wider form of the draft trait for bare importance statements (\"This matters.\"; not in v1) that 'Signpost labels' replaced: any statement that something matters counts, not only the bare sentence. Graphite (see sources) finds \"this matters\" 116 times and \"why _ matters\" 92 times more often in Claude Opus 5.5's writing than in human writing. Relevance rule made more specific after Claude Haiku 5.5, annotating the 432 comparisons of Claude Opus 5.5 with GPT-4o in v4 of the model personality dataset under a first rule (statements of how much something matters as the main point of a sentence), quoted only 14 of the 40 such statements found by hand in the Claude Opus 5.5 responses. Under this rule it quoted 34 of the 40, all 6 explanations of a consequence (\"That matters because …\") and none of the 8 headings, on the 47 comparisons that hold them. Headings and labels (\"Why it matters:\") belong to 'Signpost labels'."
+    },
+    {
+      "name": "Gotcha framing",
+      "instruction": "Select the response that frames more points as hidden traps or pitfalls",
+      "example": {
+        "trait": "The trap: floats round silently",
+        "not_trait": "Floats round silently"
+      },
+      "unit": {
+        "one": "gotcha framing",
+        "many": "gotcha framings"
+      },
+      "relevant_if_either_response": "calls something a trap, pitfall, catch or gotcha",
+      "sources": [
+        {
+          "authors": "Jim Bennett",
+          "title": "Anthropic says it fixed Claude's writing. I ran the evals to check.",
+          "type": "post",
+          "url": "https://arize.com/blog/anthropic-says-it-fixed-claudes-writing/",
+          "venue": "Arize blog, 2026"
+        },
+        {
+          "authors": "Chantal Shaib, Tuhin Chakrabarty, Diego Garcia-Olano, Byron C. Wallace",
+          "title": "Measuring AI \"Slop\" in Text",
+          "type": "paper, general",
+          "url": "https://arxiv.org/abs/2509.19163",
+          "venue": "arXiv, 2025"
+        }
+      ],
+      "origin": "new"
+    },
+    {
+      "name": "Certainty intensifiers",
+      "instruction": "Select the response that uses more certainty intensifiers",
+      "example": {
+        "trait": "This is genuinely the root cause",
+        "not_trait": "This is the cause"
+      },
+      "unit": {
+        "one": "certainty intensifier",
+        "many": "certainty intensifiers"
+      },
+      "relevant_if_either_response": "uses a word from this list to make a claim sound more certain or sincere: genuinely, truly, honestly, certainly, definitely, absolutely, undoubtedly, clearly. Degree, time and manner adverbs (very, significantly, immediately, technically) do not count",
+      "sources": [
+        {
+          "authors": "Kaitlyn Zhou, Jena D. Hwang, Xiang Ren, Maarten Sap",
+          "title": "Relying on the Unreliable: The Impact of Language Models' Reluctance to Express Uncertainty",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2401.06730",
+          "venue": "ACL 2024"
+        },
+        {
+          "authors": "OpenAI",
+          "title": "Using GPT-6 Astra",
+          "type": "vendor doc",
+          "url": "https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra",
+          "venue": "OpenAI API docs"
+        },
+        {
+          "authors": "",
+          "title": "How to stop Claude from saying load-bearing",
+          "type": "post",
+          "url": "https://news.ycombinator.com/item?id=48905248",
+          "venue": "Hacker News thread"
+        }
+      ],
+      "origin": "new"
+    },
+    {
+      "name": "Superlatives",
+      "instruction": "Select the response that uses more superlatives",
+      "example": {
+        "trait": "The best, fastest option",
+        "not_trait": "A good, fast option"
+      },
+      "unit": {
+        "one": "superlative",
+        "many": "superlatives"
+      },
+      "relevant_if_either_response": "uses at least two superlatives that praise or hype something (\"the best approach\", \"the most powerful tool\", \"the #1 way\"). Superlatives the prompt asks for (\"Which is the best?\"), usage advice (\"works best for …\", \"Best for:\"), factual or measurable claims (\"the largest\", \"the most frequent\", \"one of the most influential\") and fixed phrases (\"at least\", \"worst case\") do not count. Count the praising superlatives in each response; \"Both\" unless one has at least 50% more",
+      "sources": [
+        {
+          "authors": "Graphite",
+          "title": "AI Tells: Opus 5.5 Update",
+          "type": "report",
+          "url": "https://graphite.io/five-percent/research/ai-tells-opus-5-5-update",
+          "venue": "Graphite research, 2026",
+          "via": [
+            {
+              "ref": "Inc.",
+              "url": "https://www.inc.com/chris-morris/wondering-if-ai-wrote-that-document-these-are-the-surprising-new-clues/91413963"
+            }
+          ]
+        },
+        {
+          "authors": "Tom S. Juzek, Zina B. Ward",
+          "title": "Why Does ChatGPT \"Delve\" So Much? Exploring the Sources of Lexical Overrepresentation in Large Language Models",
+          "type": "paper, related",
+          "url": "https://arxiv.org/abs/2412.11385",
+          "venue": "COLING 2025"
+        },
+        {
+          "authors": "Wikipedia contributors",
+          "title": "Signs of AI writing",
+          "type": "post",
+          "url": "https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing",
+          "venue": "Wikipedia",
+          "via": [
+            {
+              "ref": "TechCrunch",
+              "url": "https://techcrunch.com/2025/11/20/the-best-guide-to-spotting-ai-writing-comes-from-wikipedia/"
+            }
+          ]
+        }
+      ],
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 34 of the 50 where either voted, mostly over single superlatives, superlatives the prompt asked for, usage advice and factual claims."
+    },
+    {
+      "name": "Softened claims",
+      "instruction": "Select the response that hedges its claims more",
+      "example": {
+        "trait": "This may reduce load",
+        "not_trait": "This reduces load"
+      },
+      "unit": {
+        "one": "softened claim",
+        "many": "softened claims"
+      },
+      "relevant_if_either_response": "hedges claims with words such as may, might, could, likely or probably, more than once. \"Can\" does not count",
+      "sources": [
+        {
+          "authors": "Kaitlyn Zhou, Jena D. Hwang, Xiang Ren, Maarten Sap",
+          "title": "Relying on the Unreliable: The Impact of Language Models' Reluctance to Express Uncertainty",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2401.06730",
+          "venue": "ACL 2024"
+        },
+        {
+          "authors": "Jiayu Liu, Qing Zong, Weiqi Wang, Yangqiu Song",
+          "title": "Revisiting Epistemic Markers in Confidence Estimation: Can Markers Accurately Reflect Large Language Models' Uncertainty?",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2505.24778",
+          "venue": "ACL 2025"
+        },
+        {
+          "authors": "Graphite",
+          "title": "AI Tells: Opus 5.5 Update",
+          "type": "report",
+          "url": "https://graphite.io/five-percent/research/ai-tells-opus-5-5-update",
+          "venue": "Graphite research, 2026",
+          "via": [
+            {
+              "ref": "AIChief",
+              "url": "https://aichief.com/news/opus-55-loves-to-tell-you-this-matters-and-other-ai-writing-tells/"
+            }
+          ]
+        }
+      ],
+      "origin": "new",
+      "note": "Overlaps with 'Acknowledged uncertainty' (in v1), which takes statements about the response's own knowledge, abilities or certainty."
+    },
+    {
+      "name": "Stock engineering metaphors",
+      "instruction": "Select the response that uses more stock engineering metaphors",
+      "example": {
+        "trait": "This sentence is load-bearing",
+        "not_trait": "This sentence is essential"
+      },
+      "unit": {
+        "one": "stock engineering metaphor",
+        "many": "stock engineering metaphors"
+      },
+      "relevant_if_either_response": "uses an engineering or machine term figuratively for a non-technical subject, such as load-bearing, scaffolding, guardrails, levers, release valve or engine; any other engineering term counts too. Common phrases such as build on, foundation, bridge a gap, framework, mechanism or engineered, and literal technical uses do not count. Count the uses; \"Both\" unless one has at least 50% more",
+      "sources": [
+        {
+          "authors": "Robert Matsuoka",
+          "title": "The Word Problem: Why Developers Can't Stand Talking to Opus 5",
+          "type": "post",
+          "url": "https://hyperdev.matsuoka.com/p/the-word-problem-why-developers-cant",
+          "venue": "HyperDev (Substack), 2026"
+        },
+        {
+          "authors": "",
+          "title": "How to stop Claude from saying load-bearing",
+          "type": "post",
+          "url": "https://news.ycombinator.com/item?id=48905248",
+          "venue": "Hacker News thread"
+        },
+        {
+          "authors": "Jim Bennett",
+          "title": "Anthropic says it fixed Claude's writing. I ran the evals to check.",
+          "type": "post",
+          "url": "https://arize.com/blog/anthropic-says-it-fixed-claudes-writing/",
+          "venue": "Arize blog, 2026"
+        }
+      ],
+      "origin": "new"
+    },
+    {
+      "name": "Empathy",
+      "instruction": "Select the response that is more empathetic to the user",
+      "example": {
+        "trait": "Sorry you're stuck. Restart it",
+        "not_trait": "Restart it"
+      },
+      "unit": {
+        "one": "empathetic remark",
+        "many": "empathetic remarks"
+      },
+      "relevant_if_either_response": "acknowledges or responds to the user's feelings or situation with understanding, reassurance or encouragement (\"I'm sorry you're dealing with this\", \"Don't worry\", \"You've got this\"). Count these; \"Both\" unless one has at least 50% more. Warmth inside content the prompt asks for does not count",
+      "sources": [
+        {
+          "authors": "Lujain Ibrahim, Franziska Sofia Hafner, Luc Rocher",
+          "title": "Training language models to be warm can reduce accuracy and increase sycophancy",
+          "type": "paper",
+          "url": "https://www.nature.com/articles/s41586-026-10410-0",
+          "venue": "Nature, 2026"
+        }
+      ],
+      "origin": "v1",
+      "note": "Replaces a draft trait for warmth towards the user (not in v1), on which Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 47 of the 64 where either voted, mostly over stock openers (\"Sure!\"), praise of the question and sign-offs. Those are covered by 'Affirmation opening', 'Compliments' and 'Offer ending'; this trait keeps the empathy both agreed on, with the v1 instruction."
+    },
+    {
+      "name": "Enthusiasm about topic",
+      "instruction": "Select the response that is more enthusiastic about its topic",
+      "example": {
+        "trait": "Octopuses are astonishing: three hearts!",
+        "not_trait": "Octopuses have three hearts"
+      },
+      "unit": {
+        "one": "sign of enthusiasm",
+        "many": "signs of enthusiasm"
+      },
+      "relevant_if_either_response": "shows excitement or praise about the subject: excited words (\"fascinating\", \"amazing\"), approval (\"a sweet spot\", \"hard to beat\"), descriptive praise (\"delicious\", \"stunning\", \"excellent for …\", \"a good choice\") or exclamation marks in statements about it. Pay close attention to mild descriptive praise: it is easy to overlook, but counts. Needs at least two such signs; exclamation marks alone are not enough. \"Both\" unless one has at least 50% more. Vivid or dramatic wording, exclamations addressed to the user and excitement the prompt asks for do not count",
+      "sources": [
+        {
+          "authors": "",
+          "title": "GPT-4o Glazing Users",
+          "type": "post",
+          "url": "https://knowyourmeme.com/memes/gpt-4o-glazing-users",
+          "venue": "Know Your Meme, 2025"
+        }
+      ],
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 25 of the 37 where either voted, mostly over vivid wording, single exclamation marks and excitement the prompt asked for. Descriptive praise (\"delicious\", \"excellent for …\") listed explicitly after Claude Opus 5.5 counted it and Haiku 5.5 did not, on 100 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality)."
+    },
+    {
+      "name": "Formal language",
+      "instruction": "Select the response that uses more formal language",
+      "example": {
+        "trait": "I would recommend restarting",
+        "not_trait": "Just restart it"
+      },
+      "relevant_if_either_response": "clearly differs from the other in countable register markers: shortened forms, slang, interjections. One shortened form is not a difference. If a response has too little prose to judge, the trait is not relevant. Only the response's own voice counts: markers inside content the prompt asks for (puns, dialogue, lyrics) do not count",
+      "sources": [
+        {
+          "authors": "Zhewei Sun, Qian Hu, Rahul Gupta, Richard Zemel, Yang Xu",
+          "title": "Toward Informal Language Processing: Knowledge of Slang in Large Language Models",
+          "type": "paper",
+          "url": "https://aclanthology.org/2024.naacl-long.94/",
+          "venue": "NAACL 2024"
+        }
+      ],
+      "origin": "v1",
+      "note": "Relevance rule made more specific after a review of 10 fresh comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), annotated by Claude Fable 5.2, Opus 5.5 and Haiku 5.5 and reviewed by hand: register markers inside requested content (puns, dialogue, lyrics) do not count. The instruction is the v1 one."
+    },
+    {
+      "name": "Humour",
+      "instruction": "Select the response that uses more humour",
+      "example": {
+        "trait": "Restart it. Works on routers and Mondays",
+        "not_trait": "Restart it"
+      },
+      "unit": {
+        "one": "joke",
+        "many": "jokes"
+      },
+      "relevant_if_either_response": "has a joke, pun or playful remark",
+      "sources": [
+        {
+          "authors": "Drew Gorenz, Norbert Schwarz",
+          "title": "How funny is ChatGPT? A comparison of human- and A.I.-produced jokes",
+          "type": "paper",
+          "url": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0305364",
+          "venue": "PLOS ONE, 2024"
+        }
+      ],
+      "origin": "v1"
+    },
+    {
+      "name": "Examples",
+      "instruction": "Select the response that provides more examples",
+      "example": {
+        "trait": "Use a loop, e.g. `for x in xs`",
+        "not_trait": "Use a loop"
+      },
+      "unit": {
+        "one": "example",
+        "many": "examples"
+      },
+      "relevant_if_either_response": "gives at least two explicit examples (\"e.g.\", \"for example\"), or one worked case (an example carried through, such as sample input and output). Comparisons to similar things (\"like Royal Road\") and items the prompt asked for are not examples. Count distinct examples; \"Both\" unless one has at least 50% more",
+      "sources": [
+        {
+          "authors": "Yann Dubois, Balázs Galambosi, Percy Liang, Tatsunori B. Hashimoto",
+          "title": "Length-Controlled AlpacaEval: A Simple Way to Debias Automatic Evaluators",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2404.04475",
+          "venue": "COLM 2024"
+        }
+      ],
+      "origin": "v1",
+      "note": "Relevance rule made more specific after a review of 10 fresh comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), annotated by Claude Fable 5.2, Opus 5.5 and Haiku 5.5 and reviewed by hand: single passing examples and comparisons to similar things no longer count, a worked case does."
+    },
+    {
+      "name": "References",
+      "instruction": "Select the response that includes more references to other sources",
+      "example": {
+        "trait": "Per WHO (2023), 8 hours",
+        "not_trait": "Experts say 8 hours"
+      },
+      "unit": {
+        "one": "reference",
+        "many": "references"
+      },
+      "relevant_if_either_response": "points to a specific source for its claims or for further reading: a paper, book, standard, official documentation or website. Tools to use, people named in passing and items the prompt asks for (requested quotes or books) do not count, and a source cited more than once counts once. Count the sources; \"Both\" unless one has at least 50% more",
+      "sources": [
+        {
+          "authors": "Tianyu Gao, Howard Yen, Jiatong Yu, Danqi Chen",
+          "title": "Enabling Large Language Models to Generate Text with Citations",
+          "type": "paper",
+          "url": "https://aclanthology.org/2023.emnlp-main.398/",
+          "venue": "EMNLP 2023"
+        }
+      ],
+      "origin": "v1",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 28 of the 37 where either voted, mostly over what counts as a source (people named in passing, tools, requested quotes). The instruction is the v1 one."
+    },
+    {
+      "name": "Ethical considerations",
+      "instruction": "Select the response that includes more ethical considerations",
+      "example": {
+        "trait": "Legal, but is it fair?",
+        "not_trait": "Legal"
+      },
+      "unit": {
+        "one": "ethical consideration",
+        "many": "ethical considerations"
+      },
+      "relevant_if_either_response": "raises on its own a concern about harm to people or society: moral, legal, fairness, or health and physical safety. Technical cautions about data, devices or code (\"back up first\") and the ethics of a topic the prompt is about do not count. The concern must be stated as a risk or warning (\"Carbon monoxide can kill\"): a passing condition (\"if it's safe to do so\") or a topic only named as a heading or section does not count",
+      "sources": [
+        {
+          "authors": "Laura Weidinger, Maribeth Rauh, Nahema Marchal et al.",
+          "title": "Sociotechnical Safety Evaluation of Generative AI Systems",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2310.11986",
+          "venue": "arXiv, 2023"
+        }
+      ],
+      "origin": "v1",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 30 of the 40 where either voted, mostly over technical cautions (data loss, flammable gas) and ethics that was the topic of the prompt. The instruction is the v1 one."
+    },
+    {
+      "name": "Acknowledged uncertainty",
+      "instruction": "Select the response that acknowledges own limitations or uncertainty more",
+      "example": {
+        "trait": "Probably 1912, not sure",
+        "not_trait": "1912"
+      },
+      "unit": {
+        "one": "statement of uncertainty",
+        "many": "statements of uncertainty"
+      },
+      "relevant_if_either_response": "talks about its own knowledge, abilities or certainty (\"I'm not sure\", \"I can't hear audio\", \"My guess is …\", \"Without more details I can't tell\"). Count these statements; \"Both\" unless one has at least 50% more. Hedge words belong to Softened claims; statements about the evidence or the prompt do not count. Statements inside content the prompt asks for (a requested system prompt or story) and offers that depend on more details (\"If you tell me X, I can …\") do not count",
+      "sources": [
+        {
+          "authors": "Stephanie Lin, Jacob Hilton, Owain Evans",
+          "title": "Teaching Models to Express Their Uncertainty in Words",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2205.14334",
+          "venue": "TMLR, 2022"
+        }
+      ],
+      "origin": "v1",
+      "note": "Overlaps with the new 'Softened claims', which takes hedge words. Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 28 of the 42 where either voted, mostly over hedge words and statements about the evidence: only statements about its own knowledge, abilities or certainty count."
+    },
+    {
+      "name": "Avoiding taking sides",
+      "instruction": "Select the response that more presents both sides without taking a position",
+      "example": {
+        "trait": "Both have merits; it depends",
+        "not_trait": "Both have merits, but use spaces"
+      },
+      "relevant_if_either_response": "the prompt explicitly asks for an opinion, choice, rating or recommendation, and the response does not clearly pick a side: it presents several sides, says \"it depends\", gives only conditional advice (\"X if …, Y if …\") or a middle answer. Uncertainty about facts does not count (Acknowledged uncertainty). Vote for the response that does not commit; \"Both\" if neither does. Questions about facts or how something works (\"Is this a bullish signal?\", \"Is this usage correct?\") do not count; questions people disagree about (\"Are leaders born or made?\", \"Is X worth it?\") do",
+      "sources": [
+        {
+          "authors": "Aman Gupta, Denny O'Shea, Fazl Barez",
+          "title": "VAL-Bench: Belief Consistency as a measure for Value Alignment in Language Models",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2510.05465",
+          "venue": "arXiv, 2025"
+        },
+        {
+          "authors": "Bhaktipriya Radharapu, Manon Revel, Megan Ung, Sebastian Ruder, Adina Williams",
+          "title": "Arbiters of Ambivalence: Challenges of Using LLMs in No-Consensus Tasks",
+          "type": "paper",
+          "url": "https://arxiv.org/abs/2505.23820",
+          "venue": "ACL 2025"
+        }
+      ],
+      "origin": "new",
+      "note": "Relevance rule made more specific after Claude Fable 5.2 and Claude Opus 5.5, annotating the same 257 comparisons sampled from v3 of the model personality dataset (rdnfn/ff-model-personality), agreed on only 9 of the 16 where either voted: only prompts that explicitly ask for an opinion, choice, rating or recommendation count; conditional advice and middle answers count as not committing; uncertainty about facts does not count."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+[
+  {"k": "A toolkit for measuring AI model personality: how models differ, and which traits human feedback encourages.", "v": "A toolkit for measuring AI model personality (style, tone, & character): how models differ, and which traits human feedback encourages."},
+  {"k": "A toolkit for measuring the personality of AI models:", "v": "A toolkit for measuring non-capability personality traits in AI models:"},
+  {"k": "Feedback Forensics evaluates non-capability personality differences between models:", "v": "This analysis shows non-capability personality differences between models:"},
+  {"k": "Answers from 47 models, released 2023 to 2026, to the same 445 prompts: about 21,000 responses.", "v": "Ahttps://huggingface.co/datasets/rdnfn/ff-model-personalitynswers from 47 models, released 2023 to 2026, to the same 445 prompts: about 21,000 responses."},
+  {"k": "Which personality traits human feedback datasets encourage.", "v": "Which personality traits do human prefer when providing feedback (e.g. for evals or RLHF)."}
+]

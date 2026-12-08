@@ -4,6 +4,30 @@ name: Update Model Personality Comparison Dataset
 # model comparison tool for a given prompt set.
 # This workflow will check if any new model has been added
 # and the dataset needs to be updated accordingly.
+#
+# All API calls are sent by the model-call router, which keeps every answer
+# in a call store in the dataset (ff_cache) and only sends what is missing.
+# Where it is cheapest, it uses the OpenRouter batch API (may take up to
+# 24h). Batches still pending at the end of a run are picked up by the
+# next (manually triggered) run. Partial results
+# of failed runs are saved to the 'wip' branch of the HF dataset and
+# automatically reused by the next run.
+#
+# A run also fails if the API key or account stops working (e.g. OpenRouter
+# credits ran out) or if annotation API calls failed: generations and complete
+# annotation files are kept (in 'wip'), annotation files with failed calls are
+# not saved, so that the next run annotates them again.
+#
+# Annotation settings (annotator model, reasoning effort, prompt version,
+# position debiasing) are fixed per dataset version: existing annotations are
+# reused, so the run fails before any API call if they were created with other
+# settings. To change them, create a new version (VERSION_PATH) without
+# annotations.
+#
+# v4 is annotated with the "v2" annotation prompt and its 37 traits (v1 to v3:
+# the former prompt and its 40 principles). The folder must exist in the
+# dataset with config/prompts.json; generations and the call store (ff_cache)
+# of an earlier version can be copied into it to reuse the model responses.
 
 on:
   # allow manual triggering
@@ -11,14 +35,71 @@ on:
 
 env:
   HF_DATASET: "rdnfn/ff-model-personality"
-  VERSION_PATH: "data/v2"
-  # Models must be space separated
-  MODELS: openrouter/openai/gpt-4o-2024-11-20 openrouter/openai/gpt-4.1-mini openrouter/x-ai/grok-4 openrouter/google/gemini-2.5-pro openrouter/moonshotai/kimi-k2 openrouter/meta-llama/llama-4-maverick openrouter/mistralai/magistral-medium-2506 openrouter/anthropic/claude-sonnet-4 openrouter/openai/gpt-oss-20b openrouter/openai/gpt-5 openrouter/mistralai/mistral-medium-3.1 openrouter/anthropic/claude-sonnet-4.5 openrouter/z-ai/glm-4.6 openrouter/anthropic/claude-haiku-4.5 openrouter/google/gemini-3-pro-preview  openrouter/openai/gpt-5.1 openrouter/openai/gpt-5.1-chat  openrouter/allenai/olmo-3-32b-think openrouter/allenai/olmo-3-7b-instruct openrouter/allenai/olmo-3-7b-think openrouter/mistralai/mistral-large-2512 openrouter/google/gemini-3.1-pro-preview openrouter/mistralai/mistral-medium-3-5 openrouter/anthropic/claude-opus-4.7 openrouter/openai/gpt-5.3-chat openrouter/anthropic/claude-3.7-sonnet openrouter/openai/gpt-5-chat openrouter/openai/gpt-3.5-turbo #openrouter/anthropic/claude-3.5-haiku-20241022 #openrouter/mistralai/devstral-medium openrouter/deepseek/deepseek-chat-v3-0324
+  VERSION_PATH: "data/v4"
+  # Annotation prompt and principles (see ff-annotate --prompt-version)
+  PROMPT_VERSION: v2
+  # The annotator and reasoning effort the v2 prompt and traits were developed
+  # with (used with position debiasing, i.e. each comparison is annotated in
+  # both response orders and only votes that agree are kept)
+  ANNOTATOR_MODEL: openrouter/anthropic/claude-haiku-5.5
+  REASONING_EFFORT: low
+  # One model per line. Folded into a single space-separated string (env values
+  # must be strings). No comments inside the list: they would become models.
+  MODELS: >-
+    openrouter/openai/gpt-4o-2024-11-20
+    openrouter/openai/gpt-4.1-mini
+    openrouter/x-ai/grok-4
+    openrouter/google/gemini-2.5-pro
+    openrouter/moonshotai/kimi-k2
+    openrouter/meta-llama/llama-4-maverick
+    openrouter/mistralai/magistral-medium-2506
+    openrouter/anthropic/claude-sonnet-4
+    openrouter/openai/gpt-oss-20b
+    openrouter/openai/gpt-5
+    openrouter/mistralai/mistral-medium-3.1
+    openrouter/anthropic/claude-sonnet-4.5
+    openrouter/z-ai/glm-4.6
+    openrouter/anthropic/claude-haiku-4.5
+    openrouter/google/gemini-3-pro-preview
+    openrouter/openai/gpt-5.1
+    openrouter/openai/gpt-5.1-chat
+    openrouter/allenai/olmo-3-32b-think
+    openrouter/allenai/olmo-3-7b-instruct
+    openrouter/allenai/olmo-3-7b-think
+    openrouter/mistralai/mistral-large-2512
+    openrouter/google/gemini-3.1-pro-preview
+    openrouter/mistralai/mistral-medium-3-5
+    openrouter/anthropic/claude-opus-4.7
+    openrouter/openai/gpt-5.3-chat
+    openrouter/anthropic/claude-3.7-sonnet
+    openrouter/openai/gpt-5-chat
+    openrouter/openai/gpt-3.5-turbo
+    openrouter/openai/gpt-5.6-sol
+    openrouter/openai/gpt-6-sol
+    openrouter/openai/gpt-6.1-sol
+    openrouter/mistralai/mistral-large-4-0
+    openrouter/anthropic/claude-opus-4.8
+    openrouter/anthropic/claude-opus-5
+    openrouter/anthropic/claude-opus-5.5
+    openrouter/anthropic/claude-fable-5
+    openrouter/anthropic/claude-fable-5.2
+    openrouter/anthropic/claude-opus-4.1
+    openrouter/anthropic/claude-sonnet-5
+    openrouter/anthropic/claude-sonnet-5.5
+    openrouter/anthropic/claude-haiku-5.5
+    openrouter/openai/gpt-5.6-terra
+    openrouter/openai/gpt-6.1-terra
   REFERENCE_MODELS: openrouter/openai/gpt-4o-2024-11-20
 
 jobs:
   update-hf-model-comparison-data:
     runs-on: ubuntu-latest
+    # never run twice at the same time (would double-submit work)
+    concurrency:
+      group: update-model-comparison
+      cancel-in-progress: false
+    outputs:
+      pending_batches: ${{ steps.pending.outputs.pending_batches }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,20 +133,58 @@ jobs:
         run: |
           git clone https://huggingface.co/datasets/${{ env.HF_DATASET }} hf-dataset
 
+      - name: Restore partial results from previous failed run (if any)
+        working-directory: hf-dataset
+        run: |
+          # 'wip' always contains main + partial results, as it is
+          # created from main by the failure step below and deleted on success.
+          if git ls-remote --exit-code --heads origin wip; then
+            git fetch origin wip
+            # --no-overlay: also remove files deleted in wip (e.g. state files
+            # of already collected batches)
+            git checkout --no-overlay FETCH_HEAD -- ${{ env.VERSION_PATH }}
+            echo "Restored partial results from 'wip' branch"
+          fi
+
       - name: Install additional dependencies
         run: |
           pip install datasets huggingface_hub
 
       - name: Run model comparison
+        id: comparison
         working-directory: hf-dataset
+        # stop before the 6h job limit, so that partial results can still be saved
+        timeout-minutes: 330
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        # --max-wait applies to generation and to annotation, each: together
+        # they stay below the step timeout
         run: |
+          set +e
           ff-model-comparison \
             --prompts-file ${{ env.VERSION_PATH }}/config/prompts.json \
             --models ${{ env.MODELS }} \
             --reference-models ${{ env.REFERENCE_MODELS }} \
-            --output-path ${{ env.VERSION_PATH }}
+            --output-path ${{ env.VERSION_PATH }} \
+            --deadline 1500 \
+            --max-wait 150 \
+            --annotator-model ${{ env.ANNOTATOR_MODEL }} \
+            --reasoning-effort ${{ env.REASONING_EFFORT }} \
+            --prompt-version ${{ env.PROMPT_VERSION }} \
+            --position-debias
+          code=$?
+          # 3: calls are still in batches (collected by the follow-up run)
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
+
+      - name: Check for pending batches
+        id: pending
+        # The comparison exits with code 3 (and so counts as failed) while
+        # calls are still in batches. Only then a follow-up run is triggered:
+        # not for other failures, which a later run would not fix by itself.
+        if: always() && steps.comparison.outputs.exit_code == '3'
+        run: |
+          echo "pending_batches=true" >> "$GITHUB_OUTPUT"
 
       - name: "Clean-up (tmp files)"
         working-directory: hf-dataset
@@ -83,14 +202,22 @@ jobs:
             git commit -m "GH Action: Update data" -m "$(date '+%Y-%m-%d %H:%M:%S'), $JOB_URL"
             git push origin main
           fi
+          # partial results (if any) are now included in main
+          if git ls-remote --exit-code --heads origin wip; then
+            git push origin --delete wip
+          fi
 
-      - name: Commit and push backup results (failure)
-        if: failure() || cancelled()
+      - name: Commit and push partial results to 'wip' branch (failure)
+        # only if comparison started, otherwise old wip would be overwritten
+        # without its partial results having been restored
+        if: (failure() || cancelled()) && steps.comparison.outcome != 'skipped'
         working-directory: hf-dataset
         run: |
+          JOB_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           git add .
-          git commit -m "GH Action: Update data (failure)" -m "$(date '+%Y-%m-%d %H:%M:%S'), $JOB_URL"
-          git push origin HEAD:backup-$(date '+%Y-%m-%d-%H-%M-%S')
+          git commit -m "GH Action: Update data (failure)" -m "$(date '+%Y-%m-%d %H:%M:%S'), $JOB_URL" || echo "No changes to commit"
+          # force: new wip is based on latest main and contains all of old wip (restored above)
+          git push --force origin HEAD:wip
 
       - name: Cleanup credentials
         if: always()
@@ -100,3 +227,26 @@ jobs:
           git config --global --unset credential.helper || true
           # Clear any cached credentials
           git credential-cache exit 2>/dev/null || true
+
+  # If batches are still pending, trigger another run once they are
+  # (almost) certainly done (OpenRouter batches finish within 24h).
+  follow-up-run:
+    needs: update-hf-model-comparison-data
+    # (always: also after a run that ended with batches pending, which counts
+    # as failed and saves its partial results to 'wip')
+    if: always() && needs.update-hf-model-comparison-data.outputs.pending_batches == 'true'
+    runs-on: ubuntu-latest
+    # Delay via environment wait timer (no runner minutes used while waiting).
+    # One-time setup: Settings > Environments > 'annotation-batch-follow-up' >
+    # Wait timer: 1380 minutes (23h). Without it, this triggers immediately.
+    environment: annotation-batch-follow-up
+    permissions:
+      actions: write
+    steps:
+      - name: Trigger follow-up run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run update-model-comparison.yml \
+            --repo ${{ github.repository }} \
+            --ref ${{ github.ref_name }}

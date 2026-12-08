@@ -26,7 +26,6 @@ from feedback_forensics.app.metrics import get_default_avail_metrics
 import feedback_forensics.app.callbacks
 from loguru import logger
 
-
 # Gradio v5 -> v6 introduced two breaking changes that affect this module:
 #   1. gr.Textbox: `show_copy_button=True` was replaced by `buttons=["copy"]`.
 #   2. gr.Blocks: `theme=` / `css=` are no longer accepted at construction time
@@ -39,9 +38,7 @@ _IS_GRADIO_V6_PLUS = _GRADIO_MAJOR >= 6
 _TEXTBOX_COPY_KWARGS = (
     {"buttons": ["copy"]} if _IS_GRADIO_V6_PLUS else {"show_copy_button": True}
 )
-_BLOCKS_THEME_KWARGS = (
-    {} if _IS_GRADIO_V6_PLUS else {"theme": THEME, "css": CUSTOM_CSS}
-)
+_BLOCKS_THEME_KWARGS = {} if _IS_GRADIO_V6_PLUS else {"theme": THEME, "css": CUSTOM_CSS}
 
 
 def _add_title_row(title: str):
@@ -52,6 +49,20 @@ def _add_title_row(title: str):
     """
     with gr.Row(elem_classes="title-row"):
         gr.Markdown(f"## {title}")
+
+
+def _create_classic_notice():
+    """Add a notice that a newer version of the app is available."""
+    link_style = "color: var(--body-text-color); text-decoration: underline;"
+    gr.HTML(
+        '<div style="border-left: 4px solid var(--border-color-primary); background-color: var(--block-background-fill); padding: 10px 14px; font-size: 1.1em; line-height: 1.6;">'
+        '<button onclick="this.parentElement.style.display=\'none\'" title="Dismiss" aria-label="Dismiss notice" style="float: right; cursor: pointer; opacity: 0.6; font-size: 1.2em; line-height: 1; padding: 2px 6px;">×</button>'
+        f'<b>A newer version of this app is at <a href="https://feedbackforensics.com" style="{link_style}">feedbackforensics.com</a>.</b> '
+        "This is the classic app, now in maintenance mode (bug fixes, no new features). "
+        f'See the <a href="https://github.com/rdnfn/feedback-forensics#recommended-usage" style="{link_style}">README</a> for how we recommend using Feedback Forensics.'
+        "</div>",
+        padding=False,
+    )
 
 
 def _create_header():
@@ -483,6 +494,7 @@ def generate():
         state = _initialize_state(state)
 
         # _force_dark_theme(demo)
+        _create_classic_notice()
         _create_header()
         _create_getting_started_section()
         _create_configuration_panel(inp, state)

@@ -1,0 +1,56 @@
+# Notes for developers and coding agents
+
+## Website
+
+The public website, https://feedbackforensics.com, is a static site on GitHub Pages, served from the repository
+[rdnfn/ff-website](https://github.com/rdnfn/ff-website). That repository holds only built files. Everything
+needed to build them is in `scripts/website/` of this repository, except the dataset.
+
+| Path | What it is | In git |
+| --- | --- | --- |
+| `scripts/website/page.html` | The site: markup, styles and script in one file | yes |
+| `scripts/website/config.json` | Model names, families, release dates, logos, trait categories and annotator agreement | yes |
+| `scripts/website/copy.json` | Text edits applied on top of `page.html` | yes |
+| `scripts/website/build_data.py` | Writes the data files from the dataset's annotations | yes |
+| `scripts/website/build_agreement.py` | Writes the annotator agreement into `config.json` from the dataset's agreement check | yes |
+| `src/feedback_forensics/annotation/prompts/traits_v2.json` | The traits and their sources | yes |
+| `scripts/website/build_site.py` | Builds the static site from the files above | yes |
+| `scripts/website/data.js`, `data_v1.js`, `examples/`, `responses/` | Data files written by `build_data.py` | ignored |
+| `forensics-data/` | The dataset ([rdnfn/ff-model-personality](https://huggingface.co/datasets/rdnfn/ff-model-personality) on Hugging Face) | ignored |
+| `website/` | Checkout of `rdnfn/ff-website`; the build writes into it | ignored, its own repository |
+
+Set up once:
+
+    gh repo clone rdnfn/ff-website website
+    pip install -e ".[dev,website]" && playwright install chromium
+
+Download the dataset (about 1.3 GB: the annotations, prompts and agreement check of `data/v4`, and the annotations
+of `data/v2` for the page on the paper's v1 traits):
+
+    hf download rdnfn/ff-model-personality --repo-type dataset --local-dir forensics-data/ff-model-personality \
+        --include "data/v4/annotations/*" --include "data/v4/config/*" --include "data/v4/auxiliary/*" \
+        --include "data/v2/annotations/*"
+
+Build and publish:
+
+    python scripts/website/build_agreement.py forensics-data/ff-model-personality/data/v4/auxiliary/annotator_agreement_ap.json
+    python scripts/website/build_data.py forensics-data/ff-model-personality/data/v4/annotations
+    python scripts/website/build_data.py --v1 forensics-data/ff-model-personality/data/v2/annotations   # data_v1.js: the paper's v1 traits
+    python scripts/website/build_site.py
+    git -C website add -A && git -C website commit -m "Rebuild" && git -C website push
+
+The first three commands write the agreement figures into `config.json` and the data files; they are only needed
+again when the dataset or `config.json` changed. No script calls a language model.
+
+How the build works:
+
+- `page.html` is one script that draws every page. On its own it runs as a single page with the route in the
+  hash (`#model=claude-opus-5`). The build sets `FF_BASE`, which switches the same script to real addresses
+  (`/models/claude-opus-5/`).
+- The build opens every page once in a headless browser and writes what the script drew into
+  `<page>/index.html`, together with the page's title, description and canonical link. Search engines and
+  agents that run no JavaScript get the full text; in a browser the script takes over.
+- Next to each page it writes `index.md` (the page as Markdown, for language models) and `og.png` (the image shown
+  when a link is shared; its font is fetched from Google Fonts, the only network access of the build).
+- It also writes `sitemap.xml`, `robots.txt`, `CNAME`, `404.html`, `llms.txt` and the data as files under `data/`.
+- Never edit files in `website/` by hand: the next build overwrites them. Change `page.html` or the build script.

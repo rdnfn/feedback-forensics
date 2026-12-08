@@ -1,11 +1,11 @@
 <p align="center">
-  <a href="https://app.feedbackforensics.com/">
+  <a href="https://feedbackforensics.com/">
   <img src="src/feedback_forensics/assets/feedback_forensics_logo.png" alt="Feebdack Forensics Logo" width="330px"></a>
   <br>
-  <a href="https://app.feedbackforensics.com/">
+  <a href="https://feedbackforensics.com/">
   <img src="docs/img/demo_v4.gif" alt="" width="650px"></a>
   <br>
-  <a href="https://app.feedbackforensics.com/">
+  <a href="https://feedbackforensics.com/">
   <img src="docs/img/button_demo_v2.png" alt="Run demo" width="170px"></a>
   <br>
   <a href="https://pypi.org/project/feedback-forensics/">
@@ -21,26 +21,34 @@
 > **Update:** [Paper](https://arxiv.org/abs/2509.26305) accepted at NeurIPS 2026 E&D. We will be presenting this work at NeurIPS Paris on [Fri, 11 Dec 2026](https://neurips.cc/virtual/2026/loc/paris/139671), come by!
 
 
-**Feedback Forensics is an open-source toolkit to measure AI personality changes**. Beyond raw capabilities, *model personality traits*, such as tone and sycophancy, also matter to users. Feedback Forensics can help you track *(1) personality changes encouraged by your human (or AI) feedback datasets* ([tutorial](https://docs.feedbackforensics.com/en/latest/guide/feedback.html)), and *(2) personality traits exhibited by your AI models* ([tutorial](https://docs.feedbackforensics.com/en/latest/guide/models.html)). Feedback Forensics includes a *Python API*, an *annotation CLI*, and a *[Gradio](https://www.gradio.app/) visualisation app*. We also provide a corresponding [online platform](https://app.feedbackforensics.com) tracking personality traits in popular models and datasets.
+**Feedback Forensics is an open-source toolkit to measure AI personality changes**. Beyond raw capabilities, *model personality traits*, such as tone and sycophancy, also matter to users. Feedback Forensics can help you track *(1) personality changes encouraged by your human (or AI) feedback datasets* ([tutorial](https://docs.feedbackforensics.com/en/latest/guide/feedback.html)), and *(2) personality traits exhibited by your AI models* ([tutorial](https://docs.feedbackforensics.com/en/latest/guide/models.html)). Feedback Forensics includes a *Python API*, an *annotation CLI*, and a *[Gradio](https://www.gradio.app/) visualisation app*. We also provide a corresponding online platform at [feedbackforensics.com](https://feedbackforensics.com) tracking personality traits in popular models and datasets.
 
 
 | *Use-case 1:*<br>Finding personality changes encouraged by feedback data| *Use-case 2:*<br>Measuring personality changes across models|
 |:---:|:---:|
 |*What personality traits is Chatbot Arena encouraging?*|*What personality traits changed between Llama 3 and Llama 4?*|
 |<img src="docs/img/example_feedback_v1.png" alt="example_feedback" width="350px">|<img src="docs/img/example_models_v1.png" alt="example_models" width="350px">|
-<a href="https://app.feedbackforensics.com?data=chatbot_arena"><img src="docs/img/button_demo_v2.png" alt="Run demo" width="110px"></a>  <a href="https://docs.feedbackforensics.com/en/latest/guide/feedback.html"><img src="docs/img/button_tutorial.png" alt="Open tutorial" width="110px"></a>|<a href="https://app.feedbackforensics.com/?data=model_comparison&ann_cols=model_metallamallama370binstruct,model_metallamallama4maverick"><img src="docs/img/button_demo_v2.png" alt="Run demo" width="110px"></a>  <a href="https://docs.feedbackforensics.com/en/latest/guide/models.html"><img src="docs/img/button_tutorial.png" alt="Open tutorial" width="110px"></a>|
+<a href="https://classic.feedbackforensics.com/?data=chatbot_arena"><img src="docs/img/button_demo_v2.png" alt="Run demo" width="110px"></a>  <a href="https://docs.feedbackforensics.com/en/latest/guide/feedback.html"><img src="docs/img/button_tutorial.png" alt="Open tutorial" width="110px"></a>|<a href="https://classic.feedbackforensics.com/?data=model_comparison&ann_cols=model_metallamallama370binstruct,model_metallamallama4maverick"><img src="docs/img/button_demo_v2.png" alt="Run demo" width="110px"></a>  <a href="https://docs.feedbackforensics.com/en/latest/guide/models.html"><img src="docs/img/button_tutorial.png" alt="Open tutorial" width="110px"></a>|
 
 ## Docs 📖
 
 See https://docs.feedbackforensics.com/
 
-## Online usage 🌍
+## Recommended usage
 
-See our [online platform](https://app.feedbackforensics.com) to track personality traits in popular models and datasets. No local installation required.
+**To view results**, use [feedbackforensics.com](https://feedbackforensics.com). It tracks personality traits in popular models and datasets; no installation required.
+
+**To analyse your own datasets and models**, install Feedback Forensics locally (see below). The annotation CLI and Python API are the current, maintained way to annotate data and compute metrics.
+
+**Custom analyses with a coding agent (experimental).** To go beyond the standard results, clone this repository and point a coding agent (e.g. Claude Code) at the scripts that build our website in [`scripts/website/`](scripts/website/) (described in [AGENTS.md](AGENTS.md)) as a starting point. Then give it specific instructions for the type of analysis you want to run, for example:
+
+> Use `scripts/website/` as a starting point. Annotate my responses in `my_data.json` with the v2 traits and build a page comparing my two models on the traits about tone.
+
+**Classic app.** The original Gradio visualisation app is now the classic app, in maintenance mode (bug fixes, no new features). It remains available online at [classic.feedbackforensics.com](https://classic.feedbackforensics.com) and locally as described below.
 
 ## Local usage 🌓
 
-To track personality traits in your own datasets and models, install Feedback Forensics locally.
+To track personality traits in your own datasets and models, install Feedback Forensics locally. The app started below is the classic Gradio app.
 
 ### Installation
 
@@ -72,7 +80,7 @@ Feedback Forensics can also be used to interpret annotator data within Python. B
 ```python
 import feedback_forensics as ff
 
-# load dataset from AnnotatedPairs json file produced by ICAI package
+# load dataset from AnnotatedPairs json file (e.g. produced by ff-annotate)
 dataset = ff.DatasetHandler()
 dataset.add_data_from_path("data/output/example/annotated_pairs.json")
 

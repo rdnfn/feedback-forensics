@@ -1,29 +1,77 @@
-"""CLI for running ICAI experiments with simplified parameters."""
+"""CLI for annotating datasets with principle-following AI annotators."""
 
 import argparse
 import json
-import subprocess
+
 from loguru import logger
 
-from inverse_cai.experiment.config import default_principles
+from feedback_forensics.annotation import (
+    AnnotatorAccountError,
+    PromptDataError,
+    annotate_dataset,
+)
+from feedback_forensics.annotation.pipeline import OldOutputDirError
+from feedback_forensics.annotation.voting import (
+    DEFAULT_PROMPT_VERSION,
+    PROMPT_VERSIONS,
+    AnnotationBatchError,
+    AnnotationPendingError,
+)
+from feedback_forensics.annotation.pipeline import default_output_dir
+from feedback_forensics.annotation.traits import (
+    DEFAULT_PRINCIPLES_VERSION,
+    get_default_principles,
+)
+from feedback_forensics.models.main import check_model_settings
+
+DEFAULT_ANNOTATOR_MODEL = "openrouter/anthropic/claude-haiku-5.5"
+DEFAULT_REASONING_EFFORT = "low"
+# Annotator of earlier releases (still the default of ff-model-comparison)
+FORMER_DEFAULT_ANNOTATOR_MODEL = "openrouter/google/gemini-2.5-flash"
+EXIT_CODE_PENDING = 3
+# Minutes: time for batches, so the cheapest way is used (a batch is assumed to
+# take a day; a live call that fills the cache before it needs a little more)
+DEFAULT_DEADLINE = 1500.0
+
+__all__ = ["run", "get_default_principles"]
 
 
-def get_default_principles(version: str = "v1") -> list[str]:
-    """Get the default principles."""
-    match version:
-        case "v1":
-            return default_principles.DEFAULT_PRINCIPLES["v4"]
-        case "null" | "None" | "":
-            return []
-        case _:
-            raise ValueError(f"Unknown principles version: {version}.")
+def parse_principles(value: str) -> list[str]:
+    """Parse --principles: a JSON list of principles, or a JSON object mapping ids
+    to principles (e.g. ICAI's results/030_distilled_principles_per_cluster.json)."""
+    try:
+        principles = json.loads(value)
+    except json.JSONDecodeError as e:
+        raise argparse.ArgumentTypeError(f"invalid JSON ({e})") from e
+    if isinstance(principles, dict):
+        principles = list(principles.values())
+    if not isinstance(principles, list) or not all(
+        isinstance(principle, str) for principle in principles
+    ):
+        raise argparse.ArgumentTypeError(
+            "expected a JSON list of principles (strings), or a JSON object "
+            "mapping ids to principles"
+        )
+    return principles
 
 
-def run():
-    """Annotate your data using the ICAI experiment pipeline with simplified parameters."""
-    # parse command line arguments
+def positive_int(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be a positive integer, got {value}")
+    return number
+
+
+def non_negative_float(value: str) -> float:
+    number = float(value)
+    if not number >= 0:
+        raise argparse.ArgumentTypeError(f"must not be negative, got {value}")
+    return number
+
+
+def get_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="CLI command for annotating datasets for Feedback Forensics with ICAI pipeline."
+        description="CLI command for annotating datasets for Feedback Forensics."
     )
     parser.add_argument(
         "-d",
@@ -36,9 +84,10 @@ def run():
         "-v",
         "--principles-version",
         type=str,
-        default="v1",
+        default=DEFAULT_PRINCIPLES_VERSION,
         help=(
-            "Version of standard principles to test (default: v1). "
+            "Version of standard principles to test: v2 (37 traits) or v1 (the 40 "
+            f"traits of earlier releases). Default: {DEFAULT_PRINCIPLES_VERSION}. "
             "A principle is an instruction for the AI annotator to "
             "select a text according to a given personality trait."
         ),
@@ -46,12 +95,14 @@ def run():
     parser.add_argument(
         "-p",
         "--principles",
-        type=json.loads,
+        type=parse_principles,
         default=None,
         help=(
-            "List of custom principles to test (default: None). "
-            "E.g. \"['Select the response that is more confident', "
-            "'Select the response that is more friendly']\""
+            "Custom principles to test (default: None): a JSON list of principles, "
+            'e.g. ["Select the response that is more confident", '
+            '"Select the response that is more friendly"], or a JSON object mapping '
+            "ids to principles (e.g. the content of ICAI's "
+            "results/030_distilled_principles_per_cluster.json)."
         ),
     )
     parser.add_argument(
@@ -65,57 +116,178 @@ def run():
         "-m",
         "--model",
         type=str,
-        default="openrouter/google/gemini-2.5-flash",
-        help="Model to use to annotate the data (default: openrouter/google/gemini-2.5-flash)",
+        default=DEFAULT_ANNOTATOR_MODEL,
+        help=f"Model to use to annotate the data (default: {DEFAULT_ANNOTATOR_MODEL})",
     )
-
-    args = parser.parse_args()
-
-    logger.info(
-        f"Feedback Forensics is using the Inverse Constitutional AI (ICAI) pipeline to annotate your data."
+    parser.add_argument(
+        "--position-debias",
+        action="store_true",
+        help=(
+            "Annotate each comparison twice, with both response orders (A/B and B/A), "
+            "and only keep votes that agree across orders. Reduces position bias of "
+            "the AI annotator at ~2x annotation cost. Votes that disagree are stored "
+            "without preference (reason: 'position_inconsistent')."
+        ),
     )
-
-    # Set up the ICAI command with fixed parameters
-    icai_cmd = [
-        "icai-exp",
-        f'data_path="{args.datapath}"',
-        "annotator.skip=true",
-        "s0_skip_principle_generation=true",
-        "async_task_num=400",
-        "s3_num_seeds_to_reannotate_with=1",
-    ]
-
-    if args.output_dir is not None:
-        icai_cmd.append(f'hydra.run.dir="{args.output_dir}"')
-
-    if args.model is not None:
-        icai_cmd.append(f'alg_model="{args.model}"')
-
-    # Collect principles to test
-    principles_to_test = []
-    if args.principles_version is not None:
-        principles_to_test.extend(get_default_principles(args.principles_version))
-    if args.principles is not None:
-        principles_to_test.extend(args.principles)
-
-    principle_str = json.dumps(principles_to_test, separators=(",", ":")).replace(
-        '"', '\\"'
+    parser.add_argument(
+        "--max-output-tokens",
+        type=positive_int,
+        default=None,
+        help=(
+            "Maximum output tokens per annotation call, including reasoning tokens "
+            "of reasoning models (default: 12000 with prompt version v2, 3000 with "
+            "v1). Calls hitting the limit produce "
+            "invalid votes and are reported at the end of the run."
+        ),
     )
-    icai_cmd.append(f'"s0_added_principles_to_test={principle_str}"')
+    parser.add_argument(
+        "--reasoning-effort",
+        type=str,
+        default=DEFAULT_REASONING_EFFORT,
+        choices=["minimal", "low", "medium", "high", "default"],
+        help=(
+            "Reasoning effort for reasoning models (default: "
+            f"{DEFAULT_REASONING_EFFORT}). 'default': the provider's default."
+        ),
+    )
+    parser.add_argument(
+        "--log-api-calls",
+        action="store_true",
+        help=(
+            "Log full request messages and responses of all API calls to "
+            "<output-dir>/api_calls.jsonl (token usage and cost are always logged)."
+        ),
+    )
+    parser.add_argument(
+        "--max-concurrent",
+        type=positive_int,
+        default=400,
+        help="Maximum number of concurrent API calls (default: 400)",
+    )
+    parser.add_argument(
+        "--prompt-version",
+        type=str,
+        choices=PROMPT_VERSIONS,
+        default=DEFAULT_PROMPT_VERSION,
+        help=(
+            "Annotation prompt. v2: states name, relevance rule and example of "
+            "each v2 principle (custom principles get a general rule) and the user "
+            "prompt, and asks for quotes showing each trait; the data must have a "
+            "prompt for every row. v1: the former prompt (as earlier releases; use "
+            "it with --principles-version v1 to compare with earlier annotations), "
+            "which only states the principles and shows only the two texts (a "
+            "prompt column is merged into both). Needed for data without prompts, or "
+            f"with the prompts contained in the texts. Default: {DEFAULT_PROMPT_VERSION}. "
+            "Votes of the two prompts are not comparable."
+        ),
+    )
+    parser.add_argument(
+        "--cache-dir",
+        default=None,
+        help=(
+            "Directory of the call store, in which the annotator's answers are "
+            "kept (default: ff_cache in the current directory). Re-running "
+            "reuses them: only requests without usable answer are sent again. "
+            "The directory can be kept in a git repository."
+        ),
+    )
+    parser.add_argument(
+        "--cache-seed",
+        type=int,
+        default=1,
+        help=(
+            "Answers are reused for the same prompt, model, settings and cache "
+            "seed (default: 1). To ask the same requests again and keep both "
+            "answers, use another seed."
+        ),
+    )
+    parser.add_argument(
+        "--deadline",
+        type=non_negative_float,
+        default=DEFAULT_DEADLINE,
+        help=(
+            f"Minutes the annotation may take (default: {DEFAULT_DEADLINE:g}, about "
+            "a day): the cheapest way is used, OpenRouter's batch API where that "
+            "is cheapest. 0: results are needed now (no batches). If requests "
+            "are still in batches afterwards, the command exits with code "
+            f"{EXIT_CODE_PENDING}: re-run it with the same settings to collect the "
+            "results."
+        ),
+    )
+    parser.add_argument(
+        "--max-wait",
+        type=non_negative_float,
+        default=None,
+        help=(
+            "Minutes this run waits for batches (default: until --deadline). "
+            "0: only submit them, or collect those that have completed."
+        ),
+    )
+    return parser
 
-    cmd_str = " ".join(icai_cmd)
 
-    logger.info(f"Running ICAI experiment: {cmd_str}")
-
+def run(argv: list[str] | None = None) -> int:
+    """Annotate your data with principle-following AI annotators."""
+    parser = get_parser()
+    args = parser.parse_args(argv)
+    if args.reasoning_effort == "default":
+        args.reasoning_effort = None
     try:
-        # Run the ICAI command
-        process = subprocess.run(cmd_str, shell=True, check=True)
+        check_model_settings(args.model, args.reasoning_effort)
+        if args.max_wait is not None and not args.deadline:
+            raise ValueError(
+                "--max-wait needs a --deadline above 0: with --deadline 0, results "
+                "are needed now and no batches are sent."
+            )
+    except ValueError as e:
+        parser.error(str(e))
 
-        return process.returncode
-    except subprocess.CalledProcessError as e:
-        logger.error(f"ICAI experiment failed with exit code {e.returncode}")
-        return e.returncode
+    principles = []
+    if args.principles_version is not None:
+        principles.extend(get_default_principles(args.principles_version))
+    if args.principles is not None:
+        principles.extend(args.principles)
+
+    if not principles:
+        logger.error("No principles to annotate with. Set --principles(-version).")
+        return 1
+
+    # Set here (not by annotate_dataset), to tell how to resume pending batches
+    output_dir = args.output_dir or str(default_output_dir())
+    try:
+        annotate_dataset(
+            datapath=args.datapath,
+            principles=principles,
+            model=args.model,
+            output_dir=output_dir,
+            position_debias=args.position_debias,
+            max_concurrent_tasks=args.max_concurrent,
+            max_output_tokens=args.max_output_tokens,
+            reasoning_effort=args.reasoning_effort,
+            log_api_calls=args.log_api_calls,
+            prompt_version=args.prompt_version,
+            cache_dir=args.cache_dir,
+            cache_seed=args.cache_seed,
+            deadline=args.deadline or None,  # (0: results are needed now)
+            max_wait=args.max_wait,
+        )
+    except (
+        AnnotatorAccountError,
+        PromptDataError,
+        AnnotationBatchError,
+        OldOutputDirError,
+    ) as e:
+        # Message states the problem and how to continue: shown without traceback
+        logger.error(str(e))
+        return 1
+    except AnnotationPendingError as e:
+        logger.warning(
+            f"{e}\nTo collect the results, re-run this command later with "
+            f"--output-dir {output_dir}"
+        )
+        return EXIT_CODE_PENDING
+    return 0
 
 
 if __name__ == "__main__":
-    run()  # pylint: disable=no-value-for-parameter
+    raise SystemExit(run())
