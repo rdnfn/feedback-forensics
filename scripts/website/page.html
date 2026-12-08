@@ -1101,6 +1101,12 @@ function traitExample(m, other, t, present) {
     <div class="xrow pair" style="--n:${ms.length}">${cells}</div>
     <p class="small muted">${share} ${present ? "This is one of them." : "This is one of the answers without it, which is the typical case."} <a href="${link({ page: "time", only: m.group, split: "1", trait: t.id })}" style="color:var(--blue-ink)">See this trait over time →</a> · <a href="${link({ page: "trait", trait: t.id })}" style="color:var(--blue-ink)">Compare all models on this trait →</a></p></div>`;
 }
+// the traits of model m in the groups its page lists them in; the last, without significant differences, is folded away there
+function modelGroups(m) {
+  const all = visible().map(t => ({ t, st: standing(m, t.i, M) })).sort(order), placed = all.filter(x => x.st.best > 1 || x.st.worst < M.length);
+  return [["Clearly more than most models", "up", placed.filter(x => distinct(x.st) && x.st.net > 0)], ["Clearly less than most models", "down", placed.filter(x => distinct(x.st) && x.st.net < 0)],
+    ["In between", "", placed.filter(x => !distinct(x.st) || !x.st.net)], ["No significant difference", "", all.filter(x => !placed.includes(x))]];
+}
 function modelView(r) {
   const m = byId[r.model], N = M.length, other = r.vs !== m.id ? byId[r.vs] : null, vt = visible();
   const recent = [...M].sort((a, b) => (b.released || "").localeCompare(a.released || "") || b.version - a.version);
@@ -1131,7 +1137,7 @@ function modelView(r) {
         <i class="ci" style="left:${at(m.ci[t.i][0])};width:calc(${at(m.ci[t.i][1])} - ${at(m.ci[t.i][0])})"></i><i class="dot me" style="left:${at(m.s[t.i])}" data-tip="${esc(m.name)}  ${f2(m.s[t.i])}"></i></span>`, "", !clear)).join("");
     if (close.length) more = `<button class="more" data-vsall>${S.vsAll ? "Hide" : "Show"} the ${close.length} traits that are too close to call</button>`;
   } else {
-    const all = vt.map(t => ({ t, st: standing(m, t.i, M) })).sort(order), placed = all.filter(x => x.st.best > 1 || x.st.worst < N), rest = all.filter(x => !placed.includes(x));
+    const gs = modelGroups(m), placed = gs.slice(0, 3).flatMap(g => g[2]), rest = gs[3][2];
     title = "Where it differs from the other models";
     note = `${placed.length} of ${vt.length} traits are listed. The others show no significant difference from the other models. “Top 8%” means the model is among the 8% of models that show the trait most, even at the lowest place the data allows; the bar shows the full range of places it could hold.`;
     const one = ({ t, st }, dir, faded) => {
@@ -1140,10 +1146,7 @@ function modelView(r) {
     };
     const group = (label, dir, list, faded) => list.length ? `<h3 class="mgroup ${dir}"><i></i>${label}<span class="num">${list.length}</span></h3>` + list.map(x => one(x, dir, faded)).join("") : "";
     rows = `<div class="mrow key"><span>Trait</span><span class="paxis"><span>← least of the ${N} models</span><span>most →</span></span><span class="right">Position</span></div>`
-      + group("Clearly more than most models", "up", placed.filter(x => distinct(x.st) && x.st.net > 0))
-      + group("Clearly less than most models", "down", placed.filter(x => distinct(x.st) && x.st.net < 0))
-      + group("In between", "", placed.filter(x => !distinct(x.st) || !x.st.net))
-      + (S.vsAll ? group("No significant difference", "", rest, true) : "");
+      + gs.map(([label, dir, list], k) => k < 3 || S.vsAll ? group(label, dir, list, k === 3) : "").join("");
     if (rest.length) more = `<button class="more" data-vsall>${S.vsAll ? "Hide" : "Show"} the ${rest.length} traits without significant differences</button>`;
   }
   return `<div class="mtop mnarrow"><div><p class="crumb"><a href="#page=models" data-back>← Models overview</a></p><h1>Model inspector</h1></div>
@@ -1711,13 +1714,16 @@ function traitsView() {
     ${hidden ? `<p class="small muted">${hidden} low-agreement traits are hidden. Show them from the settings cog.</p>` : ""}`;
 }
 // one trait: what it is, and how every model ranks on it
+// the rule's first sentence is the core; further sentences (what does not count, how to compare) follow as a list
+function ruleSentences(t) {
+  const sents = []; let d = 0, cur = ""; const x = t.rule || "";
+  for (let i = 0; i < x.length; i++) { const ch = x[i]; if (ch === "(") d++; if (ch === ")") d = Math.max(0, d - 1); cur += ch;
+    if (ch === "." && !d && x[i + 1] === " " && /[A-Z"“]/.test(x[i + 2] || "")) { sents.push(cur); cur = ""; i++; } }
+  if (cur.trim()) sents.push(cur);
+  return sents;
+}
 function traitView(r) {
-  const t = T.find(x => x.id === r.trait);
-  // the rule's first sentence is the core; further sentences (what does not count, how to compare) follow as a list
-  const sents = []; { let d = 0, cur = ""; const x = t.rule || "";
-    for (let i = 0; i < x.length; i++) { const ch = x[i]; if (ch === "(") d++; if (ch === ")") d = Math.max(0, d - 1); cur += ch;
-      if (ch === "." && !d && x[i + 1] === " " && /[A-Z"“]/.test(x[i + 2] || "")) { sents.push(cur); cur = ""; i++; } }
-    if (cur.trim()) sents.push(cur); }
+  const t = T.find(x => x.id === r.trait), sents = ruleSentences(t);
   const defn = `<p class="tinst">Select the response that <b>${esc(t.does)}</b>.</p>
       <dl class="adl" style="--hl:var(--${catHue(t)})">
         <dt>Relevant if</dt><dd>either response ${esc((sents[0] || "").replace(/\.$/, ""))}.${sents.length > 1 ? `<ul class="tmore">${sents.slice(1).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</dd>
@@ -2052,9 +2058,9 @@ document.addEventListener("click", e => {
 function pageMeta(page, r) {
   const site = "Feedback Forensics", n = M.filter(m => !m.ref).length;
   if (page === "model") {
-    const m = byId[r.model], top = visible().filter(t => m.sig[t.i]).sort((a, b) => Math.abs(m.s[b.i]) - Math.abs(m.s[a.i])).slice(0, 4);
+    const m = byId[r.model], top = m.card.traits.map(x => (x.more ? "more " : "less ") + T[x.i].name.toLowerCase());  // the traits of its card on the overview
     return [`${m.name} personality: style, tone and character · ${site}`, m.ref ? `${m.name} is the reference model that ${n} other AI models are compared with on ${T.length} personality traits.`
-      : `How ${m.name}${m.lab ? " (" + m.lab + ")" : ""} differs from ${REF} on ${T.length} personality traits${top.length ? ": " + top.map(t => (m.s[t.i] > 0 ? "more " : "less ") + t.name.toLowerCase()).join(", ") : ""}. With example answers.`];
+      : `${m.name}${m.lab ? " (" + m.lab + ")" : ""} compared with ${M.length - 1} other AI models on ${T.length} personality traits${top.length ? ": it stands out for " + top.join(", ").replace(/, ([^,]*)$/, " and $1") : ""}. With example answers.`];
   }
   if (page === "trait" && r.set !== "v1") { const t = T.find(x => x.id === r.trait); return [`${t.name}: which AI models show it most · ${site}`, `${t.name} (the answer ${t.does}): which of ${n} AI models show this trait most and least, with example answers.`]; }
   return ({
@@ -2067,9 +2073,169 @@ function pageMeta(page, r) {
     feedback: [`Human preference · ${site}`, `Which personality traits human feedback datasets encourage in AI models.`],
   })[page] || [`${site}: the style, tone and character of AI models`, `Feedback Forensics measures the personality of AI models: how ${n} models differ in style, tone and character, on ${T.length} traits.`];
 }
+// BUILD ONLY: from here to END BUILD ONLY is used by build_site.py while it draws the pages, and left out of the published script
+// the link-preview image of the current page and its alt text; build_site.py lays it out at 1200x630 and saves it
+if (BASE) window.FF_CARD = () => {
+  const r = route(), n = M.filter(m => !m.ref).length, N = M.length, lc = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+  const facet = (s, k) => `<b class="ogf" style="--c:var(--f${k});--t:var(--f${k}-bg)">${s}</b>`;
+  const tagline = `The ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`;
+  const card = (kicker, title, body, sub = "", foot = tagline) => `<div class="ogtop">${$(".brand .logo").outerHTML}<span class="wordmark"><b>Feedback</b><b>Forensics</b></span><span class="ptype">${kicker}</span></div>
+    <div class="ogbody">${sub}<h1>${title}</h1>${body}</div><div class="ogfoot"><span>${foot}</span><span class="ogurl">feedbackforensics.com</span></div>`;
+  const line = s => `<p class="ogline">${s}</p>`;
+  if (r.model) {
+    const m = byId[r.model], ts = m.card.traits, rank = x => rankPct(x.best, x.worst, N, x.more ? "up" : "down");
+    const rows = ts.map(x => `<li><span class="pdir ${x.more ? "up" : "down"}">${x.more ? "more" : "less"}</span><span class="pname">${esc(T[x.i].name)}</span>
+      <span class="ppos ${x.more ? "up" : "down"}"><i style="left:${(N - x.worst) / N * 100}%;width:${(x.worst - x.best + 1) / N * 100}%"></i></span><span class="prank num">${rank(x)}</span></li>`).join("");
+    const sub = `<div class="phead"><span class="pwho">${logo(m)}<span class="ptype">${esc(m.lab || m.groupName)}</span></span><span class="pdate">${m.released ? fmtDate(m.released) : ""}</span></div>`;
+    return { html: card("Model personality", esc(m.name), m.ref ? line(`The reference model: ${n} AI models are measured against its answers on ${T.length} traits`)
+        : ts.length ? `<p class="plabel">Stands out among ${N} models for</p><ul class="ogstats">${rows}</ul>` : line("No trait clearly apart from the other models."), sub),
+      alt: `${m.name}${m.lab ? " (" + m.lab + ")" : ""} on Feedback Forensics` + (ts.length && !m.ref ? ": stands out for " + ts.map(x => `${x.more ? "more" : "less"} ${lc(T[x.i].name)} (${rank(x)})`).join(", ") : "") };
+  }
+  if (r.page === "trait") {
+    const t = T.find(x => x.id === r.trait), ranked = [...M].sort((a, b) => b.s[t.i] - a.s[t.i]);
+    const col = (label, dir, ms) => `<div class="ogcol ${dir}"><p class="plabel">${label}</p>${ms.map(m => `<div class="ogrow"><span class="rank num">${rankText(standing(m, t.i, M))}</span><span class="rname">${logo(m)}<b>${esc(m.name)}</b></span></div>`).join("")}</div>`;
+    const most = ranked.slice(0, 3), least = ranked.slice(-3).reverse();
+    return { html: card("Personality trait", esc(t.name), `${line("The answer " + esc(t.does))}<div class="ogcols">${col("Shows it most", "up", most)}${col("Shows it least", "down", least)}</div>`,
+        `<div class="phead"><span class="ptype">${esc(t.category)}</span>${t.low ? '<span class="low">low agreement</span>' : ""}</div>`),
+      alt: `${t.name}: shown most by ${most.map(m => m.name).join(", ")}; least by ${least.map(m => m.name).join(", ")}` };
+  }
+  if (r.page === "weirdness") {
+    const { of, years } = weirdYears(), y = years[0], top = weirdness(of(y), visible()).slice(0, 3);
+    return { html: card("Weirdness ranking", `Weirdest models of ${y}`, `${line("Whose personality traits sit furthest from other models released the same year")}<ul class="ogstats ogweird">${top.map((x, k) =>
+        `<li><span class="i num p${k + 1}">${k + 1}</span><span class="rname">${logo(x.m)}<b>${esc(x.m.name)}</b></span><span class="ppos"><i style="left:0;width:${x.score / Math.max(.5, top[0].score) * 100}%"></i></span><span class="prank num">${pct(x.score)}</span></li>`).join("")}</ul>`),
+      alt: `Weirdest AI models of ${y}: ${top.map((x, k) => `${k + 1}. ${x.m.name} (weirdness ${pct(x.score)})`).join(", ")}` };
+  }
+  const labs = [...new Map(M.filter(m => D.logos[m.provider]).map(m => [D.logos[m.provider][0], m])).values()].map(logo).join("");
+  const flow = who => `<div class="ogflow"><span class="box prompt">Same prompt</span>→<span class="box resp">Model’s answer and ${REF}’s</span>→<span class="box ann">${who}: ${T.length} traits</span></div>`;
+  const page = ({
+    models: ["Models", `${n} AI models compared`, `Style, tone and character of each model, measured on ${T.length} traits against ${REF}`, `<div class="oglogos">${labs}</div>`],
+    time: ["Over time", "Model personalities over time", `How the style, tone and character of ${families.length} model families changed from release to release`, `<div class="oglogos">${labs}</div>`],
+    how: ["How it works", "How model personality is measured", `Every model answers the same prompts, and an AI annotator compares each answer with ${REF}’s`, flow("AI annotator")],
+    annotator: ["How it works", "The AI annotator", `${esc(D.annotator)} compares two answers to the same prompt on ${T.length} personality traits`, flow(esc(D.annotator))],
+    traits: ["How it works", `${T.length} personality traits`, "What Feedback Forensics measures in AI model answers", `<div class="ogchips">${D.categories.map(c => `<span class="ptype">${esc(c)}</span>`).join("")}</div>`],
+  })[r.page] || ["NeurIPS 2026", `Measure the ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`, `${n} models compared on ${T.length} personality traits`, `<div class="oglogos">${labs}</div>`, "Open-source toolkit, introduced in our NeurIPS 2026 paper"];
+  const [kicker, title, text, extra, foot] = page;
+  return { html: card(kicker, title, line(text) + (extra || ""), "", foot), alt: `Feedback Forensics: ${title.replace(/<[^>]+>/g, "")}. ${text.replace(/&amp;/g, "&")}` };
+};
 // what build_site.py needs to write the static site: the pages there are, and the data as files
 if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, endpoint: m.endpoint, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, reference: !!m.ref })),
   traits: T.map(t => ({ id: t.id, name: t.name, category: t.category, definition: t.does, low_agreement: !!t.low })), reference: REF, csv: csvFor(M) });
+// The page as Markdown, for language models: build_site.py writes it next to each page as index.md. Models, traits and the
+// lists are written from the data, with the numbers the page shows; prose (method, annotator, explanations) is converted
+// from what was drawn. Links go to the Markdown of other pages, under `root`.
+const MDSKIP = "svg,button,input,select,script,style,[aria-hidden=true],[hidden],.fnpop,.plogo,.hrail,.wzdemo,.low";
+function toMd(el, url) {
+  const wrap = (t, m) => t.trim() ? t.replace(/^(\s*)([\s\S]*?)(\s*)$/, `$1${m}$2${m}$3`) : t, code = [];
+  // a heading under an earlier heading of the same level, in an element around both, goes one level down
+  const level = h => { let l = +h.localName[1]; for (let p = h.parentElement; p && p !== el; p = p.parentElement) { const lead = p.querySelector(":scope > h1, :scope > h2, :scope > h3"); if (lead && lead !== h && lead.compareDocumentPosition(h) & 4) l = Math.max(l, +lead.localName[1] + 1); } return l; };
+  const go = n => {
+    if (n.nodeType === 3) return n.nodeValue.replace(/\s+/g, " ");
+    if (n.nodeType !== 1 || n.matches(MDSKIP)) return "";
+    const tag = n.localName, d = getComputedStyle(n).display, inner = () => [...n.childNodes].map(go).join(""), flat = () => inner().replace(/\s+/g, " ").trim();
+    if (d === "none") return "";
+    if (tag === "pre") { const fence = "`".repeat(Math.max(3, ...(n.textContent.match(/`+/g) || []).map(x => x.length + 1))); code.push(fence + "\n" + n.textContent.replace(/\n$/, "") + "\n" + fence); return `\n\n\u0000${code.length - 1}\u0000\n\n`; }
+    if (/^h\d$/.test(tag)) return `\n\n${"#".repeat(level(n))} ${flat()}\n\n`;
+    if (tag === "li") return `\n${n.parentElement.localName === "ol" ? [...n.parentElement.children].indexOf(n) + 1 + "." : "-"} ${flat()}\n`;
+    if (tag === "dt") return `\n\n**${flat()}**: `;
+    if (tag === "dd") return flat() + "\n\n";
+    // a grid of plain cells (a small table drawn with CSS): one Markdown column per grid column
+    const k = d === "grid" && tag === "div" && ![...n.children].some(c => c.querySelector("p,div,ul,ol,dl,pre,h2,h3")) ? getComputedStyle(n).gridTemplateColumns.split(" ").length : 0;
+    if (k > 1 && n.children.length > k) {
+      const cells = [...n.children].map(c => go(c).replace(/\s+/g, " ").trim().replace(/\|/g, "\\|")), rows = [];
+      for (let i = 0; i < cells.length; i += k) rows.push(cells.slice(i, i + k));
+      rows.splice(1, 0, rows[0].map(() => "---"));
+      return "\n\n" + rows.map(x => "| " + x.join(" | ") + " |").join("\n") + "\n\n";
+    }
+    let t = inner();
+    if (tag === "a" && t.trim()) t = `[${t.trim()}](${url(n.getAttribute("href"))})`;
+    else if (tag === "b" || tag === "strong") t = wrap(t, "**");
+    else if (tag === "i" || tag === "em") t = wrap(t, "*");
+    else if (tag === "code") t = "`" + n.textContent + "`";
+    return d.startsWith("inline") || d === "contents" ? t : `\n\n${t}\n\n`;
+  };
+  // tidy the spacing, then put the code blocks back in
+  return go(el).replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{3,}/g, "\n\n").trim().replace(/\u0000(\d+)\u0000/g, (_, k) => code[k]);
+}
+if (BASE) window.FF_MARKDOWN = root => {
+  const r = route(), page = r.model ? "model" : r.page || "home", [title, desc] = pageMeta(page, r), N = M.length, traits = visible();
+  const url = h => /^[a-z]+:/.test(h) ? h : (p => !p || p.endsWith("/") ? root + p + "index.md" : root + p)((h.startsWith("#") ? toUrl(h) : h).slice(BASE.length).split(/[?#]/)[0]);
+  const a = (text, hash) => `[${text}](${url(hash)})`, md = el => el ? toMd(el, url) : "";
+  const table = (head, rows) => [head, head.map(() => "---"), ...rows].map(x => "| " + x.join(" | ") + " |").join("\n");
+  const tname = t => a(t.name, link({ page: "trait", trait: t.id })), mname = m => a(m.name, link({ model: m.id }));
+  const strength = (m, i) => f2(m.s[i]) + (m.sig[i] || m.ref ? "" : " (n.s.)"), ci = (m, i) => `${f2(m.ci[i][0])} to ${f2(m.ci[i][1])}`;
+  const NS = `n.s. = not significantly different from ${REF}`;
+  const stands = m => m.card.traits.map(x => `${x.more ? "more" : "less"} ${tname(T[x.i])} (${rankPct(x.best, x.worst, N, x.more ? "up" : "down")})`).join(", ") || "no trait clearly apart from the other models";
+  const recent = [...M].sort((x, y) => (y.released || "").localeCompare(x.released || "") || y.version - x.version);
+  const recentList = ms => ms.map(m => `- ${mname(m)} (${[m.lab || m.groupName, m.released && fmtDate(m.released)].filter(Boolean).join(", ")}): stands out for ${stands(m)}`).join("\n");
+  const wzTable = (rows, limit) => table(["Place", "Model", "Weirdness", "Furthest from the other models on"], (limit && rows.length > 2 * limit ? [...rows.slice(0, limit), null, ...rows.slice(-limit)] : rows)
+    .map(x => x ? [rows.indexOf(x) + 1, mname(x.m), pct(x.score), x.top.map(y => `${y.net > 0 ? "far more" : "far less"} ${y.t.name}`).join(", ") || "no trait where it clearly leaves the pack"] : ["…", `${rows.length - 2 * limit} models in between`, "", ""]));
+  const cards = () => [...document.querySelectorAll("#view .wzcard")].map(c => `- **${c.querySelector(".k").textContent.trim()}:** ${md(c.querySelector("a"))}. ${md(c.querySelector("p"))}`).join("\n");
+  const prose = () => md($("#view")).replace(/^# .*\n+/, "");  // without the page's own heading: the title above replaces it
+  let body;
+  if (page === "model") {
+    const m = byId[r.model], low = T.length - traits.length;
+    body = [[m.lab && "Lab: " + m.lab, "Family: " + m.familyName, m.released && "Released: " + m.released, "Endpoint: `" + m.endpoint + "`",
+      m.ref ? `The reference model: every other model is measured against its answers, so its strength is 0 on every trait by definition. Its ranks come from which models are reliably above or below 0.`
+        : `${m.n} prompts, each answer compared with ${REF}’s answer to the same prompt by an AI annotator (${D.annotator})`].filter(Boolean).map(x => "- " + x).join("\n"),
+      "## Where it differs from the other models",
+      `Strength: the share of prompts where the model showed the trait more than ${REF}, minus the share where ${REF} showed it more (−1 to +1, 0 = no difference; ${NS}). Rank: its place among all ${N} models (1st shows the trait most), a range where 95% intervals overlap. Position: “top 8%” means among the 8% of models that show the trait most, even at the lowest place the data allows; “bottom 8%” likewise from the other end.${low ? ` ${low} low-agreement traits are left out.` : ""}`,
+      ...modelGroups(m).filter(g => g[2].length).map(([label, dir, list]) => `### ${label} (${list.length})\n\n` + table(["Trait", "Strength", "95% interval", `Rank of ${N}`, "Position"],
+        list.map(({ t, st }) => [`${tname(t)}: ${t.does}`, strength(m, t.i), ci(m, t.i), st.best === st.worst ? ord(st.best) : `${ord(st.best)}–${ord(st.worst)}`, rankPct(st.best, st.worst, N, dir) || "–"]))),
+      `See also: ${a("all models compared", "#page=models")}, ${a("the traits", "#page=traits")}, ${a("how strength is measured", "#page=how")}, [all numbers as CSV](${root}data/model-personalities.csv).`];
+  } else if (page === "trait") {
+    const t = T.find(x => x.id === r.trait), s = ruleSentences(t);
+    body = [[`Category: ${t.category}`, `Instruction to the annotator: select the response that **${t.does}**`, `Relevant if either response ${(s[0] || "").replace(/\.$/, "")}.` + s.slice(1).map(x => "\n  - " + x).join(""),
+      t.low && `Low agreement: ${t.why}. Hidden on the site by default.`].filter(Boolean).map(x => "- " + x).join("\n"),
+      t.example && `## Example\n\nShows the trait:\n\n~~~\n${t.example.trait}\n~~~\n\nDoes not:\n\n~~~\n${t.example.not_trait}\n~~~`,
+      t.sources.length && "## References\n\n" + t.sources.map(x => `- [${x.title}](${x.url})${x.venue ? " (" + x.venue + ")" : ""}`).join("\n"),
+      "## How models rank",
+      `Each model’s answers were compared with ${REF}’s on the same prompts. Strength: the share of prompts where the model showed the trait more, minus the share where ${REF} did (−1 to +1; ${NS}). Ranks are ranges where the 95% intervals of two models overlap.`,
+      table([`Rank of ${N}`, "Model", "Strength", "95% interval"], [...M].sort((x, y) => y.s[t.i] - x.s[t.i]).map(m => [rankText(standing(m, t.i, M)) || "–", mname(m) + (m.ref ? " (reference)" : ""), strength(m, t.i), ci(m, t.i)])),
+      `See also: ${a("all traits", "#page=traits")}, ${a("how strength is measured", "#page=how")}.`];
+  } else if (page === "traits") {
+    body = [`The traits Feedback Forensics labels (v2), refined from the v1 traits used in the paper. Each trait page has the full definition and how all ${N} models rank.`,
+      ...D.categories.map(c => `## ${c}\n\n` + T.filter(t => t.category === c).map(t => `- ${tname(t)}: select the response that ${t.does}${t.low ? " (low agreement: hidden on the site by default)" : ""}`).join("\n"))];
+  } else if (page === "models") {
+    const { of, years } = weirdYears(), y = years[0];
+    body = [`## Weirdest models of ${y}`, `Which recent models have the most unusual personality? The score is the net percent of other ${y} models a model has more extreme traits than, averaged over all ${traits.length} traits.`,
+      cards(), wzTable(weirdness(of(y), traits), 3), `The full ranking: ${a("Weirdness", "#page=weirdness")}.`,
+      "## Recent models", `“Top 8%” means the model is among the 8% of models that show the trait most, even at the lowest place the data allows; “bottom 8%” likewise from the other end.`, recentList(recent.slice(0, 10)),
+      "## All models", ...labs.map(g => `### ${g.name}\n\n` + g.families.map(f => `- ${f.name}: ` + [...f.models].sort((x, y) => (y.released || "").localeCompare(x.released || "") || y.version - x.version).map(mname).join(", ")).join("\n")),
+      `See also: ${a("models over time", "#page=time")}, ${a("the traits", "#page=traits")}, [all numbers as CSV](${root}data/model-personalities.csv).`];
+  } else if (page === "weirdness") {
+    const { all, of, years } = weirdYears();
+    body = [cards(), "## How weirdness is measured", md($("#wzinfo .wzbody")),
+      `The tables below rank the models among those released in the same year, then among all models. “Furthest from the other models on” names up to three traits where the model shows the trait far more or far less than most of the others.`,
+      ...[...years, "all"].map(y => `## ${y === "all" ? `All models (${all.length})` : `${y} releases (${of(y).length})`}\n\n` + wzTable(weirdness(y === "all" ? all : of(y), traits)))];
+  } else if (page === "time") {
+    const sc = scope({ ...r, metric: "rank" }), rows = traits.map(t => {
+      const xs = sc.models.map(m => val(m, t.i, "rank"));
+      return { t, range: xs.length ? Math.max(...xs.map(x => x.v)) - Math.min(...xs.map(x => x.v)) : 0, clear: xs.length ? Math.max(...xs.map(x => x.lo)) > Math.min(...xs.map(x => x.hi)) : false };
+    }).sort((x, y) => y.clear - x.clear || y.range - x.range);
+    const short = (m, s) => cutLead(m.name, s.name);
+    body = [`Each model’s rank among all ${N} models on each trait (1 shows it most), for the models released from ${fmtDate(sc.from0 + "-01")} on, one line per model group in order of release. “12 (8–15)”: 12th by measured strength, and in brackets the range of places the model could hold, where its 95% interval overlaps other models’. A model has clearly moved when its range no longer overlaps an earlier one.`,
+      `${rows.filter(x => x.clear).length} of ${rows.length} traits clearly changed between models.${sc.undated.length ? ` ${sc.undated.length} models have no release date and are not shown.` : ""}${sc.early ? ` ${sc.early} earlier models are not shown.` : ""} Traits are listed by how much they changed. Strengths and intervals for every model: [CSV](${root}data/model-personalities.csv).`,
+      "## Models in each group, in order of release\n\n" + sc.series.map(s => `- ${s.name}: ` + s.models.map(m => `${a(short(m, s), link({ model: m.id }))} (${m.released})`).join(", ")).join("\n"),
+      ...rows.map(x => `## ${x.t.name}${x.clear ? " (clearly changed)" : ""}\n\nThe answer ${x.t.does}.\n\n` + sc.series.map(s => `- ${s.name}: ` + s.models.map(m => { const v = val(m, x.t.i, "rank"); return `${short(m, s)} ${v.v}${v.lo === v.hi ? "" : ` (${v.lo}–${v.hi})`}`; }).join(", ")).join("\n"))];
+  } else if (page === "annotator") body = [prose()];
+  else if (page === "how") {  // the formula is drawn as a picture: in words here, with the example the picture uses
+    const m = recent[0], top = [...traits].sort((x, y) => m.s[y.i] - m.s[x.i])[0], c = m.counts[top.i];
+    body = [prose().replace(/(## Metric computation\n\n.*\n)/, `$1\nStrength = relevance × Cohen’s kappa = (A − B) / all pairs, where A is the number of pairs in which the model’s response shows the trait more and B the number in which ${REF}’s does; relevance = (A + B) / all pairs, and Cohen’s kappa = (A − B) / (A + B). It runs from −1 to +1. For example, ${top.name} in ${m.name}: A = ${c[0]}, B = ${c[1]}, of ${m.n} pairs, so strength = ${f2(m.s[top.i])}.\n`)];
+  }
+  else {
+    const door = (text, hash, about) => `- ${a(text, hash)}: ${about}`;
+    body = [`A toolkit for measuring non-capability personality traits in AI models: their style (how an answer is written and laid out), tone (how it sounds) and character (how it engages the user). Introduced in our [NeurIPS 2026 paper](https://arxiv.org/abs/2509.26305).`,
+      "Helpful AI models need the right style, tone and character, not just capabilities. Over time, many models got this balance wrong:\n\n" + NEWS.map(([, who, when, head, , u]) => `- ${who}, ${when}: [${head}](${u})`).join("\n"),
+      "## Results", [door("Model personalities", "#page=models", "how each model’s style, tone and character compare"), door("Models over time", "#page=time", "how they changed between releases"),
+        door("Weirdness ranking", "#page=weirdness", "which models’ traits sit furthest from other models’"), "- Human preference: which personality traits human feedback datasets encourage (coming soon)"].join("\n"),
+      "## Recent models", recentList(recent.slice(0, 3)),
+      "## Learn more", [door("How it works", "#page=how", "the method"), door("The AI annotator", "#page=annotator", "its settings and prompt"), door("Traits", "#page=traits", `the ${T.length} traits and their definitions`),
+        "- [GitHub](https://github.com/rdnfn/feedback-forensics): the open-source toolkit, to run the analysis on your own models and data", "- [Paper](https://arxiv.org/abs/2509.26305): the method, its validation and the full results",
+        "- [Dataset](https://huggingface.co/datasets/rdnfn/ff-model-personality): responses from ~47 models (2023 to 2026) to the same 445 prompts, plus personality annotations"].join("\n")];
+  }
+  return [`# ${title.replace(/ · Feedback Forensics$/, "")}`, `> ${desc.replace(/[.,] [Ww]ith example answers\./, ".")}`, ...body].filter(Boolean).join("\n\n") + "\n";
+};
+// END BUILD ONLY
 function render() {
   const r = route(), view = $("#view");
   // visitor count: the first page is counted on load, later ones here when the page (not only a filter) changes
@@ -2094,7 +2260,7 @@ function render() {
   const onNav = $("#nav a.on"), x0 = onNav && onNav.offsetParent ? onNav.getBoundingClientRect().left - $(".top").getBoundingClientRect().left + 11 : 0;
   $("#subnav").style.paddingLeft = x0 + "px";
   $("#hideLowLabel").textContent = `Hide low-agreement traits (${T.filter(t => t.low).length})`;
-  $("#foot").innerHTML = `© 2026 Feedback Forensics authors · If you find this useful, please consider citing our <a href="https://arxiv.org/abs/2509.26305" target="_blank" rel="noopener">NeurIPS 2026 paper</a>.`;
+  $("#foot").innerHTML = `© 2026 Feedback Forensics authors · If you find this useful, please consider citing our <a href="https://arxiv.org/abs/2509.26305" target="_blank" rel="noopener">NeurIPS 2026 paper</a>.<br>Coming from the paper? Its results use the ${V1 ? '<a href="#page=traits&set=v1">v1 traits</a>' : "v1 traits"}, and the app it describes is now the <a href="https://classic.feedbackforensics.com" target="_blank" rel="noopener">classic app</a>.`;
   const meta = pageMeta(page, r);
   document.title = meta[0]; $('meta[name="description"]')?.setAttribute("content", meta[1]);
   if (BASE) for (const a of document.querySelectorAll('a[href^="#"]')) { const h = a.getAttribute("href"); if (h === "#" || h.includes("=")) a.setAttribute("href", toUrl(h)); }

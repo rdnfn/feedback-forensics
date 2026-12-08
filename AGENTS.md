@@ -50,5 +50,7 @@ How the build works:
 - The build opens every page once in a headless browser and writes what the script drew into
   `<page>/index.html`, together with the page's title, description and canonical link. Search engines and
   agents that run no JavaScript get the full text; in a browser the script takes over.
+- Next to each page it writes `index.md` (the page as Markdown, for language models) and `og.png` (the image shown
+  when a link is shared; its font is fetched from Google Fonts, the only network access of the build).
 - It also writes `sitemap.xml`, `robots.txt`, `CNAME`, `404.html`, `llms.txt` and the data as files under `data/`.
 - Never edit files in `website/` by hand: the next build overwrites them. Change `page.html` or the build script.

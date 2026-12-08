@@ -17,6 +17,7 @@ import argparse
 import html
 import json
 import mimetypes
+import re
 import shutil
 from pathlib import Path
 
@@ -55,7 +56,7 @@ def split_page(base, out):
     return head + f'<link rel="stylesheet" href="{base}app.css">', body
 
 
-def document(head, body, base, copy, title="", description="", url=None, drawn=None, extra=""):
+def document(head, body, base, copy, title="", description="", url=None, drawn=None, extra="", image=None):
     """One page of the site: `drawn` holds the nav, view and footer as the browser drew them."""
     for key, element in (drawn or {}).items():
         body = body.replace(PLACEHOLDERS[key], element)
@@ -70,8 +71,8 @@ def document(head, body, base, copy, title="", description="", url=None, drawn=N
 <title>{t}</title>
 <meta name="description" content="{d}">
 {link}<meta property="og:type" content="website"><meta property="og:site_name" content="Feedback Forensics">
-<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta name="twitter:card" content="summary">
-<style>{RESET}</style>
+<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta name="twitter:card" content="{"summary_large_image" if image else "summary"}">
+{card_meta(*image) if image else ""}<style>{RESET}</style>
 <script>(s => {{ window.FF_BASE = s.base; window.FF_COPY = s.copy; }})({setup})</script>
 {extra}{head}
 <script>window.goatcounter = {{ path: () => location.host + location.pathname + location.search }}</script>
@@ -96,6 +97,68 @@ def serve(out, base):
             return route.fulfill(status=404, body="")
         route.fulfill(body=file.read_bytes(), content_type=mimetypes.guess_type(file.name)[0] or "application/octet-stream")
     return handle
+
+
+# the link-preview image (og.png beside each page): what FF_CARD in page.html draws, at 1200x630 in the light theme
+CARD = {"width": 1200, "height": 630}
+CARD_CSS = """html,body{margin:0;padding:0;overflow:hidden;background:var(--bg)}
+.og{width:1200px;height:630px;padding:36px 60px 0;display:flex;flex-direction:column;gap:22px;border-top:12px solid var(--brand);background:radial-gradient(900px 520px at 100% 0,color-mix(in srgb,var(--brand) 11%,transparent),transparent 70%)}
+.ogfoot{display:flex;justify-content:space-between;align-items:center;gap:30px;margin:0 -60px;padding:15px 60px 17px;border-top:2px solid var(--rule);background:var(--soft);font-size:25px;font-weight:500;color:var(--ink2);white-space:nowrap} .ogurl{font-weight:600;color:var(--brand-ink)}
+.ogtop{display:flex;align-items:center;gap:16px} .ogtop .logo{width:68px;height:51px} .ogtop .wordmark{font-size:28px}
+.ogtop>.ptype{margin-left:auto;font-size:21px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-width:2.5px;padding:2px 16px}
+.ogbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:.6em;font-size:32px;line-height:1.3}
+.ogbody h1{font-size:72px;line-height:1.08;font-weight:700;letter-spacing:-.015em;text-wrap:balance;margin:0}
+.ogbody .phead{font-size:.8em;gap:14px;justify-content:flex-start;margin-bottom:-.2em} .ogbody .phead .ptype{border-width:2.5px;padding:1px 14px}
+.ogbody .plogo{width:1.25em;height:1.25em} .ogbody .plogo.mono{font-size:1.15em} .ogbody .low{font-size:1em;border-width:2.5px;padding:1px 12px}
+.ogbody .plabel{font-size:.85em;margin:.3em 0 -.2em} .ogline{color:var(--ink2);margin:0;text-wrap:balance;max-width:32em}
+.ogstats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto minmax(190px,1fr) auto;gap:.45em .7em;align-items:center} .ogstats li{display:contents}
+.ogstats .pdir{font-size:.8em;text-align:center;border-width:2.5px;border-radius:8px;padding:0 .4em} .ogstats .prank{font-size:1em;text-align:left}
+.ogstats .ppos{height:16px;border-radius:8px;margin-left:.6em} .ogstats .ppos i{border-radius:7px;min-width:12px} .ppos.up i{background:var(--blue-line)} .ppos.down i{background:var(--red-line)}
+.ogcols{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:.2em} .ogcol{display:flex;flex-direction:column;gap:.35em;min-width:0}
+.ogrow{display:flex;align-items:center;gap:.5em;min-width:0} .ogrow .rname{gap:.4em} .ogrow .rname b{white-space:nowrap} .ogrow .rname .plogo{width:1.1em;height:1.1em}
+.ogrow .rank{font-size:.75em;border:2.5px solid var(--c);background:var(--b);color:var(--i);border-radius:8px;padding:0 .35em;min-width:5.6em;text-align:center}
+.ogcol.up{--c:var(--blue-line);--b:var(--blue-bg);--i:var(--blue-ink)} .ogcol.down{--c:var(--red-line);--b:var(--red-bg);--i:var(--red-ink)}
+.ogweird .ppos i{background:var(--brand)} .ogweird .rname{gap:.4em} .ogweird .rname .plogo{width:1.1em;height:1.1em}
+.ogrow .i,.ogstats .i{display:inline-block;min-width:1.5em;line-height:1.5em;border-radius:8px;text-align:center;font-weight:700}
+.og .i.p1{background:#e8b923;color:#2b2000} .og .i.p2{background:#c4c8cf;color:#22252a} .og .i.p3{background:#cd8a52;color:#2a1605}
+.ogsc{color:var(--ink2);font-weight:600;margin-left:.2em}
+.ogflow{display:flex;align-items:center;gap:.4em;margin-top:.4em;color:var(--arrow);font-weight:600} .ogflow .box{font-size:.8em;color:var(--ink);padding:.25em .6em;border-radius:10px;white-space:nowrap}
+.oglogos{display:flex;gap:30px;margin-top:.4em;color:var(--ink2)} .oglogos .plogo{width:46px;height:46px;color:var(--ink2)}
+.ogchips{display:flex;flex-wrap:wrap;gap:12px;margin-top:.3em} .ogchips .ptype{font-size:.85em;border-width:2.5px;padding:1px 14px}
+.ogf{color:var(--c);background:linear-gradient(101deg,transparent .2em,var(--t) .2em) no-repeat 0 60%/100% 70%;border-radius:4px;padding:0 .08em}"""
+# make the title fit in two lines and the whole card in its frame, without breaking words; true once the page's font is in
+FIT = """html => { document.body.innerHTML = '<div class="og">' + html + '</div>';
+  return document.fonts.ready.then(() => {
+    const og = document.querySelector('.og'), body = og.querySelector('.ogbody'), h = body.querySelector('h1');
+    for (let s = 72; s > 40 && (h.offsetHeight > 2.3 * s || h.scrollWidth > h.clientWidth); s -= 2) h.style.fontSize = s + 'px';
+    const over = () => body.scrollHeight > body.clientHeight || og.scrollHeight > og.clientHeight || [...og.querySelectorAll('.ogcol,.ogrow,.rname')].some(e => e.scrollWidth > e.clientWidth);
+    for (let s = 32; s > 20 && over(); s -= 1) body.style.fontSize = s + 'px';
+    return [...document.fonts].some(f => f.family.replace(/"/g, '') === 'Rubik' && f.weight === '700' && f.status === 'loaded');
+  }); }"""
+
+
+def card_tab(browser, out, head):
+    """A tab for drawing link-preview images: the site's styles, and its web font (the one request let out)."""
+    font = re.search(r'<link [^>]*href="(https://fonts\.googleapis\.com/[^"]+)"[^>]*>', head)
+    tab = browser.new_page(viewport=CARD, color_scheme="light")
+    tab.route("**", lambda route: route.continue_() if font and route.request.url.startswith(("https://fonts.googleapis.com/", "https://fonts.gstatic.com/")) else route.abort())
+    tab.set_content(f"<!doctype html><html><head>{font.group(0) if font else ''}<style>{RESET}{(out / 'app.css').read_text()}{CARD_CSS}</style></head><body></body></html>", wait_until="networkidle")
+    return tab
+
+
+def card_meta(url, alt):
+    """The head tags of a page's link-preview image."""
+    a = html.escape(alt)
+    return (f'<meta property="og:image" content="{html.escape(url)}"><meta property="og:image:width" content="{CARD["width"]}"><meta property="og:image:height" content="{CARD["height"]}">'
+            f'<meta property="og:image:alt" content="{a}"><meta name="twitter:image:alt" content="{a}">\n')
+
+
+def draw_card(tab, card, file):
+    """Save the card as file; returns whether it is drawn in the site's font."""
+    font = tab.evaluate(FIT, card["html"])
+    file.parent.mkdir(parents=True, exist_ok=True)
+    tab.screenshot(path=file, clip={"x": 0, "y": 0, **CARD})
+    return font
 
 
 def main():
@@ -132,6 +195,7 @@ def main():
         tab.add_init_script("window.FF_PRERENDER = true")
         tab.route(ORIGIN + "/**", serve(out, base))
         tab.route(lambda url: not url.startswith(ORIGIN), lambda route: route.abort())  # fonts and the like are not needed
+        cards, plain = card_tab(browser, out, head), []  # plain: pages whose image lacks the site's font
 
         tab.goto(ORIGIN + base + "404.html")
         data = tab.evaluate("window.FF_EXPORT()")
@@ -152,11 +216,22 @@ def main():
                     "citation": "https://arxiv.org/abs/2509.26305", "variableMeasured": [t["name"] for t in data["traits"]],
                     **({"distribution": [{"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": origin + base + "data/model-personalities.csv"}]} if origin else {}),
                 }).replace("</", "<\\/") + "</script>\n"
+            # every page also as Markdown, for language models: index.md next to index.html
+            (out / path).mkdir(parents=True, exist_ok=True)
+            (out / path / "index.md").write_text(tab.evaluate("root => window.FF_MARKDOWN(root)", (origin or "") + base))
+            extra += f'<link rel="alternate" type="text/markdown" href="{(origin or "") + base + path}index.md">\n'
             file = out / path / "index.html"
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(page(title=title, description=description, url=origin + base + path if origin else None, drawn=drawn, extra=extra))
+            card = tab.evaluate("window.FF_CARD()")
+            if not draw_card(cards, card, out / path / "og.png"):
+                plain.append(path)
+            file.write_text(page(title=title, description=description, url=origin + base + path if origin else None, drawn=drawn, extra=extra,
+                                 image=(origin + base + path + "og.png", card["alt"]) if origin else None))
             written.append((path, title))
         browser.close()
+    js, n = re.subn(r"// BUILD ONLY.*?// END BUILD ONLY\n", "", (out / "app.js").read_text(), flags=re.S)  # visitors need no build code
+    assert n == 1, "page.html no longer marks its build-only code"
+    (out / "app.js").write_text(js)
 
     (out / "data").mkdir(exist_ok=True)
     (out / "data/model-personalities.csv").write_text(data["csv"])
@@ -169,6 +244,8 @@ def main():
         (out / "CNAME").write_text(origin.split("//", 1)[1] + "\n")  # the custom domain of GitHub Pages
         (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {origin + base}sitemap.xml\n")
     print(f"{len(written)} pages written to {out}" + ("" if origin else " (no --site-url: no canonical links, sitemap.xml, robots.txt or CNAME)"))
+    if plain:
+        print(f"Warning: the web font of page.html could not be loaded (no network?): {len(plain)} link-preview images (og.png) use a fallback font")
 
 
 def llms_txt(data, base, origin):
@@ -182,7 +259,7 @@ def llms_txt(data, base, origin):
 
 A trait's strength for a model is the share of prompts where the model showed the trait more than {data["reference"]},
 minus the share where {data["reference"]} showed it more. It runs from -1 to +1, and 0 means no difference from
-{data["reference"]}. Method: [paper](https://arxiv.org/abs/2509.26305), [how it works]({at("how/")}).
+{data["reference"]}. Method: [paper](https://arxiv.org/abs/2509.26305), [how it works]({at("how/index.md")}).
 
 ## Data
 
@@ -192,12 +269,17 @@ minus the share where {data["reference"]} showed it more. It runs from -1 to +1,
 
 ## Pages
 
-- [Models overview]({at("models/")})
-- [Models over time]({at("models/time/")})
-- [Weirdness ranking]({at("models/weirdness/")}): which models' traits sit furthest from other models'
-- [Traits]({at("how/traits/")})
-- One page per model: {at("models/<id>/")}, for example [{models[-1]["name"]}]({at("models/" + models[-1]["id"] + "/")})
-- One page per trait: {at("how/traits/<id>/")}, for example [{data["traits"][0]["name"]}]({at("how/traits/" + data["traits"][0]["id"] + "/")})
+Every page has a Markdown version: add index.md to its address ({at("models/")} → {at("models/index.md")}). Each HTML
+page also links to it with <link rel="alternate" type="text/markdown">. The links below go to the Markdown.
+
+- [Home]({at("index.md")})
+- [Models overview]({at("models/index.md")})
+- [Models over time]({at("models/time/index.md")})
+- [Weirdness ranking]({at("models/weirdness/index.md")}): which models' traits sit furthest from other models'
+- [How it works]({at("how/index.md")}) and [the AI annotator]({at("how/annotator/index.md")})
+- [Traits]({at("how/traits/index.md")})
+- One page per model: {at("models/<id>/index.md")}, for example [{models[-1]["name"]}]({at("models/" + models[-1]["id"] + "/index.md")})
+- One page per trait: {at("how/traits/<id>/index.md")}, for example [{data["traits"][0]["name"]}]({at("how/traits/" + data["traits"][0]["id"] + "/index.md")})
 """
 
 
