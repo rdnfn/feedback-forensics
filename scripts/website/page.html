@@ -69,14 +69,14 @@ html{scroll-padding-top:120px}
 .tagline b{font-weight:600;color:var(--c);background:linear-gradient(101deg,transparent .25em,var(--t) .25em) no-repeat 0 55%/100% 78%;border-radius:3px;padding:0 2px 0 4px;margin-right:-1px}
 @media (max-width:1040px){.tagline{display:none}}
 /* conference banner above the header: dismissible, with a small flag whose stripes ride a wave that grows away from the pole */
-.fair{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 -28px;padding:6px 40px;border:2px solid var(--brand);border-top:0;border-radius:0 0 10px 10px;background:var(--yellow-bg);font-weight:500;text-align:center}
-.fair .wave{order:1} .fair:not([hidden])+.top{padding-top:8px}
+.fair{margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)));position:relative;display:flex;align-items:center;justify-content:center;gap:10px;padding:2px 40px;border-bottom:2px solid var(--brand);background:var(--yellow-bg);font-weight:500;text-align:center}
+.fair .wave{order:1;width:28px;height:20px}
 .fair a{color:var(--brand-ink);font-weight:600;text-underline-offset:3px}
 .fair button{position:absolute;right:5px;top:50%;translate:0 -50%;width:28px;height:28px;border:0;border-radius:7px;background:none;color:var(--ink2);cursor:pointer;display:grid;place-items:center} .fair button:hover{background:color-mix(in srgb,var(--brand) 22%,transparent);color:var(--ink)}
 .fair .wave{flex:none;overflow:visible} .fair .wave rect{animation:fair-wave 1s ease-in-out infinite alternate} .fair .wave line{stroke:var(--brand-ink);stroke-width:2.500;stroke-linecap:round}
 @keyframes fair-wave{from{translate:0 calc(var(--a) * -1)}to{translate:0 var(--a)}}
 @media (prefers-reduced-motion:reduce){.fair .wave rect{animation:none}}
-@media (max-width:720px){.fair{padding:6px 36px 6px 10px;font-size:14px;line-height:1.3;text-wrap:balance}}
+@media (max-width:720px){.fair{padding:3px 36px 3px 10px;font-size:14px;line-height:1.3;text-wrap:balance}}
 .nav{display:flex;gap:4px;flex-wrap:wrap}
 .nav a{text-decoration:none;padding:5px 11px;border-radius:7px;color:var(--ink2);font-weight:500}
 .nav a:hover{background:var(--soft)} .nav a.on{background:var(--panel);color:var(--ink)}
@@ -307,7 +307,7 @@ h1 .tic{font-size:.78em;vertical-align:-.3em}
 .seg button+button{border-left:2px solid var(--panel-line)}
 .seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink)}
 .controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
-.controls label{font-size:13px;color:var(--ink2);display:flex;gap:8px;align-items:center}
+.controls label{font-size:13px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 
 /* headline sentence, as in the paper's model comparison figure */
 .say{background:var(--panel);font-size:clamp(18px,2.5vw,23px);line-height:1.55;border-width:3px;border-color:var(--arrow);padding:16px 20px}
@@ -583,6 +583,8 @@ mark.hl.h1{--hl:var(--hl1)} mark.hl.h2{--hl:var(--hl2)} mark.hl.h3{--hl:var(--hl
 .fams{gap:6px!important;flex-wrap:wrap;font-size:13px;color:var(--ink2)} .fams i{width:11px;height:11px;border-radius:50%;margin-left:10px} .fams i:first-child{margin-left:0}
 /* over time: the two switches about lines, boxed as one control */
 .swgroup{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 16px;border:2px solid var(--panel-line);border-radius:8px;background:var(--card);padding:4px 12px} .swgroup em{font-style:normal;font-size:13px;font-weight:600;color:var(--ink2)}
+/* model page: where the answers came from, as a footnote */
+.msrc{border-top:1px solid var(--rule);padding-top:14px;line-height:1.7} .msrc code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--rule);border-radius:5px;padding:1px 6px;color:var(--ink);overflow-wrap:anywhere}
 /* over time: the lines to show, as toggles that double as the colour key */
 .famchips{display:flex;flex-wrap:wrap;gap:6px} .famchips button{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--panel-line);border-radius:8px;background:var(--card);padding:4px 11px;cursor:pointer;color:var(--ink2);font-weight:500;font-size:13px}
 .famchips button[aria-pressed="true"]{background:var(--panel);color:var(--ink);border-color:var(--ink2)} .famchips i{width:11px;height:11px;border-radius:50%}
@@ -788,12 +790,12 @@ footer a{color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
+<div class="fair" id="fair" hidden>
+  <svg class="wave" width="36" height="26" viewBox="0 0 36 26" role="img" aria-label="French flag"><line x1="3.500" x2="3.500" y1="3" y2="24"/><rect x="5" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.25px;animation-delay:0.00s"/><rect x="8" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.45px;animation-delay:-0.16s"/><rect x="11" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.65px;animation-delay:-0.32s"/><rect x="14" y="5" width="3.200" height="14" fill="#fff" style="--a:0.85px;animation-delay:-0.48s"/><rect x="17" y="5" width="3.200" height="14" fill="#fff" style="--a:1.05px;animation-delay:-0.64s"/><rect x="20" y="5" width="3.200" height="14" fill="#fff" style="--a:1.25px;animation-delay:-0.80s"/><rect x="23" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.45px;animation-delay:-0.96s"/><rect x="26" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.65px;animation-delay:-1.12s"/><rect x="29" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.85px;animation-delay:-1.28s"/></svg>
+  <span>We’re at <a href="https://neurips.cc/virtual/2026/loc/paris/139671" target="_blank" rel="noopener">NeurIPS 2026 Paris</a>, come say hi!</span>
+  <button id="fairx" aria-label="Dismiss this notice"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/></svg></button>
+</div>
 <div class="wrap">
-  <div class="fair" id="fair" hidden>
-    <svg class="wave" width="36" height="26" viewBox="0 0 36 26" role="img" aria-label="French flag"><line x1="3.500" x2="3.500" y1="3" y2="24"/><rect x="5" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.25px;animation-delay:0.00s"/><rect x="8" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.45px;animation-delay:-0.16s"/><rect x="11" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.65px;animation-delay:-0.32s"/><rect x="14" y="5" width="3.200" height="14" fill="#fff" style="--a:0.85px;animation-delay:-0.48s"/><rect x="17" y="5" width="3.200" height="14" fill="#fff" style="--a:1.05px;animation-delay:-0.64s"/><rect x="20" y="5" width="3.200" height="14" fill="#fff" style="--a:1.25px;animation-delay:-0.80s"/><rect x="23" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.45px;animation-delay:-0.96s"/><rect x="26" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.65px;animation-delay:-1.12s"/><rect x="29" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.85px;animation-delay:-1.28s"/></svg>
-    <span>We’re at <a href="https://neurips.cc/virtual/2026/loc/paris/139671" target="_blank" rel="noopener">NeurIPS 2026 Paris</a>, come say hi!</span>
-    <button id="fairx" aria-label="Dismiss this notice"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/></svg></button>
-  </div>
   <header class="top">
     <a class="brand" href="#" aria-label="Feedback Forensics: Model Personalities">
       <svg class="logo" viewBox="0 0 62 46" width="50" height="37" aria-hidden="true">
@@ -915,9 +917,9 @@ const unplain = h => /^\w[\w-]*$/.test(h) && h.includes("_") ? h.split("__").map
 function route() {
   const q = BASE ? fromUrl() : new URLSearchParams(unplain(location.hash.slice(1)) || location.search.slice(1));
   return { model: q.get("model"), only: q.get("only"), split: q.get("split"), from: q.get("from"), to: q.get("to"), page: q.get("page"), trait: q.get("trait"), vs: q.get("vs"), set: q.get("set") === "v1" && V1 ? "v1" : null,
-    metric: q.get("metric") === "rank" ? "rank" : "strength", view: q.get("view"), among: q.get("among") };
+    metric: q.get("metric") === "strength" ? "strength" : "rank", view: q.get("view"), among: q.get("among") };
 }
-const link = o => "#" + new URLSearchParams(Object.entries(o).filter(([k, v]) => v && !(k === "metric" && v === "strength"))).toString();
+const link = o => "#" + new URLSearchParams(Object.entries(o).filter(([k, v]) => v && !(k === "metric" && v === "rank"))).toString();
 const visible = () => T.filter(t => !S.hideLow || !t.low);
 
 // ---- pieces --------------------------------------------------------------
@@ -1152,6 +1154,7 @@ function modelView(r) {
       <section class="sec"><h2>${title}</h2><p class="muted" style="max-width:76ch">${note} Click a trait for an example.</p>${legend}
         <div class="mrows${other ? " vs" : ""}">${rows || `<p class="note">Nothing to show.</p>`}</div>
         ${more ? `<div>${more}</div>` : ""}</section>
+      <p class="msrc small muted">${[m, other].filter(Boolean).map(x => `${other ? esc(x.name) + ": answers" : "Answers"} generated through the endpoint <code>${esc(x.endpoint)}</code>${x.ref ? " (the reference model)" : ` · ${x.n} prompts, each compared with ${REF}’s answer`}`).join("<br>")}${m.ref && !other ? "" : ` · annotated by ${esc(D.annotator)}`}</p>
     </article>`;
 }
 // landing: the two pictures further down play when they first scroll into view
@@ -1498,8 +1501,8 @@ function timeView(r) {
     : D.categories.map(c => { const g = shownRows.filter(x => x.t.category === c); return g.length ? `<div class="sec"><p class="cat" style="padding:10px 0 0">${esc(c)}</p><div class="minis">${g.map(card).join("")}</div></div>` : ""; }).join("");
   const seg = (attr, cur, opts) => `<span class="seg">${opts.map(([k, l]) => `<button ${attr}="${k}" aria-pressed="${cur === k}">${l}</button>`).join("")}</span>`;
   const explain = rank
-    ? `<b>Ranking</b> shows where each model stands among all ${M.length} models on a trait: <b class="num">1st</b> shows it most, <b class="num">${ord(M.length)}</b> least. The dot is the place by measured strength. Two models whose 95% ranges overlap cannot be told apart, so each model also has a range of places it could hold, shown as the band. A model has clearly moved when its band no longer overlaps an earlier one.`
-    : `<b>How much</b> is the share of prompts where the model showed the trait more than ${REF}, minus the share where ${REF} showed it more. <b class="num">+0.30</b> means a net 30 of every 100 prompts. Traits that rarely come up stay close to zero on this measure. Switch to “Ranking” to see where each model stands among all models instead.`;
+    ? `<b>Rank among models</b> shows where each model stands among all ${M.length} models on a trait: <b class="num">1st</b> shows it most, <b class="num">${ord(M.length)}</b> least. The dot is the place by measured strength. Two models whose 95% ranges overlap cannot be told apart, so each model also has a range of places it could hold, shown as the band. A model has clearly moved when its band no longer overlaps an earlier one.`
+    : `<b>Strength vs ${REF}</b> is the share of prompts where the model showed the trait more than ${REF}, minus the share where ${REF} showed it more. <b class="num">+0.30</b> means a net 30 of every 100 prompts. Traits that rarely come up stay close to zero on this measure.`;
   return `<div><p class="crumb"><a href="#page=models" data-back>← Models overview</a></p><h1>Models over time</h1></div>
     <details class="wzinfo" id="tminfo"${S.timeInfo ? " open" : ""}><summary><span class="q">?</span>How to read these charts<small>${S.timeInfo ? "Hide" : "Show"} the explanation</small></summary>
       <div class="wzbody read"><div class="readkey">
@@ -1510,7 +1513,7 @@ function timeView(r) {
     ${sc.parts.length > 1 ? `<div class="controls"><span class="small muted">Show</span><span class="famchips"><button data-only="" aria-pressed="${!sc.filtered}">All</button>${sc.parts.map(x => `<button data-only="${x.id}" aria-pressed="${x.on}"><i style="background:${x.color}"></i>${esc(x.name)}</button>`).join("")}</span></div>` : ""}
     ${sc.legend.length ? `<div class="readkey"><span class="fams">${sc.legend.map(g => `<i style="background:${g.color}"></i>${esc(g.name)}`).join("")}</span></div>` : ""}
     <div class="controls">
-      <label>Measure ${seg("data-metric", metric, [["strength", "How much"], ["rank", "Ranking"]])}</label>
+      <label>Measure ${seg("data-metric", metric, [["rank", "Rank among models"], ["strength", `Strength vs ${REF}`]])}</label>
       ${sc.months.length > 1 ? `<label>Released from <select class="pick" data-range="from" data-def="${sc.from0}" aria-label="First release month shown">${opt(sc.months.filter(x => x <= (r.to || "9")), from)}</select> to <select class="pick" data-range="to" data-def="${sc.months.at(-1)}" aria-label="Last release month shown">${opt(sc.months.filter(x => x >= from), to)}</select></label>` : ""}
       <span class="swgroup"><em>Lines</em><label class="switch"><input type="checkbox" id="tmlines"${S.timeLines ? " checked" : ""}><i></i><span>Connect models</span></label>
         <label class="switch"><input type="checkbox" id="tmsplit"${sc.split ? " checked" : ""}><i></i><span>Split into subfamilies</span></label></span>
@@ -2058,7 +2061,7 @@ function pageMeta(page, r) {
   })[page] || [`${site}: the style, tone and character of AI models`, `Feedback Forensics measures the personality of AI models: how ${n} models differ in style, tone and character, on ${T.length} traits.`];
 }
 // what build_site.py needs to write the static site: the pages there are, and the data as files
-if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, reference: !!m.ref })),
+if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, endpoint: m.endpoint, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, reference: !!m.ref })),
   traits: T.map(t => ({ id: t.id, name: t.name, category: t.category, definition: t.does, low_agreement: !!t.low })), reference: REF, csv: csvFor(M) });
 function render() {
   const r = route(), view = $("#view");

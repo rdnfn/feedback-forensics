@@ -15,6 +15,7 @@ Metrics as in the paper and app (feedback_forensics.app.metrics):
 
 import json
 import re
+import shutil
 import sys
 from datetime import date
 from pathlib import Path
@@ -186,7 +187,7 @@ def model_info(model_id, families):
     version = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", short)][:1] or [0.0]
     name = " ".join(w.upper() if w in ("gpt", "glm") else w.capitalize() for w in short.split("-"))
     name = re.sub(r"^GPT ", "GPT-", name)
-    return {"id": short, "name": name, "provider": model_id.split("/")[-2] if "/" in model_id else "", "family": slug(family), "familyName": family, "group": slug(group), "groupName": group, "version": version[0]}
+    return {"id": short, "endpoint": model_id, "name": name, "provider": model_id.split("/")[-2] if "/" in model_id else "", "family": slug(family), "familyName": family, "group": slug(group), "groupName": group, "version": version[0]}
 
 
 def quotes(marks):
@@ -292,7 +293,9 @@ def main(ann_dir):
     models, raws, traits, trait_keys, meta = [], [], None, None, None
     prompts = json.loads((Path(ann_dir).parent / "config/prompts.json").read_text())
     prompt_index = {p: k for k, p in enumerate(prompts)}
-    (HERE / "responses").mkdir(exist_ok=True)
+    for name in ("responses", "examples"):  # files of models that were renamed or removed must not stay
+        shutil.rmtree(HERE / name, ignore_errors=True)
+        (HERE / name).mkdir()
     (HERE / "responses/prompts.js").write_text(
         "window.FF_PROMPTS = " + json.dumps([clip(p, MAX_PROMPT_CHARS) for p in prompts], ensure_ascii=False) + ";\n"
     )
@@ -302,6 +305,7 @@ def main(ann_dir):
     def emit(model, examples, responses, raw):
         model["released"] = dates.get(model["id"])
         model["name"] = config["names"]["models"].get(model["id"], model["name"])
+        model["id"] = re.sub(r"[^a-z0-9.]+", "-", model["name"].lower()).strip("-")  # the address follows the name shown
         model["lab"] = config["labs"]["names"].get(model["provider"], model["groupName"])
         models.append(model)
         raws.append(raw)
@@ -310,7 +314,6 @@ def main(ann_dir):
             + json.dumps(responses, ensure_ascii=False, separators=(",", ":")).replace("\ufffd", "")  # broken characters in a few responses
             + ";\n"
         )
-        (HERE / "examples").mkdir(exist_ok=True)
         (HERE / "examples" / f"{model['id']}.js").write_text(
             f"(window.FF_EXAMPLES = window.FF_EXAMPLES || {{}})[{json.dumps(model['id'])}] = "
             + json.dumps(examples, ensure_ascii=False, separators=(",", ":")).replace("\ufffd", "")

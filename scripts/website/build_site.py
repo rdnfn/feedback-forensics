@@ -108,7 +108,7 @@ def main():
     copy = json.loads((HERE / "copy.json").read_text())
 
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("model", "trait"):  # pages of models and traits that no longer exist must not stay
+    for name in ("model", "trait", "examples", "responses"):  # pages and files of models and traits that no longer exist must not stay
         shutil.rmtree(out / name, ignore_errors=True)
     for name in ("data.js", "data_v1.js"):
         shutil.copy2(HERE / name, out / name)
