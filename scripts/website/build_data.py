@@ -1,7 +1,7 @@
 """Build data.js, examples/<model>.js and responses/ for the model personality page from the annotated pairs files.
 
-    python personality-site/build_data.py forensics-data/ff-model-personality-v4/annotations
-    python personality-site/build_data.py --v1 <ff-model-personality>/data/v2/annotations   # data_v1.js: the paper's v1 traits
+    python scripts/website/build_data.py forensics-data/ff-model-personality-v4/annotations
+    python scripts/website/build_data.py --v1 <ff-model-personality>/data/v2/annotations   # data_v1.js: the paper's v1 traits
 
 Reads every `*_ap.json` except `combined_ap.json`, plus `config.json` (agreement,
 categories, families, release dates, provider logos) and the sources in `traits_v2.json`. No LLM is used.
@@ -23,7 +23,7 @@ import numpy as np
 from scipy.stats import binomtest
 
 HERE = Path(__file__).parent
-TRAITS_FILE = HERE.parent / "src/feedback_forensics/annotation/prompts/traits_v2.json"
+TRAITS_FILE = HERE.parent.parent / "src/feedback_forensics/annotation/prompts/traits_v2.json"
 REFERENCE = "openrouter/openai/gpt-4o-2024-11-20"
 EXAMPLES_PER_SIDE = 20
 MAX_QUOTES, MAX_QUOTE_CHARS, MAX_PROMPT_CHARS = 6, 400, 500

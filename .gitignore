@@ -199,11 +199,11 @@ anon_utils
 CLAUDE.local.md
 
 # website source: only what build_data.py writes from the dataset is ignored (see AGENTS.md)
-personality-site/data.js
-personality-site/data_v1.js
-personality-site/examples/
-personality-site/responses/
-personality-site/intro-lines.html
+scripts/website/data.js
+scripts/website/data_v1.js
+scripts/website/examples/
+scripts/website/responses/
+scripts/website/intro-lines.html
 
 # checkout of rdnfn/ff-website, the built website (see AGENTS.md)
-website/
+/website/

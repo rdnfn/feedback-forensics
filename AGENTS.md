@@ -4,18 +4,18 @@
 
 The public website, https://feedbackforensics.com, is a static site on GitHub Pages, served from the repository
 [rdnfn/ff-website](https://github.com/rdnfn/ff-website). That repository holds only built files. Everything
-needed to build them is in this repository, except the dataset.
+needed to build them is in `scripts/website/` of this repository, except the dataset.
 
 | Path | What it is | In git |
 | --- | --- | --- |
-| `personality-site/page.html` | The site: markup, styles and script in one file | yes |
-| `personality-site/config.json` | Model names, families, release dates, logos, trait categories and annotator agreement | yes |
-| `personality-site/copy.json` | Text edits applied on top of `page.html` | yes |
-| `personality-site/build_data.py` | Writes the data files from the dataset's annotations | yes |
-| `personality-site/build_agreement.py` | Writes the annotator agreement into `config.json` (only needed when the agreement test sets change) | yes |
+| `scripts/website/page.html` | The site: markup, styles and script in one file | yes |
+| `scripts/website/config.json` | Model names, families, release dates, logos, trait categories and annotator agreement | yes |
+| `scripts/website/copy.json` | Text edits applied on top of `page.html` | yes |
+| `scripts/website/build_data.py` | Writes the data files from the dataset's annotations | yes |
+| `scripts/website/build_agreement.py` | Writes the annotator agreement into `config.json` (only needed when the agreement test sets change) | yes |
 | `src/feedback_forensics/annotation/prompts/traits_v2.json` | The traits and their sources | yes |
-| `scripts/build_site.py` | Builds the static site from `personality-site/` | yes |
-| `personality-site/data.js`, `data_v1.js`, `examples/`, `responses/` | Data files written by `build_data.py` | ignored |
+| `scripts/website/build_site.py` | Builds the static site from the files above | yes |
+| `scripts/website/data.js`, `data_v1.js`, `examples/`, `responses/` | Data files written by `build_data.py` | ignored |
 | `forensics-data/` | The dataset ([rdnfn/ff-model-personality](https://huggingface.co/datasets/rdnfn/ff-model-personality) on Hugging Face) | ignored |
 | `website/` | Checkout of `rdnfn/ff-website`; the build writes into it | ignored, its own repository |
 
@@ -26,9 +26,9 @@ Set up once:
 
 Build and publish:
 
-    python personality-site/build_data.py forensics-data/ff-model-personality-v4/annotations
-    python personality-site/build_data.py --v1 <ff-model-personality>/data/v2/annotations   # data_v1.js: the paper's v1 traits
-    python scripts/build_site.py
+    python scripts/website/build_data.py forensics-data/ff-model-personality-v4/annotations
+    python scripts/website/build_data.py --v1 <ff-model-personality>/data/v2/annotations   # data_v1.js: the paper's v1 traits
+    python scripts/website/build_site.py
     git -C website add -A && git -C website commit -m "Rebuild" && git -C website push
 
 The first two commands are only needed when the dataset or `config.json` changed. No script calls a language model.

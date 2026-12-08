@@ -1,6 +1,6 @@
-"""Build the static website (GitHub Pages) from personality-site/ into website/, a checkout of rdnfn/ff-website.
+"""Build the static website (GitHub Pages) from this folder into website/, a checkout of rdnfn/ff-website.
 
-    python scripts/build_site.py
+    python scripts/website/build_site.py
 
 The site is served at https://feedbackforensics.com (`--site-url`, used for canonical links, the sitemap and the
 CNAME file GitHub Pages needs). `--base` is the path under it, for a preview somewhere else ("/repo/").
@@ -22,8 +22,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).parent.parent
-HERE = ROOT / "personality-site"  # the source: page.html, copy.json and the data files of build_data.py
+HERE = Path(__file__).parent  # the source: page.html, copy.json and the data files of build_data.py
+ROOT = HERE.parent.parent
 ORIGIN = "http://site.local"  # only used inside the headless browser
 PAGES = ["models", "time", "weirdness", "how", "annotator", "traits"]  # besides the home page, models and traits
 # what the artifact host adds around page.html

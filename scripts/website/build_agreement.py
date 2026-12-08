@@ -3,7 +3,7 @@ and Claude Opus 5.5 subagents on the two 100-pair test sets in
 forensics-data/fable-annotation-v3 (test100 with the manual corrections, test100b held out).
 Writes the result into config.json.
 
-    python personality-site/build_agreement.py
+    python scripts/website/build_agreement.py
 
 Two things are measured per trait, each as plain agreement and as Cohen's kappa:
 - relevance: do both say the trait is relevant (or both not)? Over all pairs.
@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
-BASE = HERE.parent / "forensics-data/fable-annotation-v3"
+BASE = HERE.parent.parent / "forensics-data/fable-annotation-v3"
 VOTES = ("none", "A", "B", "Both")
 
 
