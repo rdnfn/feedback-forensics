@@ -727,7 +727,7 @@ table.heat{border-collapse:separate;border-spacing:3px;font-size:13px}
 .wzcard.weird{--i:var(--f1);--t:var(--f1-bg)} .wzcard.boring{--i:var(--f2);--t:var(--f2-bg)} .wzcard:hover{translate:0 -2px;box-shadow:0 6px 0 -2px var(--c)}
 .wzcard .k{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--i)} .wzcard .k svg{flex:none}
 .wzcard .n{display:flex;align-items:center;gap:10px;font-size:clamp(20px,2.6vw,26px);font-weight:700;line-height:1.2}
-.wzcard p{color:var(--ink2)}
+.wzcard p{color:var(--ink2)} .wzcard{position:relative} .wzcard .n{text-decoration:none;color:inherit} .wzcard .n::after{content:"";position:absolute;inset:0} .wzcard p a{position:relative}
 .wzlist{list-style:none;margin:0;padding:0}
 .wzhead,.wzrow{display:grid;grid-template-columns:30px minmax(150px,240px) minmax(90px,1fr) 40px minmax(0,1.9fr);gap:6px 14px;align-items:center;padding:0 10px}
 .wzhead{font-size:12.5px;font-weight:600;color:var(--ink3);padding-bottom:6px;border-bottom:2px solid var(--panel-line)}
@@ -735,7 +735,8 @@ table.heat{border-collapse:separate;border-spacing:3px;font-size:13px}
 /* the place is the main figure of a row: the podium gets gold, silver and bronze boxes, the last place a black one */
 .wzrow .i{justify-self:center;min-width:28px;line-height:28px;border-radius:7px;text-align:center;font-size:16px;font-weight:700;color:var(--ink)}
 .wzrow .i.p1{background:#e8b923;color:#2b2000} .wzrow .i.p2{background:#c4c8cf;color:#22252a} .wzrow .i.p3{background:#cd8a52;color:#2a1605} .wzrow .i.pl{background:var(--ink);color:var(--bg)}
-.wzgap{display:flex;justify-content:center;align-items:center;gap:8px 28px;flex-wrap:wrap;font-size:13px;color:var(--ink3);padding:9px 10px;border-bottom:1px solid var(--rule);background:var(--soft)} .wzgap span:not(:nth-child(2)){font-weight:600;color:var(--ink2)} .wzrow .rname{text-decoration:none;color:var(--ink)} .wzrow .rname:hover b{text-decoration:underline}
+.wzgap{display:flex;justify-content:center;align-items:center;gap:8px 28px;flex-wrap:wrap;font-size:13px;color:var(--ink3);padding:9px 10px;border-bottom:1px solid var(--rule);background:var(--soft)} .wzgap a{font-weight:600}
+.wzax{position:relative;padding-left:26px} .wzaxis{position:absolute;left:0;top:30px;bottom:4px;width:18px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--ink3)} .wzaxis b{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:600;white-space:nowrap} .wzaxis i{flex:1;width:1px;background:var(--panel-line)} .wzrow .rname{text-decoration:none;color:var(--ink)} .wzrow .rname:hover b{text-decoration:underline}
 .wzrow .rname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wzbar{height:12px;border-radius:6px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--rule);overflow:hidden} .wzbar i{display:block;height:100%;border-radius:6px;background:var(--brand)}
 .wzrow .sc{font-size:12.5px;color:var(--ink2);text-align:right}
@@ -1767,8 +1768,8 @@ function weirdYears() {
 function weirdTable(group, traits, limit) {
   const all = weirdness(group, traits), rows = all.map((x, k) => ({ ...x, k })), max = Math.max(.5, Math.ceil(rows[0].score * 10) / 10), sc = x => Math.round(x.score * 100) + "%";
   const chip = (x, m) => `<a class="wzchip ${x.net > 0 ? "up" : "down"}" href="${link({ page: "trait", trait: x.t.id })}" data-tip="${esc(x.t.name)}: strength ${f2(m.s[x.t.i])}\nClearly more than ${x.below} of the ${group.length - 1} other models\nClearly less than ${x.above}\nWeirdness score on this trait: ${pct(Math.abs(x.net))}">${x.net > 0 ? "↑" : "↓"} ${esc(x.t.name)}</a>`;
-  return `<div class="sec" style="gap:0"><div class="wzhead"><span></span><span>Model</span><span>Weirdness</span><span></span><span>Furthest from the other models on</span></div>
-    <ol class="wzlist">${(limit && rows.length > 2 * limit ? [...rows.slice(0, limit), null, ...rows.slice(-limit)] : rows).map(x => !x ? `<li class="wzgap"><span>↑ Weirder</span><span>${rows.length - 2 * limit} models in between</span><span>↓ Less weird</span></li>` : `<li class="wzrow"><span class="i num ${x.k < 3 ? "p" + (x.k + 1) : x.k === rows.length - 1 ? "pl" : ""}"${x.k === rows.length - 1 ? ' data-tip="Last place: least weird"' : ""}>${x.k + 1}</span>
+  return `<div class="sec${limit ? " wzax" : ""}" style="gap:0">${limit ? '<div class="wzaxis" aria-hidden="true"><span>↑</span><b>Weirder</b><i></i><b>Less weird</b><span>↓</span></div>' : ""}<div class="wzhead"><span></span><span>Model</span><span>Weirdness</span><span></span><span>Furthest from the other models on</span></div>
+    <ol class="wzlist">${(limit && rows.length > 2 * limit ? [...rows.slice(0, limit), null, ...rows.slice(-limit)] : rows).map(x => !x ? `<li class="wzgap"><span>${rows.length - 2 * limit} models in between</span><a href="${link({ page: "weirdness" })}">Show full table</a></li>` : `<li class="wzrow"><span class="i num ${x.k < 3 ? "p" + (x.k + 1) : x.k === rows.length - 1 ? "pl" : ""}"${x.k === rows.length - 1 ? ' data-tip="Last place: least weird"' : ""}>${x.k + 1}</span>
       <a class="rname" href="${link({ model: x.m.id })}" aria-label="${esc(x.m.name)}: open in the model inspector">${logo(x.m)}<b>${esc(x.m.name)}</b></a>
       <span class="wzbar" data-tip="${esc(x.m.name)}: weirdness ${sc(x)}\nSets itself apart on ${x.apart} of ${traits.length} traits"><i style="width:${(x.score / max * 100).toFixed(1)}%"></i></span>
       <span class="sc num">${sc(x)}</span>
@@ -1778,15 +1779,16 @@ function weirdTable(group, traits, limit) {
 function weirdCards(rows, traits, among) {
   // a small line trophy in the weight of the page's other icons; the award itself is plain text next to it
   const trophy = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.500a2.500 2.500 0 0 0 2.500 4M17 6h2.500a2.500 2.500 0 0 1-2.500 4M12 14v4M8 20h8"/></svg>`;
-  const card = (x, k, cls, text) => `<a class="wzcard ${cls}" href="${link({ model: x.m.id })}"><span class="k">${trophy}${k}</span>
-      <span class="n">${logo(x.m)}${esc(x.m.name)}</span><p>${text}</p></a>`;
+  const card = (x, k, cls, text) => `<div class="wzcard ${cls}"><span class="k">${trophy}${k}</span>
+      <a class="n" href="${link({ model: x.m.id })}">${logo(x.m)}${esc(x.m.name)}</a><p>${text}</p></div>`;
   const first = rows[0], last = rows.at(-1);
   const names = xs => xs.map(x => `<b>${esc(x.t.name.toLowerCase())}</b>`).join(xs.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1");
   const sides = x => { const up = x.top.filter(y => y.net > 0), down = x.top.filter(y => y.net < 0); return [up.length ? "far more " + names(up) : "", down.length ? "far less " + names(down) : ""].filter(Boolean).join(", and "); };
   const of = among === "all" ? "all" : among;
+  const across = `${traits.length} <a href="${link({ page: "traits" })}">traits</a> we measure`;
   return `<div class="wztop">
-      ${card(first, "Most weird of " + of, "weird", first.top.length ? `Sets itself apart on ${first.apart} of ${traits.length} traits: ${sides(first)}.` : `Sets itself apart on ${first.apart} of ${traits.length} traits.`)}
-      ${card(last, "Least weird of " + of, "boring", `Sets itself apart on only ${last.apart} of ${traits.length} traits, and sits with the pack on the rest.`)}</div>`;
+      ${card(first, "Most weird of " + of, "weird", `Sits furthest from the middle of the pack across the ${across}.${first.top.length ? ` Most of all: ${sides(first)}.` : ""}`)}
+      ${card(last, "Least weird of " + of, "boring", `Sits closest to the middle of the pack across the ${across}: on a typical trait, about as many models show it more as show it less.`)}</div>`;
 }
 function weirdView(r) {
   const { all, of, years } = weirdYears();
@@ -2070,6 +2072,8 @@ if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.na
   traits: T.map(t => ({ id: t.id, name: t.name, category: t.category, definition: t.does, low_agreement: !!t.low })), reference: REF, csv: csvFor(M) });
 function render() {
   const r = route(), view = $("#view");
+  // visitor count: the first page is counted on load, later ones here when the page (not only a filter) changes
+  if (BASE && render.path !== location.pathname) { if (render.path && window.goatcounter && goatcounter.count) goatcounter.count(); render.path = location.pathname; }
   if (r.model && !byId[r.model]) r.model = null;
   const page = r.model ? "model" : r.page === "models" ? "models" : r.page === "trait" ? ((r.set === "v1" ? V1.traits : T).some(x => x.id === r.trait) ? "trait" : "traits") : r.page || "home";
   const y = scrollY, xs = $("#xscroll"), xkeep = xs && render.xkey === page + "/" + r.trait ? xs.scrollLeft : null;

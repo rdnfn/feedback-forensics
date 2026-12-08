@@ -74,6 +74,8 @@ def document(head, body, base, copy, title="", description="", url=None, drawn=N
 <style>{RESET}</style>
 <script>(s => {{ window.FF_BASE = s.base; window.FF_COPY = s.copy; }})({setup})</script>
 {extra}{head}
+<script>window.goatcounter = {{ path: () => location.host + location.pathname + location.search }}</script>
+<script data-goatcounter="https://feefoo.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 {body}</body>
