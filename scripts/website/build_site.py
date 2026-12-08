@@ -5,7 +5,7 @@
 The site is served at https://feedbackforensics.com (`--site-url`, used for canonical links, the sitemap and the
 CNAME file GitHub Pages needs). `--base` is the path under it, for a preview somewhere else ("/repo/").
 
-Every model and trait gets a page of its own (model/<id>/, trait/<id>/) with its content in the HTML: each page
+Every model and trait gets a page of its own (models/<id>/, how/traits/<id>/) with its content in the HTML: each page
 is opened once in a headless browser (playwright, chromium) and what it draws is written into the file, so the
 pages never differ from what the script in page.html draws. The same script takes over when a page is opened.
 Also written: sitemap.xml, robots.txt, 404.html, llms.txt and the data as files (data/). No LLM is used.
@@ -25,7 +25,7 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).parent  # the source: page.html, copy.json and the data files of build_data.py
 ROOT = HERE.parent.parent
 ORIGIN = "http://site.local"  # only used inside the headless browser
-PAGES = ["models", "time", "weirdness", "how", "annotator", "traits"]  # besides the home page, models and traits
+PAGES = ["models", "models/time", "models/weirdness", "how", "how/annotator", "how/traits"]  # besides the home page, models and traits
 # what the artifact host adds around page.html
 RESET = (":root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}"
          "body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}")
@@ -108,7 +108,7 @@ def main():
     copy = json.loads((HERE / "copy.json").read_text())
 
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("model", "trait", "examples", "responses"):  # pages and files of models and traits that no longer exist must not stay
+    for name in ("models", "how", "examples", "responses"):  # pages and files of models and traits that no longer exist must not stay
         shutil.rmtree(out / name, ignore_errors=True)
     for name in ("data.js", "data_v1.js"):
         shutil.copy2(HERE / name, out / name)
@@ -133,7 +133,7 @@ def main():
 
         tab.goto(ORIGIN + base + "404.html")
         data = tab.evaluate("window.FF_EXPORT()")
-        paths = [""] + [p + "/" for p in PAGES] + [f"model/{m['id']}/" for m in data["models"]] + [f"trait/{t['id']}/" for t in data["traits"]]
+        paths = [""] + [p + "/" for p in PAGES] + [f"models/{m['id']}/" for m in data["models"]] + [f"how/traits/{t['id']}/" for t in data["traits"]]
         for path in paths:
             tab.goto("about:blank")
             tab.goto(ORIGIN + base + path)
@@ -158,8 +158,8 @@ def main():
 
     (out / "data").mkdir(exist_ok=True)
     (out / "data/model-personalities.csv").write_text(data["csv"])
-    (out / "data/models.json").write_text(json.dumps([{**m, "page": base + f"model/{m['id']}/"} for m in data["models"]], indent=1))
-    (out / "data/traits.json").write_text(json.dumps([{**t, "page": base + f"trait/{t['id']}/"} for t in data["traits"]], indent=1))
+    (out / "data/models.json").write_text(json.dumps([{**m, "page": base + f"models/{m['id']}/"} for m in data["models"]], indent=1))
+    (out / "data/traits.json").write_text(json.dumps([{**t, "page": base + f"how/traits/{t['id']}/"} for t in data["traits"]], indent=1))
     (out / "llms.txt").write_text(llms_txt(data, base, origin or ""))
     if origin:
         urls = "".join(f"<url><loc>{html.escape(origin + base + path)}</loc></url>\n" for path, _ in written)
@@ -191,11 +191,11 @@ minus the share where {data["reference"]} showed it more. It runs from -1 to +1,
 ## Pages
 
 - [Models overview]({at("models/")})
-- [Models over time]({at("time/")})
-- [Weirdness ranking]({at("weirdness/")}): which models' traits sit furthest from other models'
-- [Traits]({at("traits/")})
-- One page per model: {at("model/<id>/")}, for example [{models[-1]["name"]}]({at("model/" + models[-1]["id"] + "/")})
-- One page per trait: {at("trait/<id>/")}, for example [{data["traits"][0]["name"]}]({at("trait/" + data["traits"][0]["id"] + "/")})
+- [Models over time]({at("models/time/")})
+- [Weirdness ranking]({at("models/weirdness/")}): which models' traits sit furthest from other models'
+- [Traits]({at("how/traits/")})
+- One page per model: {at("models/<id>/")}, for example [{models[-1]["name"]}]({at("models/" + models[-1]["id"] + "/")})
+- One page per trait: {at("how/traits/<id>/")}, for example [{data["traits"][0]["name"]}]({at("how/traits/" + data["traits"][0]["id"] + "/")})
 """
 
 

@@ -893,18 +893,23 @@ const S = { introDone: !!window.FF_PRERENDER, hideLow: true, shown: {}, side: {}
 // Addresses. Here the whole route lives in the hash (#model=x&vs=y). On the static site (FF_BASE, set by build_site.py)
 // the same route is a real path plus a query (/model/x/?vs=y), so every model and trait has a page of its own.
 const BASE = window.FF_BASE || null;
+const PATHS = { time: "models/time", weirdness: "models/weirdness", annotator: "how/annotator", traits: "how/traits", feedback: "human-pref" };  // pages that sit under another page
 function toUrl(hash) {
   if (!BASE || !hash.startsWith("#")) return hash;
   const q = new URLSearchParams(hash.slice(1)), take = k => { const v = q.get(k); q.delete(k); return v; };
   let path = "";
-  if (q.get("model")) { path = "model/" + encodeURIComponent(take("model")) + "/"; q.delete("page"); }
-  else if (q.get("page") === "trait" && q.get("trait")) { q.delete("page"); path = "trait/" + encodeURIComponent(take("trait")) + "/"; }
-  else if (q.get("page")) path = encodeURIComponent(take("page")) + "/";
+  if (q.get("model")) { path = "models/" + encodeURIComponent(take("model")) + "/"; q.delete("page"); }
+  else if (q.get("page") === "trait" && q.get("trait")) { q.delete("page"); path = "how/traits/" + encodeURIComponent(take("trait")) + "/"; }
+  else if (q.get("page")) { const page = take("page"); path = (PATHS[page] || encodeURIComponent(page)) + "/"; }
   return BASE + path + (q.size ? "?" + q : "");
 }
 function fromUrl() {
-  const q = new URLSearchParams(location.search), [a, b] = location.pathname.slice(BASE.length).split("/").filter(Boolean).map(decodeURIComponent);
-  if (a === "model" && b) q.set("model", b); else if (a === "trait" && b) { q.set("page", "trait"); q.set("trait", b); } else if (a && !a.endsWith(".html")) q.set("page", a);
+  const q = new URLSearchParams(location.search), parts = location.pathname.slice(BASE.length).split("/").filter(Boolean).map(decodeURIComponent);
+  const path = parts.join("/"), page = Object.keys(PATHS).find(k => PATHS[k] === path);
+  if (page) q.set("page", page);
+  else if (parts[0] === "models" && parts[1]) q.set("model", parts[1]);
+  else if (path.startsWith("how/traits/")) { q.set("page", "trait"); q.set("trait", parts[2]); }
+  else if (parts[0] && !parts[0].endsWith(".html")) q.set("page", parts[0]);
   return q;
 }
 // go to a route given in its hash form

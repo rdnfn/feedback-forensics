@@ -46,7 +46,7 @@ How the build works:
 
 - `page.html` is one script that draws every page. On its own it runs as a single page with the route in the
   hash (`#model=claude-opus-5`). The build sets `FF_BASE`, which switches the same script to real addresses
-  (`/model/claude-opus-5/`).
+  (`/models/claude-opus-5/`).
 - The build opens every page once in a headless browser and writes what the script drew into
   `<page>/index.html`, together with the page's title, description and canonical link. Search engines and
   agents that run no JavaScript get the full text; in a browser the script takes over.
