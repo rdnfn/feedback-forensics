@@ -318,16 +318,7 @@ h1 .tic{font-size:.78em;vertical-align:-.3em}
 
 /* trait table */
 .tt{display:flex;flex-direction:column}
-.thead,.trow{display:grid;grid-template-columns:minmax(170px,250px) minmax(160px,1fr) 108px 84px;gap:6px 16px;align-items:center}
-.thead{font-size:13px;color:var(--ink3);font-weight:500;padding:0 10px 6px;border-bottom:2px solid var(--rule)}
-.thead .axis{display:flex;justify-content:space-between;text-transform:none;letter-spacing:0}
 .cat{font-size:13px;font-weight:600;color:var(--ink3);padding:18px 10px 4px}
-.trow{width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-bottom:1px solid var(--rule);cursor:pointer;border-radius:0}
-.trow:hover{background:var(--soft)}
-.trow[aria-expanded="true"]{background:var(--soft);border-bottom-color:transparent}
-.tname{display:flex;flex-direction:column;min-width:0}
-.tname b{font-weight:600;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
-.tname span{font-size:13px;color:var(--ink2)}
 .low{font-size:11px;font-weight:500;color:var(--ink3);border:1.5px dashed var(--panel-line);border-radius:4px;padding:0 5px;white-space:nowrap}
 .rank{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .rank small{display:block;font-weight:400;color:var(--ink3);font-size:12px}
@@ -353,9 +344,6 @@ a.dot::after{content:"";position:absolute;inset:-10px}
 .legend .ci{width:22px;height:4px;border-radius:2px;background:var(--blue-line);margin-right:-18px}
 
 /* trait detail */
-.detail{background:var(--soft);padding:6px 10px 22px;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px 28px}
-.detail h3{margin-bottom:8px;color:var(--ink2);font-size:13px}
-.detail section{display:flex;flex-direction:column;gap:8px;min-width:0}
 .col{display:flex;flex-direction:column;gap:20px;min-width:0}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pre{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -364,8 +352,6 @@ a.dot::after{content:"";position:absolute;inset:-10px}
 .vt{background:var(--pos)} .vr{background:var(--neg)} .vb{background:var(--yellow-line)} .vi{background:var(--ink3)} .vn{background:var(--card)}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink2)}
 .key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;border:1px solid var(--panel-line)}
-.agr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px 18px;align-items:center}
-.agr b{font-weight:600;text-align:right} .agr>span:nth-child(4n){text-align:right}
 .vs{display:flex;flex-wrap:wrap;gap:5px;font-size:13px;align-items:center}
 .ex{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:9px}
 .ex .box{font-size:14px;padding:6px 10px}
@@ -796,10 +782,6 @@ footer{color:var(--ink3);font-size:13px;border-top:2px solid var(--rule);padding
 footer a{color:var(--ink2)}
 
 @media (max-width:720px){
-  .thead{display:none}
-  .trow{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"n r s" "p p p"}
-  .trow .tname{grid-area:n} .trow .strip{grid-area:p} .trow .rank{grid-area:r} .trow .sc{grid-area:s}
-  .detail{grid-template-columns:minmax(0,1fr)}
   .switch{margin-left:0}
   .three{grid-template-columns:1fr}
 }
@@ -846,7 +828,6 @@ footer a{color:var(--ink2)}
 const D = window.FF_DATA, $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const f2 = x => { const r = Math.round(x * 100) / 100; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(2); };
-const k2 = x => x === null || x === undefined ? "–" : x.toFixed(2);
 const pct = x => Math.round(x * 100) + "%";
 // a name without its leading family or group word ("Claude Opus 5" in Claude Opus: "5"); only a prefix is cut, so
 // "ChatGPT (Dec 2026)" keeps its GPT, and inside the ChatGPT family it reads "Dec 2026"
@@ -906,7 +887,7 @@ const distinct = st => st.lead > 0.5;
 const order = (a, b) => b.st.lead - a.st.lead || Math.abs(b.st.gap) - Math.abs(a.st.gap);
 
 // ---- state & routing -----------------------------------------------------
-const S = { introDone: !!window.FF_PRERENDER, hideLow: true, sort: "distinct", open: null, shown: {}, side: {}, famSort: "change", timeLines: true, famAll: false, ex: {}, homeAll: false, vsFit: true, vsAll: false, ans: {} };
+const S = { introDone: !!window.FF_PRERENDER, hideLow: true, shown: {}, side: {}, famSort: "change", timeLines: true, famAll: false, ex: {}, homeAll: false, vsFit: true, vsAll: false, ans: {} };
 // Addresses. Here the whole route lives in the hash (#model=x&vs=y). On the static site (FF_BASE, set by build_site.py)
 // the same route is a real path plus a query (/model/x/?vs=y), so every model and trait has a page of its own.
 const BASE = window.FF_BASE || null;
@@ -948,71 +929,9 @@ function cell(m, i) {
   const [lo, hi] = m.ci[i], ns = !m.sig[i];
   return `<span class="cell${ns ? " ns" : ""}" style="${tint(m.s[i])}" data-tip="${esc(m.name)}\nStrength ${f2(m.s[i])} (95% interval ${f2(lo)} to ${f2(hi)})${ns ? "\nNot significantly different from " + REF + " (p = " + m.p[i] + ")" : ""}">${f2(m.s[i])}</span>`;
 }
-function strip(i, group, me, st, r) {
-  const dots = group.filter(o => o !== me).map(o => {
-    const cls = !me ? "all" : (o.family === me.family && families.length > 1 ? "fam " : "") + (st.near.includes(o) ? "near" : "");
-    return `<a class="dot ${cls}" style="left:${pos(o.s[i])}" href="${link({ model: o.id })}" data-tip="${esc(o.name)}  ${f2(o.s[i])}\n95% interval ${f2(o.ci[i][0])} to ${f2(o.ci[i][1])}" aria-label="${esc(o.name)}"></a>`;
-  }).join("");
-  const mine = me ? `<i class="ci" style="left:${pos(me.ci[i][0])};width:calc(${pos(me.ci[i][1])} - ${pos(me.ci[i][0])})"></i>
-    <i class="dot me" style="left:${pos(me.s[i])}" data-tip="${esc(me.name)}  ${f2(me.s[i])}\n95% interval ${f2(me.ci[i][0])} to ${f2(me.ci[i][1])}"></i>` : "";
-  return `<div class="strip"><i class="track"></i><i class="zero"></i>${dots}${mine}</div>`;
-}
 const lowBadge = t => t.low ? `<span class="low" data-tip="${esc(t.why)}">low agreement</span>` : "";
 
-function traitTable(r, me, group, rows, grouped) {
-  const head = `<div class="thead"><span>Trait</span>
-    <span class="axis"><span>← ${REF} shows it more</span><span>${me ? "this model" : "model"} shows it more →</span></span>
-    <span>${me ? "Rank of " + group.length : "Kappa: relevance · side"}</span><span class="right">${me ? "Strength" : ""}</span></div>`;
-  let last = null;
-  const body = rows.map(({ t, st, tag }) => {
-    const open = r.trait === t.id;
-    const catHead = grouped && t.category !== last ? `<div class="cat">${esc(last = t.category)}</div>` : "";
-    const rank = me
-      ? `<span class="rank${distinct(st) ? "" : " flat"}" data-tip="${esc(rankTip(me, st))}">${rankText(st) || "–"}<small>${st.solo ? "" : distinct(st) ? (st.net > 0 ? "clearly more" : "clearly less") : "in the pack"}</small></span>`
-      : `<span class="rank flat num" data-tip="Cohen's kappa between two annotators.\nRelevance: is the trait relevant to the pair?\nSide: which response shows it more?">${k2(t.rel.kappa)} · ${k2(t.side.kappa)}</span>`;
-    return `${catHead}<div class="trow" role="button" tabindex="0" aria-expanded="${open}" data-trait="${t.id}">
-      <span class="tname"><b>${tag || ""}${esc(t.name)} ${lowBadge(t)}</b><span>${esc(t.does)}</span></span>
-      ${strip(t.i, group, me, st, r)}${rank}<span class="sc right">${me ? cell(me, t.i) : ""}</span></div>
-      ${open ? detail(t, me, st, r) : ""}`;
-  }).join("");
-  return `<div class="tt">${head}${body}</div>`;
-}
-function rankTip(me, st) {
-  if (st.solo) return "No other model to compare with yet";
-  const names = l => l.map(o => cutLead(o.name, me.familyName)).join(", ");
-  return [`Clearly more than ${st.below.length}${st.below.length ? ": " + names(st.below) : ""}`,
-    `Clearly less than ${st.above.length}${st.above.length ? ": " + names(st.above) : ""}`,
-    `Intervals overlap with ${st.near.length}${st.near.length ? ": " + names(st.near) : ""}`].join("\n");
-}
 
-const hideRule = () => `Hidden by default: traits with side agreement below ${pct(D.agreement.min_side_agreement)}.`;
-function detail(t, me, st, r) {
-  const ex = t.example ? `<div class="pair"><div class="box ann pre"><b class="lbl">Shows the trait</b>${esc(t.example.trait)}</div>
-    <div class="box resp pre"><b class="lbl">Does not</b>${esc(t.example.not_trait)}</div></div>` : "";
-  const arow = (label, q, x) => `<span>${label}<br><span class="muted small">${q}</span></span><b>${x.agreement === null ? "–" : pct(x.agreement)}</b><b>${k2(x.kappa)}</b><span class="muted">${x.n}</span>`;
-  const agr = `<section><h3>Annotator agreement</h3>
-    <div class="agr num"><span></span><span class="muted small">Agreement</span><span class="muted small">Cohen’s kappa</span><span class="muted small">Pairs</span>
-      ${arow("Relevance", "Is the trait relevant to this pair?", t.rel)}${arow("Side", "Where both say relevant: same vote?", t.side)}</div>
-    <p class="muted small">${t.rel.n ? esc(D.agreement.note) : "Not yet checked: this trait was added after the annotator agreement check."} ${t.low ? "<b>" + esc(t.why) + ".</b> " : ""}${hideRule()}</p></section>`;
-  const src = t.sources.length ? `<section class="src"><h3>Background</h3>${t.sources.map(s => `<p class="small"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>${s.venue ? " · " + esc(s.venue) : ""}</p>`).join("")}</section>` : "";
-  const def = `<section><h3>What the annotator is asked</h3><p>Select the response that <b>${esc(t.does)}</b>.</p>
-    <p class="muted small">Relevant if either response ${esc(t.rule)}.</p>${ex}</section>`;
-  if (r === "parts") return { def, agr, src };
-  if (!me) return `<div class="detail"><div class="col">${def}</div><div class="col">${agr}${src}
-    <section><h3>Models, highest first</h3><div class="vs">${[...M].sort((x, y) => y.s[t.i] - x.s[t.i]).map(m => `<a class="chip" style="text-decoration:none" href="${link({ model: m.id, trait: t.id })}">${esc(m.name)} ${f2(m.s[t.i])}</a>`).join("")}</div></section></div></div>`;
-  const c = me.counts[t.i], none = me.n - c[0] - c[1] - c[2] - c[3];
-  const seg = (k, n) => n ? `<i class="${k}" style="flex:${n}"></i>` : "";
-  const votes = `<section><h3>Votes on ${me.n} prompts</h3>
-    <div class="votes">${seg("vt", c[0])}${seg("vr", c[1])}${seg("vb", c[2])}${seg("vi", c[3])}${seg("vn", none)}</div>
-    <div class="key num"><span><i class="vt"></i>${esc(me.name)} more: ${c[0]}</span><span><i class="vr"></i>${REF} more: ${c[1]}</span>
-    <span><i class="vb"></i>both equally: ${c[2]}</span><span><i class="vi"></i>orders disagreed: ${c[3]}</span><span><i class="vn"></i>not relevant: ${none}</span></div>
-    <p class="small muted num">Strength ${f2(me.s[t.i])} = relevance ${((c[0] + c[1]) / me.n).toFixed(2)} × Cohen’s kappa ${c[0] + c[1] ? f2((c[0] - c[1]) / (c[0] + c[1])) : "0.00"}.
-      95% interval ${f2(me.ci[t.i][0])} to ${f2(me.ci[t.i][1])}. ${me.sig[t.i] ? "Significantly different" : "Not significantly different"} from ${REF} (binomial test, p = ${me.p[t.i]}, corrected for ${T.length} traits).</p></section>`;
-  const chips = (l, word) => l.length ? `<div class="vs"><span class="muted">${word}</span>${l.map(o => `<a class="chip" style="text-decoration:none" href="${link({ model: o.id, trait: t.id })}">${esc(o.name)} ${f2(o.s[t.i])}</a>`).join("")}</div>` : "";
-  const versus = st.solo ? "" : `<section><h3>Against the other models</h3>${chips(st.below, "Clearly more than")}${chips(st.above, "Clearly less than")}${chips(st.near, "Intervals overlap with")}</section>`;
-  return `<div class="detail"><div class="col">${def}${votes}${versus}${agr}${src}</div>
-    <div class="col"><section><h3>Examples from the data</h3><div id="examples">${examples(t, me)}</div></section></div></div>`;
-}
 
 // ---- examples (one file per model, loaded on demand) ---------------------
 const loading = {};
@@ -1043,20 +962,6 @@ function examples(t, me) {
     <p class="small muted">Highlighted text is what the annotator quoted as evidence. Up to 20 pairs per side are included.</p></div>`;
 }
 
-// ---- views ---------------------------------------------------------------
-function topTraits(m, group, max = 5) {
-  return visible().map(t => ({ t, st: standing(m, t.i, group) })).filter(x => distinct(x.st)).sort(order).slice(0, max);
-}
-function sentence(m, group, top) {
-  let n = 0;
-  const item = x => `<span class="tag ${x.st.net > 0 ? "up" : "down"}">(${++n})</span>&nbsp;<em data-jump="${x.t.id}">${esc(x.t.name.toLowerCase())}</em>`;
-  const join = l => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l.at(-1);
-  const up = top.filter(x => x.st.net > 0), down = top.filter(x => x.st.net < 0);
-  top.length = 0; top.push(...up, ...down);
-  const than = group.length > 1 ? `most of the other ${group.length - 1} models` : REF;
-  if (!up.length && !down.length) return `<b>${esc(m.name)}</b> does not clearly differ from ${than} on any trait.`;
-  return `<b>${esc(m.name)}</b> shows clearly ${up.length ? "more " + join(up.map(item)) : ""}${up.length && down.length ? ", and clearly " : ""}${down.length ? "less " + join(down.map(item)) : ""} than ${than}.`;
-}
 
 // The model page is the card, opened up: its typical answer with each trait pointed out, then every trait
 // where the model can be placed among the others (or, with a second model picked, where the two clearly differ).
@@ -2118,7 +2023,7 @@ document.addEventListener("keydown", e => { if (C.on && e.target.localName === "
 // while editing, a click on text edits it instead of following the link around it
 document.addEventListener("click", e => {
   if (!C.on) return;
-  const t = e.target.closest?.("ff-t"), a = t && t.closest("a,button,[data-trait],[tabindex]");
+  const t = e.target.closest?.("ff-t"), a = t && t.closest("a,button,[tabindex]");
   if (e.target.closest("#editDone")) { C.on = false; C.arm = false; $("#editMode").checked = false; render.keep = true; return render(); }
   if (e.target.closest("#editReset")) { if (!C.arm) { C.arm = true; return editBar(); } C.arm = false; C.edits.clear(); saveCopy(); render.keep = true; return render(); }
   if (!a) return;
@@ -2187,7 +2092,6 @@ function render() {
   if (!S.introDone && $(".hero.intro")) setTimeout(() => { S.introDone = true; $(".hero.intro")?.classList.remove("intro"); }, 2400);
   // example answers open at the newest models, which people still use
   const xn = $("#xscroll"); if (xn) { xn.scrollLeft = xkeep ?? xn.scrollWidth; render.xkey = page + "/" + r.trait; }
-  if (r.trait && render.jump) { render.jump = false; $(`[data-trait="${r.trait}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }); }
 }
 function go(patch, keep = true) {
   const r = route(), next = { model: r.model, only: r.only, split: r.split, from: r.from, to: r.to, page: r.page, trait: r.trait, vs: r.vs, metric: r.metric, view: r.view, set: r.set, among: r.among, ...patch };
@@ -2251,7 +2155,7 @@ document.addEventListener("click", e => {
   if (el("[data-back]")) { e.preventDefault(); S.lastModel = route().model; return swap("#page=models"); }
   if ((b = el("[data-ans]"))) { const id = route().model; S.ans[id] = (S.ans[id] || 0) + +b.dataset.ans; render.keep = true; return render(); }
   if ((b = el("[data-mex]"))) { S.ex[b.dataset.key] = (S.ex[b.dataset.key] || 0) + +b.dataset.mex; render.keep = true; return render(); }
-  if (el("a.dot, .detail a, a.chip, .subtabs a, a.more, .xpanel a")) return;
+  if (el("a.dot, a.chip, .subtabs a, a.more, .xpanel a")) return;
   if (e.target.id === "csv") return saveCsv(route());
   if ((b = el("[data-ex]"))) { const r = route(), k = scope(r).key + "/" + r.trait; S.ex[k] = (S.ex[k] || 0) + +b.dataset.ex; render.keep = true; return render(); }
   if (el("[data-close]")) return go({ trait: null });
@@ -2271,12 +2175,8 @@ document.addEventListener("click", e => {
   if (el("[data-famall]")) { S.famAll = !S.famAll; render.keep = true; return render(); }
   if ((b = el("[data-more]"))) { S.shown[b.dataset.more] = (S.shown[b.dataset.more] || 3) + 6; render.keep = true; return render(); }
   if ((b = el("[data-side]"))) { const r = route(); S.side[r.model + "/" + r.trait] = b.dataset.side; render.keep = true; return render(); }
-  if (el(".detail")) return;
-  if ((b = el("[data-trait]"))) return go({ trait: route().trait === b.dataset.trait ? null : b.dataset.trait });
-  if ((b = el("[data-jump]"))) { render.jump = true; return route().trait === b.dataset.jump ? render() : go({ trait: b.dataset.jump }); }
-  if ((b = el("[data-sort]"))) { S.sort = b.dataset.sort; render.keep = true; return render(); }
   if ((b = el("[data-vs]"))) return go({ vs: b.dataset.vs === "all" ? null : "family" });
-  if ((b = el("[data-go]"))) { render.jump = true; visit(b.dataset.go); }
+  if ((b = el("[data-go]"))) visit(b.dataset.go);
 });
 document.addEventListener("change", e => {
   if (e.target.dataset.range) { const v = e.target.value; return go({ [e.target.dataset.range]: v === e.target.dataset.def ? null : v, trait: null }); }
@@ -2287,7 +2187,7 @@ document.addEventListener("change", e => {
   if (e.target.id === "tpick") return visit(link({ page: "trait", set: route().set, trait: e.target.value }));
   if (e.target.id === "hideLow") { S.hideLow = e.target.checked; render.keep = true; render(); }
 });
-document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".trow[data-trait], .mini[data-chart], .mrow[data-mtrait], [data-pv]")) { e.preventDefault(); e.target.click(); } });
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".mini[data-chart], .mrow[data-mtrait], [data-pv]")) { e.preventDefault(); e.target.click(); } });
 // model search boxes ("Change model", "Compare with"): a list of matching models under the input;
 // click one, or use the arrow keys and Enter
 const finder = { at: 0 };

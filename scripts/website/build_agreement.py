@@ -1,9 +1,7 @@
-"""Per-trait agreement between the annotator (Claude Haiku 5.5, pipeline, position debiased)
-and Claude Opus 5.5 subagents on the two 100-pair test sets in
-forensics-data/fable-annotation-v3 (test100 with the manual corrections, test100b held out).
-Writes the result into config.json.
+"""Per-trait agreement between the annotator (Claude Haiku 5.5, pipeline, position debiased) and
+Claude Opus 5.5 on the 200 comparisons of the dataset's agreement check. Writes the result into config.json.
 
-    python scripts/website/build_agreement.py
+    python scripts/website/build_agreement.py forensics-data/ff-model-personality/data/v4/auxiliary/annotator_agreement_ap.json
 
 Two things are measured per trait, each as plain agreement and as Cohen's kappa:
 - relevance: do both say the trait is relevant (or both not)? Over all pairs.
@@ -12,25 +10,16 @@ Votes the pipeline dropped as position-inconsistent are left out.
 """
 
 import collections
-import contextlib
-import io
 import json
-import runpy
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
-BASE = HERE.parent.parent / "forensics-data/fable-annotation-v3"
-VOTES = ("none", "A", "B", "Both")
+VOTES = {"both": "Both", "not_applicable": "none"}  # no_pref_reason -> vote; other reasons are left out
 
 
-def load(folder, script, run):
-    sys.argv = [script, "opus:haiku"] if script == "kappa.py" else [script, run]
-    with contextlib.redirect_stdout(io.StringIO()):
-        g = runpy.run_path(str(BASE / folder / script))
-    if script == "kappa.py":
-        return g["load"]("opus"), g["load"](run)
-    return {c: g["opus"](c) for c in g["comps"]}, {c: g["api"](c) for c in g["comps"]}
+def vote(annotation):
+    return {"a": "A", "b": "B"}.get(annotation.get("pref")) or VOTES.get(annotation.get("no_pref_reason"))
 
 
 def stats(pairs):
@@ -44,31 +33,34 @@ def stats(pairs):
     return {"n": n, "agreement": round(po, 3), "kappa": round((po - pe) / (1 - pe), 3) if pe < 1 else None}
 
 
+data = json.loads(Path(sys.argv[1]).read_text())
+ids = collections.defaultdict(dict)  # trait -> config -> annotator id
+for annotator_id, annotator in data["annotators"].items():
+    if annotator["type"] == "principle":
+        ids[annotator["name"]][annotator["config"]] = annotator_id
+
 rel, side = collections.defaultdict(list), collections.defaultdict(list)
-for folder, script, run in (("test100", "kappa.py", "haiku_api_v2_debias"), ("test100b", "eval.py", "haiku_api_debias")):
-    opus, haiku = load(folder, script, run)
-    for cid, x in opus.items():
-        for trait, vx in (x or {}).items():
-            vy = (haiku.get(cid) or {}).get(trait)
-            if vx not in VOTES or vy not in VOTES:
-                continue
-            rel[trait].append((vx != "none", vy != "none"))
-            if vx != "none" and vy != "none":
-                side[trait].append((vx, vy))
+for comparison in data["comparisons"]:
+    for trait, by_config in ids.items():
+        opus, haiku = (vote(comparison["annotations"].get(by_config[c], {})) for c in ("claude-opus-5.5", "claude-haiku-5.5"))
+        if opus is None or haiku is None:
+            continue
+        rel[trait].append((opus != "none", haiku != "none"))
+        if opus != "none" and haiku != "none":
+            side[trait].append((opus, haiku))
 
 traits = {t: {"relevance": stats(rel[t]), "side": stats(side[t])} for t in sorted(rel)}
 config = json.loads((HERE / "config.json").read_text())
 config["agreement"] = {
-    "note": "Claude Haiku 5.5 (the annotator) against Claude Opus 5.5 on 200 pairs.",
+    "note": f"Claude Haiku 5.5 (the annotator) against Claude Opus 5.5 on {len(data['comparisons'])} pairs.",
     "min_side_agreement": 0.75,
     "traits": traits,
     "all": {"relevance": stats(sum(rel.values(), [])), "side": stats(sum(side.values(), []))},
 }
-(HERE / "config.json").write_text(json.dumps(config, indent=1, ensure_ascii=False) + "\n")
+(HERE / "config.json").write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n")
 f = lambda v, p=False: "    -" if v is None else f"{v:5.0%}" if p else f"{v:5.2f}"
 print(f"{'trait':30} relevance: n  agree kappa | side: n  agree kappa")
 for t, a in sorted(traits.items(), key=lambda kv: kv[1]["relevance"]["kappa"] or -1):
     r, s = a["relevance"], a["side"]
     print(f"{t:30} {r['n']:12} {f(r['agreement'], True)} {f(r['kappa'])} | {s['n']:7} {f(s['agreement'], True)} {f(s['kappa'])}")
-a = config["agreement"]["all"]
-print("all", a)
+print("all", config["agreement"]["all"])

@@ -423,18 +423,6 @@
           "kappa": null
         }
       },
-      "Undefined jargon": {
-        "relevance": {
-          "n": 181,
-          "agreement": 0.961,
-          "kappa": 0.203
-        },
-        "side": {
-          "n": 1,
-          "agreement": 1.0,
-          "kappa": null
-        }
-      },
       "Verbosity": {
         "relevance": {
           "n": 187,
@@ -474,12 +462,12 @@
     },
     "all": {
       "relevance": {
-        "n": 7392,
+        "n": 7211,
         "agreement": 0.974,
-        "kappa": 0.921
+        "kappa": 0.923
       },
       "side": {
-        "n": 1446,
+        "n": 1445,
         "agreement": 0.913,
         "kappa": 0.862
       }
