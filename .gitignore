@@ -200,3 +200,6 @@ CLAUDE.local.md
 
 # model personality page (draft, built from forensics-data)
 personality-site/
+
+# checkout of rdnfn/ff-website, the built website (see AGENTS.md)
+website/
