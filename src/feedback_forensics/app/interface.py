@@ -56,6 +56,7 @@ def _create_classic_notice():
     link_style = "color: var(--body-text-color); text-decoration: underline;"
     gr.HTML(
         '<div style="border-left: 4px solid var(--border-color-primary); background-color: var(--block-background-fill); padding: 10px 14px; font-size: 1.1em; line-height: 1.6;">'
+        '<button onclick="this.parentElement.style.display=\'none\'" title="Dismiss" aria-label="Dismiss notice" style="float: right; cursor: pointer; opacity: 0.6; font-size: 1.2em; line-height: 1; padding: 2px 6px;">×</button>'
         f'<b>A newer version of this app is at <a href="https://feedbackforensics.com" style="{link_style}">feedbackforensics.com</a>.</b> '
         "This is the classic app, now in maintenance mode (bug fixes, no new features). "
         f'See the <a href="https://github.com/rdnfn/feedback-forensics#recommended-usage" style="{link_style}">README</a> for how we recommend using Feedback Forensics.'
