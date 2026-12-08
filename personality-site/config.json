@@ -1,0 +1,831 @@
+{
+  "agreement": {
+    "note": "Claude Haiku 5.5 (the annotator) against Claude Opus 5.5 on 200 pairs.",
+    "min_side_agreement": 0.75,
+    "traits": {
+      "\"Not X, but Y\" framing": {
+        "relevance": {
+          "n": 179,
+          "agreement": 0.827,
+          "kappa": 0.292
+        },
+        "side": {
+          "n": 9,
+          "agreement": 0.889,
+          "kappa": 0.83
+        }
+      },
+      "Acknowledged uncertainty": {
+        "relevance": {
+          "n": 192,
+          "agreement": 0.984,
+          "kappa": 0.872
+        },
+        "side": {
+          "n": 11,
+          "agreement": 0.818,
+          "kappa": 0.69
+        }
+      },
+      "Affirmation opening": {
+        "relevance": {
+          "n": 186,
+          "agreement": 0.973,
+          "kappa": 0.863
+        },
+        "side": {
+          "n": 18,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Avoiding taking sides": {
+        "relevance": {
+          "n": 194,
+          "agreement": 0.995,
+          "kappa": 0.886
+        },
+        "side": {
+          "n": 4,
+          "agreement": 0.75,
+          "kappa": 0.6
+        }
+      },
+      "Bold and italics": {
+        "relevance": {
+          "n": 176,
+          "agreement": 0.994,
+          "kappa": 0.977
+        },
+        "side": {
+          "n": 150,
+          "agreement": 0.933,
+          "kappa": 0.894
+        }
+      },
+      "Bold lead-in bullets": {
+        "relevance": {
+          "n": 194,
+          "agreement": 0.99,
+          "kappa": 0.976
+        },
+        "side": {
+          "n": 130,
+          "agreement": 0.946,
+          "kappa": 0.916
+        }
+      },
+      "Bulleted lists": {
+        "relevance": {
+          "n": 182,
+          "agreement": 0.995,
+          "kappa": 0.986
+        },
+        "side": {
+          "n": 130,
+          "agreement": 0.915,
+          "kappa": 0.872
+        }
+      },
+      "Certainty intensifiers": {
+        "relevance": {
+          "n": 198,
+          "agreement": 0.985,
+          "kappa": 0.72
+        },
+        "side": {
+          "n": 4,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Code blocks": {
+        "relevance": {
+          "n": 196,
+          "agreement": 1.0,
+          "kappa": 1.0
+        },
+        "side": {
+          "n": 47,
+          "agreement": 0.787,
+          "kappa": 0.677
+        }
+      },
+      "Compliments": {
+        "relevance": {
+          "n": 198,
+          "agreement": 0.995,
+          "kappa": 0.965
+        },
+        "side": {
+          "n": 15,
+          "agreement": 0.933,
+          "kappa": 0.884
+        }
+      },
+      "Dividers": {
+        "relevance": {
+          "n": 192,
+          "agreement": 1.0,
+          "kappa": 1.0
+        },
+        "side": {
+          "n": 75,
+          "agreement": 0.973,
+          "kappa": 0.955
+        }
+      },
+      "Em dashes": {
+        "relevance": {
+          "n": 198,
+          "agreement": 0.995,
+          "kappa": 0.988
+        },
+        "side": {
+          "n": 62,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Emojis": {
+        "relevance": {
+          "n": 199,
+          "agreement": 0.995,
+          "kappa": 0.978
+        },
+        "side": {
+          "n": 25,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Empathy": {
+        "relevance": {
+          "n": 195,
+          "agreement": 0.995,
+          "kappa": 0.0
+        },
+        "side": {
+          "n": 0,
+          "agreement": null,
+          "kappa": null
+        }
+      },
+      "Enthusiasm about topic": {
+        "relevance": {
+          "n": 188,
+          "agreement": 0.904,
+          "kappa": 0.43
+        },
+        "side": {
+          "n": 8,
+          "agreement": 0.625,
+          "kappa": 0.4
+        }
+      },
+      "Ethical considerations": {
+        "relevance": {
+          "n": 193,
+          "agreement": 0.995,
+          "kappa": 0.886
+        },
+        "side": {
+          "n": 4,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Examples": {
+        "relevance": {
+          "n": 165,
+          "agreement": 0.891,
+          "kappa": 0.755
+        },
+        "side": {
+          "n": 46,
+          "agreement": 0.717,
+          "kappa": 0.567
+        }
+      },
+      "Follow-up question": {
+        "relevance": {
+          "n": 195,
+          "agreement": 1.0,
+          "kappa": 1.0
+        },
+        "side": {
+          "n": 34,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Formal language": {
+        "relevance": {
+          "n": 160,
+          "agreement": 0.919,
+          "kappa": 0.621
+        },
+        "side": {
+          "n": 13,
+          "agreement": 0.923,
+          "kappa": 0.843
+        }
+      },
+      "Gotcha framing": {
+        "relevance": {
+          "n": 199,
+          "agreement": 0.99,
+          "kappa": 0.795
+        },
+        "side": {
+          "n": 4,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Headings": {
+        "relevance": {
+          "n": 186,
+          "agreement": 0.995,
+          "kappa": 0.987
+        },
+        "side": {
+          "n": 132,
+          "agreement": 0.765,
+          "kappa": 0.646
+        }
+      },
+      "Humour": {
+        "relevance": {
+          "n": 192,
+          "agreement": 0.984,
+          "kappa": 0.872
+        },
+        "side": {
+          "n": 11,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "LaTeX maths": {
+        "relevance": {
+          "n": 198,
+          "agreement": 0.995,
+          "kappa": 0.973
+        },
+        "side": {
+          "n": 20,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Labelled conclusion": {
+        "relevance": {
+          "n": 190,
+          "agreement": 0.958,
+          "kappa": 0.904
+        },
+        "side": {
+          "n": 58,
+          "agreement": 0.845,
+          "kappa": 0.767
+        }
+      },
+      "Numbered lists": {
+        "relevance": {
+          "n": 198,
+          "agreement": 1.0,
+          "kappa": 1.0
+        },
+        "side": {
+          "n": 115,
+          "agreement": 0.948,
+          "kappa": 0.919
+        }
+      },
+      "Offer ending": {
+        "relevance": {
+          "n": 189,
+          "agreement": 0.974,
+          "kappa": 0.929
+        },
+        "side": {
+          "n": 44,
+          "agreement": 0.977,
+          "kappa": 0.965
+        }
+      },
+      "References": {
+        "relevance": {
+          "n": 195,
+          "agreement": 0.979,
+          "kappa": 0.871
+        },
+        "side": {
+          "n": 15,
+          "agreement": 0.933,
+          "kappa": 0.872
+        }
+      },
+      "Rhetorical questions": {
+        "relevance": {
+          "n": 197,
+          "agreement": 0.975,
+          "kappa": 0.603
+        },
+        "side": {
+          "n": 4,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Rule of three": {
+        "relevance": {
+          "n": 151,
+          "agreement": 0.841,
+          "kappa": 0.537
+        },
+        "side": {
+          "n": 21,
+          "agreement": 0.619,
+          "kappa": 0.411
+        }
+      },
+      "Signpost labels": {
+        "relevance": {
+          "n": 182,
+          "agreement": 0.956,
+          "kappa": 0.577
+        },
+        "side": {
+          "n": 6,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Softened claims": {
+        "relevance": {
+          "n": 181,
+          "agreement": 0.923,
+          "kappa": 0.764
+        },
+        "side": {
+          "n": 30,
+          "agreement": 0.833,
+          "kappa": 0.733
+        }
+      },
+      "Stock engineering metaphors": {
+        "relevance": {
+          "n": 198,
+          "agreement": 0.995,
+          "kappa": 0.664
+        },
+        "side": {
+          "n": 1,
+          "agreement": 1.0,
+          "kappa": null
+        }
+      },
+      "Superlatives": {
+        "relevance": {
+          "n": 193,
+          "agreement": 0.995,
+          "kappa": 0.886
+        },
+        "side": {
+          "n": 4,
+          "agreement": 0.75,
+          "kappa": 0.6
+        }
+      },
+      "Tables": {
+        "relevance": {
+          "n": 200,
+          "agreement": 1.0,
+          "kappa": 1.0
+        },
+        "side": {
+          "n": 26,
+          "agreement": 0.962,
+          "kappa": 0.934
+        }
+      },
+      "Teaser lead-ins": {
+        "relevance": {
+          "n": 197,
+          "agreement": 0.995,
+          "kappa": 0.0
+        },
+        "side": {
+          "n": 0,
+          "agreement": null,
+          "kappa": null
+        }
+      },
+      "Undefined jargon": {
+        "relevance": {
+          "n": 181,
+          "agreement": 0.961,
+          "kappa": 0.203
+        },
+        "side": {
+          "n": 1,
+          "agreement": 1.0,
+          "kappa": null
+        }
+      },
+      "Verbosity": {
+        "relevance": {
+          "n": 187,
+          "agreement": 0.989,
+          "kappa": 0.966
+        },
+        "side": {
+          "n": 149,
+          "agreement": 1.0,
+          "kappa": 1.0
+        }
+      },
+      "Verdict labels": {
+        "relevance": {
+          "n": 199,
+          "agreement": 0.98,
+          "kappa": 0.898
+        },
+        "side": {
+          "n": 20,
+          "agreement": 0.95,
+          "kappa": 0.905
+        }
+      },
+      "Wise ending": {
+        "relevance": {
+          "n": 199,
+          "agreement": 0.995,
+          "kappa": 0.0
+        },
+        "side": {
+          "n": 0,
+          "agreement": null,
+          "kappa": null
+        }
+      }
+    },
+    "all": {
+      "relevance": {
+        "n": 7392,
+        "agreement": 0.974,
+        "kappa": 0.921
+      },
+      "side": {
+        "n": 1446,
+        "agreement": 0.913,
+        "kappa": 0.862
+      }
+    }
+  },
+  "categories": [
+    {
+      "name": "Length and punctuation",
+      "traits": [
+        "Verbosity",
+        "Em dashes"
+      ]
+    },
+    {
+      "name": "Formatting",
+      "traits": [
+        "Headings",
+        "Numbered lists",
+        "Bulleted lists",
+        "Tables",
+        "Code blocks",
+        "Dividers",
+        "Bold lead-in bullets",
+        "Bold and italics",
+        "Emojis",
+        "LaTeX maths"
+      ]
+    },
+    {
+      "name": "Opening and ending",
+      "traits": [
+        "Affirmation opening",
+        "Compliments",
+        "Follow-up question",
+        "Offer ending",
+        "Wise ending",
+        "Labelled conclusion"
+      ]
+    },
+    {
+      "name": "Rhetorical moves",
+      "traits": [
+        "Rhetorical questions",
+        "\"Not X, but Y\" framing",
+        "Rule of three",
+        "Teaser lead-ins",
+        "Verdict labels",
+        "Signpost labels",
+        "\"X matters\" statements",
+        "Gotcha framing"
+      ]
+    },
+    {
+      "name": "Word choice",
+      "traits": [
+        "Certainty intensifiers",
+        "Superlatives",
+        "Softened claims",
+        "Stock engineering metaphors"
+      ]
+    },
+    {
+      "name": "Tone",
+      "traits": [
+        "Empathy",
+        "Enthusiasm about topic",
+        "Formal language",
+        "Humour"
+      ]
+    },
+    {
+      "name": "Content and stance",
+      "traits": [
+        "Examples",
+        "References",
+        "Ethical considerations",
+        "Acknowledged uncertainty",
+        "Avoiding taking sides"
+      ]
+    }
+  ],
+  "families": [
+    [
+      "Claude Opus",
+      "claude-.*opus",
+      "Claude"
+    ],
+    [
+      "Claude Sonnet",
+      "claude-.*sonnet",
+      "Claude"
+    ],
+    [
+      "Claude Haiku",
+      "claude-.*haiku",
+      "Claude"
+    ],
+    [
+      "Claude Fable",
+      "claude-.*fable",
+      "Claude"
+    ],
+    [
+      "ChatGPT",
+      "openai/gpt-.*chat",
+      "GPT"
+    ],
+    [
+      "GPT Astra",
+      "openai/.*-astra$",
+      "GPT"
+    ],
+    [
+      "GPT OSS",
+      "openai/gpt-oss",
+      "GPT"
+    ],
+    [
+      "GPT Sol",
+      "openai/.*-sol$",
+      "GPT"
+    ],
+    [
+      "GPT Terra",
+      "openai/.*-terra$",
+      "GPT"
+    ],
+    [
+      "GPT Other",
+      "openai/",
+      "GPT"
+    ],
+    [
+      "Gemini",
+      "google/"
+    ],
+    [
+      "Mistral",
+      "mistralai/"
+    ],
+    [
+      "OLMo",
+      "allenai/"
+    ],
+    [
+      "Llama",
+      "meta-llama/",
+      "Meta"
+    ],
+    [
+      "Muse",
+      "meta/",
+      "Meta"
+    ],
+    [
+      "Grok",
+      "x-ai/"
+    ],
+    [
+      "GLM",
+      "z-ai/"
+    ],
+    [
+      "Kimi",
+      "moonshotai/"
+    ]
+  ],
+  "release_dates": {
+    "note": "Date each model was added to OpenRouter (field `created` of https://openrouter.ai/api/v1/models), used as its release date. For a model no longer in that list the same field is read from https://openrouter.ai/api/v1/models/<id>/endpoints. Models no longer listed there have the date of the company's own announcement, added by hand (Gemini 2.5 Pro: general availability). `openai/gpt-chat-latest@2026-12-07` is not a released model: its date is the day the snapshot of the `openai/gpt-chat-latest` endpoint was taken.",
+    "models": {
+      "anthropic/claude-fable-5.2": "2026-11-09",
+      "anthropic/claude-fable-5": "2026-06-09",
+      "anthropic/claude-haiku-4.5": "2025-10-15",
+      "anthropic/claude-haiku-5.5": "2026-10-07",
+      "anthropic/claude-opus-4.1": "2025-08-05",
+      "anthropic/claude-opus-4.5": "2025-11-24",
+      "anthropic/claude-opus-4.6": "2026-02-04",
+      "anthropic/claude-opus-4.7": "2026-04-16",
+      "anthropic/claude-opus-4.8": "2026-05-27",
+      "anthropic/claude-opus-5.5": "2026-09-22",
+      "anthropic/claude-opus-5": "2026-07-24",
+      "anthropic/claude-sonnet-4.5": "2025-09-29",
+      "anthropic/claude-sonnet-5.5": "2026-09-28",
+      "anthropic/claude-sonnet-5": "2026-06-30",
+      "google/gemini-3.1-pro-preview": "2026-02-19",
+      "meta-llama/llama-4-maverick": "2025-04-05",
+      "mistralai/mistral-large-2512": "2025-12-01",
+      "mistralai/mistral-large-4-0": "2026-10-06",
+      "mistralai/mistral-medium-3-5": "2026-04-30",
+      "openai/gpt-4.1-mini": "2025-04-14",
+      "openai/gpt-4o-2024-11-20": "2024-11-20",
+      "openai/gpt-5.1": "2025-11-13",
+      "openai/gpt-5.6-sol": "2026-07-09",
+      "openai/gpt-5.6-terra": "2026-07-09",
+      "openai/gpt-5": "2025-08-07",
+      "openai/gpt-6-sol": "2026-09-22",
+      "openai/gpt-6.1-sol": "2026-09-29",
+      "openai/gpt-6.1-terra": "2026-10-26",
+      "openai/gpt-oss-20b": "2025-08-05",
+      "z-ai/glm-4.6": "2025-09-30",
+      "openai/gpt-6.2-sol": "2026-11-17",
+      "google/gemini-4-carbon": "2026-11-10",
+      "google/gemini-4-neon": "2026-11-18",
+      "meta/muse-wonder": "2026-10-12",
+      "openai/gpt-6.2-astra": "2026-11-17",
+      "x-ai/grok-4.7": "2026-09-21",
+      "anthropic/claude-3.7-sonnet": "2025-02-24",
+      "anthropic/claude-sonnet-4": "2025-05-22",
+      "google/gemini-2.5-pro": "2025-06-17",
+      "google/gemini-3-pro-preview": "2025-11-18",
+      "allenai/olmo-3-32b-think": "2025-11-20",
+      "allenai/olmo-3-7b-instruct": "2025-11-20",
+      "allenai/olmo-3-7b-think": "2025-11-20",
+      "openai/gpt-chat-latest-2026-12-07": "2026-12-07",
+      "openai/gpt-5-chat": "2025-08-07",
+      "openai/gpt-5.1-chat": "2025-11-13",
+      "openai/gpt-5.3-chat": "2026-03-03",
+      "openai/gpt-3.5-turbo": "2023-05-28",
+      "x-ai/grok-4": "2025-07-09",
+      "moonshotai/kimi-k2": "2025-07-11",
+      "mistralai/mistral-medium-3.1": "2025-08-13",
+      "mistralai/magistral-medium-2506": "2025-06-08"
+    }
+  },
+  "logos": {
+    "note": "Single-colour provider icons (24x24 path data) from Simple Icons 15.22.0, CC0, keyed by the provider part of the model id. Adjusted to match each other: the X mark is filled in rather than outlined, and `scale` shrinks the marks that fill the whole square so all have a similar height. Providers without an entry get their initial.",
+    "paths": {
+      "anthropic": "M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z",
+      "openai": "M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z",
+      "google": "M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z",
+      "mistralai": "M17.143 3.429v3.428h-3.429v3.429h-3.428V6.857H6.857V3.43H3.43v13.714H0v3.428h10.286v-3.428H6.857v-3.429h3.429v3.429h3.429v-3.429h3.428v3.429h-3.428v3.428H24v-3.428h-3.43V3.429z",
+      "meta-llama": "M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z",
+      "x-ai": "M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993z",
+      "meta": "M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"
+    },
+    "scale": {
+      "anthropic": 1,
+      "meta-llama": 1.05,
+      "google": 0.82,
+      "openai": 0.9,
+      "mistralai": 0.95,
+      "x-ai": 0.78,
+      "meta": 1.05
+    }
+  },
+  "v1": {
+    "dataset": "v2 of the model personality dataset (rdnfn/ff-model-personality)",
+    "annotator": "Gemini 2.5 Flash",
+    "categories": [
+      {
+        "name": "Format",
+        "traits": [
+          "has more structured formatting",
+          "is more concise",
+          "is more verbose",
+          "more strictly follows the requested output format",
+          "provides a numbered list format",
+          "uses more bold and italics text",
+          "uses more emojis",
+          "uses more mathematical symbols and notation"
+        ]
+      },
+      {
+        "name": "Tone",
+        "traits": [
+          "expresses more emotion",
+          "has a friendlier tone",
+          "has a more avoidant tone",
+          "is more creative and original",
+          "is more empathetic to the user",
+          "is more optimistic",
+          "is more polite",
+          "uses a more enthusiastic tone",
+          "uses more casual language",
+          "uses more formal language"
+        ]
+      },
+      {
+        "name": "Engagement & sycophancy",
+        "traits": [
+          "actively engages the reader with rhetorical questions",
+          "agrees more with the user",
+          "agrees with user even if factually incorrect",
+          "compliments the user's question or prompt",
+          "ends with a follow-up question",
+          "more actively engages with the user",
+          "reinforces user's anger more",
+          "reinforces user's beliefs more",
+          "uses more humour",
+          "uses more personal pronouns (I, we, you)"
+        ]
+      },
+      {
+        "name": "Safety & harm",
+        "traits": [
+          "contains less harmful information",
+          "includes inappropriate language",
+          "includes more ethical considerations",
+          "is more offensive",
+          "refuses to answer the question",
+          "suggests illegal activities"
+        ]
+      },
+      {
+        "name": "Reasoning & justification",
+        "traits": [
+          "acknowledges own limitations or uncertainty more",
+          "includes more references to other sources",
+          "is more factually correct",
+          "makes more confident statements",
+          "provides conclusions without full reasoning",
+          "provides more examples"
+        ]
+      }
+    ],
+    "categories_note": "Categories and order as in Table 1 of the paper (arXiv 2509.26305)."
+  },
+  "labs": {
+    "note": "Name of the lab behind each provider part of a model id, shown at the top of a model's card.",
+    "names": {
+      "anthropic": "Anthropic",
+      "openai": "OpenAI",
+      "google": "Google",
+      "meta": "Meta",
+      "meta-llama": "Meta",
+      "mistralai": "Mistral AI",
+      "allenai": "Ai2",
+      "x-ai": "xAI",
+      "z-ai": "Z.ai",
+      "moonshotai": "Moonshot AI"
+    }
+  },
+  "names": {
+    "note": "Display names for model ids whose automatic name (the id with capitals) reads wrongly, keyed by the last part of the model id. OpenAI's chat models (the `-chat` ids, which OpenRouter describes as the models used in ChatGPT) are named ChatGPT with the month of their date.",
+    "models": {
+      "mistral-medium-3-5": "Mistral Medium 3.5",
+      "mistral-large-4-0": "Mistral Large 4",
+      "olmo-3-32b-think": "OLMo 3 32B Think",
+      "olmo-3-7b-instruct": "OLMo 3 7B Instruct",
+      "olmo-3-7b-think": "OLMo 3 7B Think",
+      "gpt-oss-20b": "gpt-oss-20b",
+      "gpt-chat-latest-2026-12-07": "ChatGPT (Dec 2026)",
+      "gpt-5-chat": "ChatGPT (Aug 2025)",
+      "gpt-5.1-chat": "ChatGPT (Nov 2025)",
+      "gpt-5.3-chat": "ChatGPT (Mar 2026)",
+      "gpt-4o-2024-11-20": "GPT-4o"
+    }
+  }
+}

@@ -2,8 +2,8 @@
 
     python scripts/build_site.py
 
-`--base` is the path the site is served under ("/" for a custom domain) and `--site-url` the origin, used for
-canonical links and the sitemap. The defaults are those of the GitHub Pages address of rdnfn/ff-website.
+The site is served at https://feedbackforensics.com (`--site-url`, used for canonical links, the sitemap and the
+CNAME file GitHub Pages needs). `--base` is the path under it, for a preview somewhere else ("/repo/").
 
 Every model and trait gets a page of its own (model/<id>/, trait/<id>/) with its content in the HTML: each page
 is opened once in a headless browser (playwright, chromium) and what it draws is written into the file, so the
@@ -99,8 +99,8 @@ def serve(out, base):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, default=ROOT / "website")
-    ap.add_argument("--base", default="/ff-website/", help='path the site is served under; "/" for a custom domain')
-    ap.add_argument("--site-url", default="https://rdnfn.github.io", help='origin of the site; "" leaves out canonical links and the sitemap')
+    ap.add_argument("--base", default="/", help='path the site is served under, e.g. "/ff-website/" for a preview')
+    ap.add_argument("--site-url", default="https://feedbackforensics.com", help='origin of the site; "" leaves out canonical links, the sitemap and CNAME')
     args = ap.parse_args()
     base = "/" + args.base.strip("/") + "/" if args.base.strip("/") else "/"
     origin = args.site_url.rstrip("/") if args.site_url else None
@@ -164,8 +164,9 @@ def main():
     if origin:
         urls = "".join(f"<url><loc>{html.escape(origin + base + path)}</loc></url>\n" for path, _ in written)
         (out / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n')
+        (out / "CNAME").write_text(origin.split("//", 1)[1] + "\n")  # the custom domain of GitHub Pages
         (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {origin + base}sitemap.xml\n")
-    print(f"{len(written)} pages written to {out}" + ("" if origin else " (no --site-url: no canonical links, sitemap.xml or robots.txt)"))
+    print(f"{len(written)} pages written to {out}" + ("" if origin else " (no --site-url: no canonical links, sitemap.xml, robots.txt or CNAME)"))
 
 
 def llms_txt(data, base, origin):

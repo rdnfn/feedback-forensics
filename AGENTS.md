@@ -2,37 +2,44 @@
 
 ## Website
 
-The public website is a static site on GitHub Pages, served from the repository
-[rdnfn/ff-website](https://github.com/rdnfn/ff-website). That repository holds only built files.
+The public website, https://feedbackforensics.com, is a static site on GitHub Pages, served from the repository
+[rdnfn/ff-website](https://github.com/rdnfn/ff-website). That repository holds only built files. Everything
+needed to build them is in this repository, except the dataset.
 
-| Folder | What it is | In git |
+| Path | What it is | In git |
 | --- | --- | --- |
-| `personality-site/` | Source of the site: `page.html` (markup, styles and script in one file), `config.json`, `copy.json` (text edits), the data files and `build_data.py` | ignored here |
-| `scripts/build_site.py` | Builds the static site from `personality-site/` | this repository |
-| `website/` | Checkout of `rdnfn/ff-website`; the build writes into it | ignored here, its own repository |
+| `personality-site/page.html` | The site: markup, styles and script in one file | yes |
+| `personality-site/config.json` | Model names, families, release dates, logos, trait categories and annotator agreement | yes |
+| `personality-site/copy.json` | Text edits applied on top of `page.html` | yes |
+| `personality-site/build_data.py` | Writes the data files from the dataset's annotations | yes |
+| `personality-site/build_agreement.py` | Writes the annotator agreement into `config.json` (only needed when the agreement test sets change) | yes |
+| `src/feedback_forensics/annotation/prompts/traits_v2.json` | The traits and their sources | yes |
+| `scripts/build_site.py` | Builds the static site from `personality-site/` | yes |
+| `personality-site/data.js`, `data_v1.js`, `examples/`, `responses/` | Data files written by `build_data.py` | ignored |
+| `forensics-data/` | The dataset ([rdnfn/ff-model-personality](https://huggingface.co/datasets/rdnfn/ff-model-personality) on Hugging Face) | ignored |
+| `website/` | Checkout of `rdnfn/ff-website`; the build writes into it | ignored, its own repository |
 
 Set up once:
 
     gh repo clone rdnfn/ff-website website
-    pip install playwright && playwright install chromium
+    pip install -e ".[website]" && playwright install chromium
 
-Update the site:
+Build and publish:
 
-    python personality-site/build_data.py forensics-data/ff-model-personality-v4/annotations   # only when the annotations changed
+    python personality-site/build_data.py forensics-data/ff-model-personality-v4/annotations
+    python personality-site/build_data.py --v1 <ff-model-personality>/data/v2/annotations   # data_v1.js: the paper's v1 traits
     python scripts/build_site.py
     git -C website add -A && git -C website commit -m "Rebuild" && git -C website push
 
-Neither script calls a language model.
+The first two commands are only needed when the dataset or `config.json` changed. No script calls a language model.
 
 How the build works:
 
-- `page.html` is one script that draws every page. As a draft it runs as a single page with the route in the
+- `page.html` is one script that draws every page. On its own it runs as a single page with the route in the
   hash (`#model=claude-opus-5`). The build sets `FF_BASE`, which switches the same script to real addresses
   (`/model/claude-opus-5/`).
 - The build opens every page once in a headless browser and writes what the script drew into
   `<page>/index.html`, together with the page's title, description and canonical link. Search engines and
   agents that run no JavaScript get the full text; in a browser the script takes over.
-- It also writes `sitemap.xml`, `robots.txt`, `404.html`, `llms.txt` and the data as files under `data/`.
+- It also writes `sitemap.xml`, `robots.txt`, `CNAME`, `404.html`, `llms.txt` and the data as files under `data/`.
 - Never edit files in `website/` by hand: the next build overwrites them. Change `page.html` or the build script.
-- The address of the site is set by `--base` and `--site-url` of `build_site.py`. Change their defaults when
-  the site moves to its own domain.

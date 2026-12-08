@@ -46,6 +46,9 @@ dev = [
     "huggingface_hub",
     "inverse-cai", # for the ICAI equivalence test of the native annotation
 ]
+website = [
+    "playwright", # scripts/build_site.py; also needs `playwright install chromium`
+]
 docs = [
     "jupyter-book<2",
     "sphinx>=4.0.0",
