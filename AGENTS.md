@@ -11,6 +11,7 @@ needed to build them is in `scripts/website/` of this repository, except the dat
 | `scripts/website/page.html` | The site: markup, styles and script in one file | yes |
 | `scripts/website/config.json` | Model names, families, release dates, logos, trait categories and annotator agreement | yes |
 | `scripts/website/copy.json` | Text edits applied on top of `page.html` | yes |
+| `scripts/website/icon.svg` | The site's icon; the build draws `favicon.ico` and the home-screen icons from it | yes |
 | `scripts/website/build_data.py` | Writes the data files from the dataset's annotations | yes |
 | `scripts/website/build_agreement.py` | Writes the annotator agreement into `config.json` from the dataset's agreement check | yes |
 | `src/feedback_forensics/annotation/prompts/traits_v2.json` | The traits and their sources | yes |

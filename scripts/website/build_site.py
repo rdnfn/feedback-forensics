@@ -8,17 +8,20 @@ CNAME file GitHub Pages needs). `--base` is the path under it, for a preview som
 Every model and trait gets a page of its own (models/<id>/, how/traits/<id>/) with its content in the HTML: each page
 is opened once in a headless browser (playwright, chromium) and what it draws is written into the file, so the
 pages never differ from what the script in page.html draws. The same script takes over when a page is opened.
-Also written: sitemap.xml, robots.txt, 404.html, llms.txt and the data as files (data/). No LLM is used.
+Also written: sitemap.xml, robots.txt, 404.html, llms.txt, the data as files (data/) and the site's icons, drawn from
+icon.svg. No LLM is used.
 
 Text edits made on the published artifact are read from copy.json.
 """
 
 import argparse
+import base64
 import html
 import json
 import mimetypes
 import re
 import shutil
+import struct
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -72,6 +75,8 @@ def document(head, body, base, copy, title="", description="", url=None, drawn=N
 <meta name="description" content="{d}">
 {link}<meta property="og:type" content="website"><meta property="og:site_name" content="Feedback Forensics">
 <meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta name="twitter:card" content="{"summary_large_image" if image else "summary"}">
+<link rel="icon" href="{base}favicon.ico" sizes="32x32"><link rel="icon" href="{base}icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{base}apple-touch-icon.png"><link rel="manifest" href="{base}manifest.webmanifest">
 {card_meta(*image) if image else ""}<style>{RESET}</style>
 <script>(s => {{ window.FF_BASE = s.base; window.FF_COPY = s.copy; }})({setup})</script>
 {extra}{head}
@@ -137,6 +142,34 @@ FIT = """html => { document.body.innerHTML = '<div class="og">' + html + '</div>
   }); }"""
 
 
+def write_icons(browser, out, base):
+    """The site's icons, all drawn from icon.svg: favicon.ico for browsers without SVG icons, and on a white tile with a
+    margin, the home-screen icons of iOS (apple-touch-icon.png) and Android (the manifest's, within the maskable safe zone)."""
+    svg = (HERE / "icon.svg").read_bytes()
+    (out / "icon.svg").write_bytes(svg)
+    tab = browser.new_page(color_scheme="light")
+    src = "data:image/svg+xml;base64," + base64.b64encode(svg).decode()
+
+    def png(size, margin=0.0):
+        tab.set_viewport_size({"width": size, "height": size})
+        tab.set_content(f'<body style="margin:0;background:{"#fff" if margin else "none"}"><img src="{src}" style="display:block;'
+                        f'width:{size * (1 - 2 * margin)}px;margin:{size * margin}px"></body>')
+        return tab.screenshot(omit_background=not margin)
+
+    ico = [png(s) for s in (16, 32, 48)]  # an ICO file of PNG images
+    offsets = [6 + 16 * len(ico) + sum(map(len, ico[:k])) for k in range(len(ico))]
+    (out / "favicon.ico").write_bytes(struct.pack("<3H", 0, 1, len(ico)) + b"".join(
+        struct.pack("<4B2H2I", s, s, 0, 0, 1, 32, len(d), o) for s, d, o in zip((16, 32, 48), ico, offsets)) + b"".join(ico))
+    (out / "apple-touch-icon.png").write_bytes(png(180, 0.12))
+    for size in (192, 512):
+        (out / f"icon-{size}.png").write_bytes(png(size, 0.2))
+    tab.close()
+    (out / "manifest.webmanifest").write_text(json.dumps({
+        "name": "Feedback Forensics", "start_url": base, "display": "browser", "background_color": "#ffffff",
+        "icons": [{"src": f"{base}icon-{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any maskable"} for s in (192, 512)],
+    }, indent=1))
+
+
 def card_tab(browser, out, head):
     """A tab for drawing link-preview images: the site's styles, and its web font (the one request let out)."""
     font = re.search(r'<link [^>]*href="(https://fonts\.googleapis\.com/[^"]+)"[^>]*>', head)
@@ -189,6 +222,7 @@ def main():
     written = []  # (path under the site, title)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
+        write_icons(browser, out, base)
         tab = browser.new_page(viewport={"width": 1200, "height": 900})
         errors = []
         tab.on("pageerror", lambda e: errors.append(str(e)))
