@@ -2050,12 +2050,12 @@ const norm = x => x.replace(/\s+/g, " ").trim();
 function applyCopy() {
   if (!C.on && !C.edits.size) return;
   const w = document.createTreeWalker($(".wrap"), NodeFilter.SHOW_TEXT), nodes = [];
-  for (let n; (n = w.nextNode());) if (n.__k || (/\p{L}/u.test(n.nodeValue) && !n.parentElement.closest("svg,script,style,.pop,#nav,#subnav,.brand,.pbox,.wraw"))) nodes.push(n);
+  for (let n; (n = w.nextNode());) if (n.__k || (/\p{L}/u.test(n.nodeValue) && !n.parentElement.closest("svg,script,style,.pop,#nav,#subnav,.brand,.pbox,.wraw,.ttexts,.psample"))) nodes.push(n);  // model answers are not site text
   for (const n of nodes) {
     const k = n.__k ??= norm(n.nodeValue), v = C.edits.get(k) ?? k, own = n.parentElement.localName === "ff-t";
     n.__lead ??= /^\s*/.exec(n.nodeValue)[0]; n.__trail ??= /\s*$/.exec(n.nodeValue)[0];
     if (own && n.parentElement === document.activeElement) continue;
-    const text = own ? v : n.__lead + v + n.__trail;
+    const text = own ? v : C.edits.has(k) ? n.__lead + v + n.__trail : n.nodeValue;  // text without an edit keeps its own spacing
     if (n.nodeValue !== text) n.nodeValue = text;
     if (C.on && !own) {
       const t = document.createElement("ff-t"); t.dataset.k = k; n.before(n.__lead, t, n.__trail); t.append(n); n.nodeValue = v;
