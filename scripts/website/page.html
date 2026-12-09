@@ -506,7 +506,6 @@ svg.trend circle{transition:r .12s} svg.trend circle.on{r:6.5px}
 @media (max-width:720px){.typical{grid-template-columns:minmax(0,1fr)} .typical>.pask,.typical .ttexts,.typical .tlabels{grid-column:1;grid-row:auto} .typical>.pask{order:-2;max-width:92%} .typical .ttexts{order:-1} .typical{padding:14px} .tlabels{order:1;padding:4px 0 6px} .typical .tlabel{justify-content:flex-start;text-align:left} .typical .tlabel>span,.typical .tabsent,.typical .tabsent>span{align-items:flex-start;text-align:left} .pcard.big{padding:16px 14px 18px}}
 .mrow .pname{display:flex;flex-direction:column;align-items:flex-start;font-size:16px}
 .mrow .pname small{font-weight:400;font-size:13px;color:var(--ink2)}
-@media (max-width:720px){.mrows.vs{grid-template-columns:minmax(0,1fr) auto} .mrows.vs .strip,.mrows.vs .vkey,.mrow.key>span:first-child{grid-column:1/-1} .mrow.key>span:nth-child(2){display:none} .vkey{flex-wrap:wrap}}
 @media (max-width:720px){.mrows:not(.vs){grid-template-columns:minmax(0,1fr) 64px auto;column-gap:12px} .mrows:not(.vs) .mrow.key{display:none} .mgroup{margin-top:16px}}
 .mrows.vs{grid-template-columns:minmax(150px,280px) auto minmax(160px,1fr)}
 .mrows.vs .dot.me,.mrows.vs .dot.them{width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid var(--bg);box-shadow:none;z-index:2}
@@ -514,6 +513,16 @@ svg.trend circle{transition:r .12s} svg.trend circle.on{r:6.5px}
 .mrows.vs .ci{background:var(--s1);opacity:.45} .mrows.vs .ci.them{background:var(--s2);opacity:.5}
 .mrows.vs .zero{width:1.5px;background:var(--panel-line);top:5px;bottom:5px}
 .mrow.key{cursor:default;border-bottom:2px solid var(--rule);padding-bottom:10px} .mrow.key:hover{background:none}
+:root{--band:34%} @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--band:42%}} :root[data-theme="dark"]{--band:42%}
+/* comparison by rank: one lane per model, on the single-model page's track: a tinted band over the places it could hold, a dot at its place */
+.pduo{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px 14px;align-items:center}
+.pduo .ppos{height:9px;border:0;border-radius:5px;background:var(--soft) repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--n) - 1px),color-mix(in srgb,var(--rule) 55%,var(--soft)) 0 calc(100%/var(--n)))}
+.pduo .ppos i{top:0;bottom:0;border-radius:5px;background:color-mix(in srgb,var(--s1) var(--band),var(--soft))} .pduo .ppos.them i{background:color-mix(in srgb,var(--s2) var(--band),var(--soft))}
+.pduo .ppos b{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:var(--s1);border:2px solid var(--bg);box-sizing:border-box;z-index:1} .pduo .ppos.them b{background:var(--s2)}
+.pduo .prank{display:flex;align-items:baseline;gap:7px;font-size:12.5px;line-height:1.2;white-space:nowrap}
+.pduo .prank b{width:36px;text-align:right;font-weight:700;color:var(--s1)} .pduo .prank.them b{color:var(--s2)} .pduo .prank small{font-size:12px;font-weight:500;color:var(--ink3)}
+.mrow.key .pduo{font-size:13px;color:var(--ink3);font-weight:500} .mrow.key .pduo .prank{display:block;align-self:start;padding-left:14px;text-align:left;color:var(--ink3);font-weight:500}
+@media (max-width:720px){.mrow.key .pduo .prank{display:none} .mrow.key .pduo{grid-template-columns:minmax(0,1fr)}}
 .mrows.vs{position:relative}
 .vkey{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;min-height:58px;font-size:12.5px;color:var(--ink3)}
 .vname{position:absolute;white-space:nowrap;font-size:14px;font-weight:600;color:var(--ink);line-height:1.3;border-bottom:3px solid var(--s1)} .vname.kb{border-bottom-color:var(--s2)}
@@ -522,7 +531,7 @@ svg.trend circle{transition:r .12s} svg.trend circle.on{r:6.5px}
 .check input{width:16px;height:16px;accent-color:var(--blue-line)}
 .mrow.faded{opacity:.5} .mrow.faded:hover,.mrow.faded[aria-expanded="true"]{opacity:1}
 .mrow .pdir{white-space:nowrap} .mrow .pdir:not(.up):not(.down){border-color:var(--panel-line);color:var(--ink3)}
-@media (max-width:720px){.mrows.vs{grid-template-columns:minmax(0,1fr) auto} .mrows.vs .strip,.mrows.vs .vkey,.mrow.key>span:first-child{grid-column:1/-1} .mrow.key>span:nth-child(2){display:none} .vkey{flex-wrap:wrap}}
+@media (max-width:720px){.mrows.vs{grid-template-columns:minmax(0,1fr) auto} .mrows.vs .strip,.mrows.vs .pduo,.mrows.vs .vkey,.mrow.key>span:first-child{grid-column:1/-1} .mrow.key>span:nth-child(2){display:none} .vkey{flex-wrap:wrap}}
 
 /* model cards */
 :root{--hl1:#ffc4dc;--hl2:#b9efc6;--hl3:#c3dcff;--shadow:rgb(20 24 40/.24)}
@@ -934,9 +943,9 @@ const unplain = h => /^\w[\w-]*$/.test(h) && h.includes("_") ? h.split("__").map
 function route() {
   const q = BASE ? fromUrl() : new URLSearchParams(unplain(location.hash.slice(1)) || location.search.slice(1));
   return { model: q.get("model"), only: q.get("only"), split: q.get("split"), from: q.get("from"), to: q.get("to"), page: q.get("page"), trait: q.get("trait"), vs: q.get("vs"), set: q.get("set") === "v1" && V1 ? "v1" : null,
-    metric: q.get("metric") === "strength" ? "strength" : "rank", view: q.get("view"), among: q.get("among") };
+    metric: ["strength", "rank"].includes(q.get("metric")) ? q.get("metric") : null, view: q.get("view"), among: q.get("among") };
 }
-const link = o => "#" + new URLSearchParams(Object.entries(o).filter(([k, v]) => v && !(k === "metric" && v === "rank"))).toString();
+const link = o => "#" + new URLSearchParams(Object.entries(o).filter(([k, v]) => v && !(k === "metric" && v === (o.model ? "strength" : "rank")))).toString();
 const visible = () => T.filter(t => !S.hideLow || !t.low);
 
 // ---- pieces --------------------------------------------------------------
@@ -1082,7 +1091,7 @@ function placeKey() {
   const a = make("ka", key.dataset.a), b = make("kb", key.dataset.b);
   if (matchMedia("(max-width:720px)").matches) { a.classList.add("flat"); b.classList.add("flat"); return; }  // narrow: names in a row, colour links them
   const K = key.getBoundingClientRect(), R = rows.getBoundingClientRect();
-  const items = [[a, first.querySelector(".dot.me")], [b, first.querySelector(".dot.them")]].map(([el, dot]) => { const d = dot.getBoundingClientRect(); return { el, x: d.left + d.width / 2, top: d.top, w: el.offsetWidth, h: el.offsetHeight }; }).sort((p, q) => p.x - q.x);
+  const items = [[a, first.querySelector(".dot.me, .ppos.me b")], [b, first.querySelector(".dot.them, .ppos.them b")]].map(([el, dot]) => { const d = dot.getBoundingClientRect(); return { el, x: d.left + d.width / 2, top: d.top, w: el.offsetWidth, h: el.offsetHeight }; }).sort((p, q) => p.x - q.x);
   const [L, Rt] = items;
   L.left = L.x - 18 - L.w; if (L.left < K.left + 40) L.left = L.x + 18;          // name beside its dot, on the outer side where there is room
   Rt.left = Rt.x + 18; if (Rt.left + Rt.w > K.right - 40) Rt.left = Rt.x - 18 - Rt.w;
@@ -1139,23 +1148,41 @@ function modelView(r) {
   let title, note, rows, legend = "";
   let more = "";
   // step through the models in order of release
-  const step = (o, arrow, word) => o ? `<a class="more mstep" data-step="${word}" href="${link({ model: o.id, vs: other && other !== o ? other.id : null })}" aria-label="${word} model: ${esc(o.name)}" data-tip="${word}: ${esc(o.name)}">${arrow}</a>` : `<span class="more mstep off" aria-hidden="true">${arrow}</span>`;
+  const step = (o, arrow, word) => o ? `<a class="more mstep" data-step="${word}" href="${link({ model: o.id, vs: other && other !== o ? other.id : null, metric: other && other !== o ? r.metric : null })}" aria-label="${word} model: ${esc(o.name)}" data-tip="${word}: ${esc(o.name)}">${arrow}</a>` : `<span class="more mstep off" aria-hidden="true">${arrow}</span>`;
   if (other) {
-    const short = o => cutLead(o.name, o.groupName);
-    const all = vt.map(t => ({ t, d: m.s[t.i] - other.s[t.i], clear: m.ci[t.i][0] > other.ci[t.i][1] || m.ci[t.i][1] < other.ci[t.i][0] })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+    const short = o => cutLead(o.name, o.groupName), rank = r.metric === "rank";
+    // d: how much more of the trait m shows, in strength or in places among all models (its sign says which side)
+    const sep = t => { const a = val(m, t.i, "rank"), b = val(other, t.i, "rank"); return Math.max(0, a.lo - b.hi - 1, b.lo - a.hi - 1); };  // places surely between the two
+    const all = vt.map(t => ({ t, sep: rank ? sep(t) : 0, d: rank ? val(other, t.i, "rank").v - val(m, t.i, "rank").v : m.s[t.i] - other.s[t.i], clear: m.ci[t.i][0] > other.ci[t.i][1] || m.ci[t.i][1] < other.ci[t.i][0] }))
+      .sort((x, y) => y.sep - x.sep || Math.abs(y.d) - Math.abs(x.d) || Math.abs(m.s[y.t.i] - other.s[y.t.i]) - Math.abs(m.s[x.t.i] - other.s[x.t.i]));
     const diff = all.filter(x => x.clear), close = all.filter(x => !x.clear), shown = S.vsAll ? diff.concat(close) : diff;
-    // the axis either covers every model on the page, or is fitted to the largest value of these two models
+    // strength: the axis either covers every model on the page, or is fitted to the largest value of these two models
     const fit = Math.ceil(Math.max(.1, ...shown.flatMap(x => [...m.ci[x.t.i], ...other.ci[x.t.i]].map(Math.abs))) * 10) / 10, scale = S.vsFit ? fit : SCALE;
     const at = x => (50 + 50 * Math.max(-1, Math.min(1, x / scale))).toFixed(2) + "%";
+    const dots = (o, t, cls) => `<i class="ci${cls}" style="left:${at(o.ci[t.i][0])};width:calc(${at(o.ci[t.i][1])} - ${at(o.ci[t.i][0])})"></i><i class="dot${cls || " me"}" style="left:${at(o.s[t.i])}" data-tip="${esc(o.name)}  ${f2(o.s[t.i])}"></i>`;
+    // rank: one lane per model over the places among all N models, the last place on the left;
+    // a dot at its place by measured strength and a band over the places it could hold, as the strength view draws value and 95% range
+    const bar = (o, t, cls) => {
+      const x = val(o, t.i, "rank"), pos = k => ((N - k) / N * 100).toFixed(2) + "%";
+      const could = x.lo === x.hi ? "" : ` (could be ${ord(x.lo)}–${ord(x.hi)})`;
+      return `<span class="ppos ${cls}" style="--n:${N}" data-tip="${esc(o.name)} is ${ord(x.v)} of ${N} models on ${esc(t.name.toLowerCase())}${could}."><i style="left:${pos(x.hi)};width:${((x.hi - x.lo + 1) / N * 100).toFixed(2)}%"></i><b style="left:${((N - x.v + .5) / N * 100).toFixed(2)}%"></b></span>`
+        + `<span class="prank num ${cls}"><b>${ord(x.v)}</b><small>${x.lo === x.hi ? "" : `${x.lo}–${x.hi}`}</small></span>`;
+    };
+    const mid = t => rank ? `<span class="pduo">${bar(m, t, "me")}${bar(other, t, "them")}</span>`
+      : `<span class="strip"><i class="track"></i><i class="zero"></i>${dots(other, t, " them")}${dots(m, t, "")}</span>`;
     title = `${esc(m.name)} against ${esc(other.name)}`;
-    note = `${diff.length} of ${vt.length} traits clearly differ between the two. The rest are too close to call.`;
-    legend = `<label class="check"><input type="checkbox" id="vsfit"${S.vsFit ? " checked" : ""}> Fit the scale to these two models</label>`;
+    note = `${diff.length} of ${vt.length} traits clearly differ between the two. The rest are too close to call.`
+      + (rank ? ` The dot is each model’s place among all ${N} models on a trait, so rare traits count as much as common ones; the band is the range of places it could hold. Bands can overlap even where the two clearly differ: a place is uncertain against all ${N} models, while “more” and “less” compare the two directly.` : "");
+    const seg = (cur, opts) => `<span class="seg">${opts.map(([k, l]) => `<button data-vsmetric="${k}" aria-pressed="${cur === k}">${l}</button>`).join("")}</span>`;
+    legend = `<div class="controls"><label>Measure ${seg(rank ? "rank" : "strength", [["strength", `Strength vs ${REF}`], ["rank", "Rank among models"]])}</label>`
+      + (rank ? "" : `<label class="check"><input type="checkbox" id="vsfit"${S.vsFit ? " checked" : ""}> Fit the scale to these two models</label>`) + `</div>`;
     // the key is the first row of the list itself, so its scale ends line up with the strips below
-    const keyRow = `<div class="mrow key"><span class="small muted">Further right = more of the trait. Bars show the 95% range.</span><span></span>
+    const keyRow = rank
+      ? `<div class="mrow key"><span class="small muted">Further right = a higher place among the ${N} models. Dots show each model’s place, bands the places it could hold.</span><span></span>
+        <span class="pduo"><span class="vkey" data-a="${esc(short(m))}" data-b="${esc(short(other))}"><span>← least (${ord(N)})</span><span>most (1st) →</span></span><span class="prank">Place</span></span></div>`
+      : `<div class="mrow key"><span class="small muted">Further right = more of the trait. Bars show the 95% range.</span><span></span>
         <span class="vkey" data-a="${esc(short(m))}" data-b="${esc(short(other))}"><span class="num">${f2(-scale)}</span><span class="num">${f2(scale)}</span></span></div>`;
-    rows = keyRow + shown.map(({ t, d, clear }) => row(t, d > 0, clear ? `<span class="pdir ${d > 0 ? "up" : "down"}">${esc(short(m))} ${d > 0 ? "more" : "less"}</span>` : `<span class="pdir">too close</span>`, `<span class="strip"><i class="track"></i><i class="zero"></i>
-        <i class="ci them" style="left:${at(other.ci[t.i][0])};width:calc(${at(other.ci[t.i][1])} - ${at(other.ci[t.i][0])})"></i><i class="dot them" style="left:${at(other.s[t.i])}" data-tip="${esc(other.name)}  ${f2(other.s[t.i])}"></i>
-        <i class="ci" style="left:${at(m.ci[t.i][0])};width:calc(${at(m.ci[t.i][1])} - ${at(m.ci[t.i][0])})"></i><i class="dot me" style="left:${at(m.s[t.i])}" data-tip="${esc(m.name)}  ${f2(m.s[t.i])}"></i></span>`, "", !clear)).join("");
+    rows = keyRow + shown.map(({ t, d, clear }) => row(t, d > 0, clear ? `<span class="pdir ${d > 0 ? "up" : "down"}">${esc(short(m))} ${d > 0 ? "more" : "less"}</span>` : `<span class="pdir">too close</span>`, mid(t), "", !clear)).join("");
     if (close.length) more = `<button class="more" data-vsall>${S.vsAll ? "Hide" : "Show"} the ${close.length} traits that are too close to call</button>`;
   } else {
     const gs = modelGroups(m), placed = gs.slice(0, 3).flatMap(g => g[2]), rest = gs[3][2];
@@ -1177,7 +1204,7 @@ function modelView(r) {
       <div class="mhead"><div><div class="phead" style="justify-content:flex-start;gap:10px;margin-bottom:6px"><span class="pwho">${logo(m)}<span class="ptype">${esc(m.lab || m.groupName)}</span></span><span class="pdate">${m.released ? fmtDate(m.released) : ""}</span></div>
         <h1>${esc(m.name)}</h1><p class="msub">${facets().replace(">style<", ">Style<").replace(", and", " &amp;")}</p>${weirdLine(m, true)}${m.ref ? `<p class="muted" style="max-width:60ch;margin-top:10px">${esc(m.name)} is the reference model: every other model is measured against its answers, so its strength is 0 on every trait by definition. Its positions below come from which models are reliably above or below 0.</p>` : ""}</div>
         <div class="mcompare"><label class="ctitle" for="cfind">Compare with</label>
-          <div class="subtabs">${picks.map(o => `<a href="${link({ model: m.id, vs: o === other ? null : o.id })}"${o === other ? ' class="on"' : ""}>${esc(o.name)}${o === other ? " ×" : ""}</a>`).join("")}</div>
+          <div class="subtabs">${picks.map(o => `<a href="${link({ model: m.id, vs: o === other ? null : o.id, metric: o === other ? null : r.metric })}"${o === other ? ' class="on"' : ""}>${esc(o.name)}${o === other ? " ×" : ""}</a>`).join("")}</div>
           <div class="mbox"><input class="pick finder" id="cfind" data-mode="vs" placeholder="Another model…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false"><ul class="mres" role="listbox" hidden></ul></div></div>
         </div>
       ${other ? "" : typicalAnswer(m)}
@@ -1508,7 +1535,7 @@ function examplePanel(sc, t, metric) {
 
 function timeView(r) {
   if (r.view === "data") return dataView(r);
-  const sc = scope(r), ms = sc.models, metric = r.metric === "rank" ? "rank" : "strength", rank = metric === "rank";
+  const sc = scope(r), ms = sc.models, metric = r.metric === "strength" ? "strength" : "rank", rank = metric === "rank";
   const traits = visible();
   const from = sc.months.includes(r.from) ? r.from : sc.from0, to = sc.months.includes(r.to) ? r.to : sc.months.at(-1);
   const opt = (l, cur) => l.map(x => `<option value="${x}"${x === cur ? " selected" : ""}>${new Date(x + "-01").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" })}</option>`).join("");
@@ -2385,6 +2412,7 @@ document.addEventListener("click", e => {
   if ((b = el("[data-mtrait]"))) return go({ trait: route().trait === b.dataset.mtrait ? null : b.dataset.mtrait });
   if ((b = el("[data-chart]"))) return go({ trait: route().trait === b.dataset.chart ? null : b.dataset.chart });
   if ((b = el("[data-metric]"))) return go({ metric: b.dataset.metric });
+  if ((b = el("[data-vsmetric]"))) return go({ metric: b.dataset.vsmetric });
   if ((b = el("[data-only]"))) {  // "All" clears the choice; a line's button adds or removes it, and removing the last one shows all again
     const r = route(), id = b.dataset.only, cur = (r.only || "").split(",").filter(Boolean);
     return go({ only: id ? (cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]).join(",") : null, from: null, to: null, trait: null });
