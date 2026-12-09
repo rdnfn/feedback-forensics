@@ -2063,7 +2063,7 @@ function pageMeta(page, r) {
   }
   if (page === "trait" && r.set !== "v1") { const t = T.find(x => x.id === r.trait); return [`${t.name}: Measured across AI models | ${site}`, `${t.name} (${t.does}): which AI models show this trait most and least, with example answers.`]; }
   return ({
-    models: [`Overview model personalities | ${site}`, `Overview of differences in style, tone and character across AI models.`],
+    models: [`Model personalities overview | ${site}`, `Overview of differences in style, tone and character across AI models.`],
     time: [`AI model personalities over time | ${site}`, `How the style, tone and character of AI model families changed from release to release.`],
     weirdness: [`Most unusual AI personalities | ${site}`, `A ranking of AI models by how far their personality traits sit from those of other models, i.e. how "weird" their personality is.`],
     how: [`How model personality is measured | ${site}`, `The method behind Feedback Forensics: the same prompts for every model, and an AI annotator that compares each answer with ${REF}'s on personality traits.`],
