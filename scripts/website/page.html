@@ -723,8 +723,8 @@ table.heat{border-collapse:separate;border-spacing:3px;font-size:13px}
 .wzdemo .ar path{fill:none;stroke:var(--arrow);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
 .wztop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 /* the two cards take the tagline's colours: the blue of "style" for the weirdest model, the orange of "tone" for the least weird */
-.wzcard{--c:color-mix(in srgb,var(--i) 75%,var(--t));border:2.5px solid var(--c);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:8px;text-decoration:none;color:var(--ink);background:color-mix(in srgb,var(--t) 38%,var(--bg));transition:translate .15s,box-shadow .15s}
-.wzcard.weird{--i:var(--f1);--t:var(--f1-bg)} .wzcard.boring{--i:var(--f2);--t:var(--f2-bg)} .wzcard:hover{translate:0 -2px;box-shadow:0 6px 0 -2px var(--c)}
+.wzcard{--c:color-mix(in srgb,var(--i) 75%,var(--t));border:2.5px solid var(--c);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:8px;text-decoration:none;color:var(--ink);background:color-mix(in srgb,var(--t) 38%,var(--bg));box-shadow:0 2px 4px var(--shadow),0 12px 26px -8px var(--shadow);transition:transform .16s,box-shadow .16s}
+.wzcard.weird{--i:var(--f1);--t:var(--f1-bg)} .wzcard.boring{--i:var(--f2);--t:var(--f2-bg)} .wzcard:hover{transform:translateY(-3px);box-shadow:0 3px 6px var(--shadow),0 20px 36px -10px var(--shadow)}
 .wzcard .k{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--i)} .wzcard .k svg{flex:none}
 .wzcard .n{display:flex;align-items:center;gap:10px;font-size:clamp(20px,2.6vw,26px);font-weight:700;line-height:1.2}
 .wzcard p{color:var(--ink2)} .wzcard{position:relative} .wzcard .n{text-decoration:none;color:inherit} .wzcard .n::after{content:"";position:absolute;inset:0} .wzcard p a{position:relative}
@@ -1295,7 +1295,7 @@ function storyView() {
       <span class="chead">${esc(head).replace(esc(hit), `<mark>${esc(hit)}</mark>`)}</span></a>`).join("")}</div>`;
   return `<div class="story">
     <section class="sbox a"><h2>Helpful AI models need the right ${facets()}, not just capabilities</h2><div class="sscene">${duel}</div></section>
-    <section class="sbox b"><h2>Over time, many models got this balance <mark>wrong</mark></h2><div class="sscene">${news}</div></section>
+    <section class="sbox b"><h2>But getting these traits right has proven <mark>surprisingly hard</mark></h2><div class="sscene">${news}</div></section>
   </div>`;
 }
 function landingView() {
@@ -1320,7 +1320,7 @@ function landingView() {
 function feedbackView() {
   return `<div class="hero"><h1>Human preference</h1>
       <p class="hsub">Which personality traits do human feedback datasets encourage?</p></div>
-    <div class="door soon" style="align-self:center;align-items:center;text-align:center;max-width:420px;width:100%"><h2>Coming soon</h2><p>We will be migrating this data to the new website soon.</p></div>`;
+    <div class="door soon" style="align-self:center;align-items:center;text-align:center;max-width:420px;width:100%"><h2>Coming soon</h2><p>We will be migrating this data to the new website soon. Until then, the human feedback datasets can be explored in the <a href="https://classic.feedbackforensics.com" target="_blank" rel="noopener">classic app</a>.</p></div>`;
 }
 function homeView() {
   const recent = [...M].sort((a, b) => (b.released || "").localeCompare(a.released || "") || b.version - a.version);
@@ -2225,7 +2225,7 @@ if (BASE) window.FF_MARKDOWN = root => {
   else {
     const door = (text, hash, about) => `- ${a(text, hash)}: ${about}`;
     body = [`A toolkit for measuring non-capability personality traits in AI models: their style (how an answer is written and laid out), tone (how it sounds) and character (how it engages the user). Introduced in our [NeurIPS 2026 paper](https://arxiv.org/abs/2509.26305).`,
-      "Helpful AI models need the right style, tone and character, not just capabilities. Over time, many models got this balance wrong:\n\n" + NEWS.map(([, who, when, head, , u]) => `- ${who}, ${when}: [${head}](${u})`).join("\n"),
+      "Helpful AI models need the right style, tone and character, not just capabilities. But getting these traits right has proven surprisingly hard:\n\n" + NEWS.map(([, who, when, head, , u]) => `- ${who}, ${when}: [${head}](${u})`).join("\n"),
       "## Results", [door("Model personalities", "#page=models", "how each model’s style, tone and character compare"), door("Models over time", "#page=time", "how they changed between releases"),
         door("Weirdness ranking", "#page=weirdness", "which models’ traits sit furthest from other models’"), "- Human preference: which personality traits human feedback datasets encourage (coming soon)"].join("\n"),
       "## Recent models", recentList(recent.slice(0, 3)),
