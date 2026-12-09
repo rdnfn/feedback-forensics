@@ -468,7 +468,7 @@ svg.trend circle{transition:r .12s} svg.trend circle.on{r:6.5px}
 .pweird{display:flex;align-items:center;gap:7px;width:max-content;max-width:100%;margin:-4px 0 0;font-size:13.5px;font-weight:500;color:var(--ink2);text-decoration:none}
 .pweird .wk{flex:none;min-width:38px;padding:0 7px;line-height:22px;border-radius:6px;text-align:center;font-size:13px;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .pweird .wk.p1{background:#e8b923;color:#2b2000} .pweird .wk.p2{background:#c4c8cf;color:#22252a} .pweird .wk.p3{background:#cd8a52;color:#2a1605} .pweird .wk.pl{background:var(--ink);color:var(--bg)}
-.pweird .pinfo{flex:none;display:inline-grid;place-items:center;width:15px;height:15px;margin-left:-3px;border:1.5px solid currentColor;border-radius:50%;font:italic 700 10px/1 Georgia,serif;color:var(--ink3)}
+.pweird .pinfo{flex:none;display:inline-flex;width:15px;height:15px;margin-left:-1px;color:var(--ink3)} .pcard.big .pweird .pinfo{transform:translateY(-2px)}  /* level with the digits' ink, not their text box */ .pweird .pinfo svg{width:100%;height:100%}
 .pweird .pinfo:hover,.pweird .pinfo:focus-visible{color:var(--ink)}
 .pweird [data-go],.pweird .pinfo{cursor:pointer} a.pweird:hover .wl,.pweird .wl[data-go]:hover{color:var(--ink)}
 .pcard.big .pweird{margin:12px 0 0;font-size:14.5px}
@@ -1799,7 +1799,7 @@ function weirdLine(m, linked) {
   const tip = `Ranks ${ord(k)} in terms of how unusual its personality is out of ${n} models from ${y} tested by our framework. See the weirdness page for full details on the metric used: click to open it.`, href = link({ page: "weirdness", among: y });
   // on the home cards the card is itself a link: the label and the icon open the weirdness page through data-go instead
   const go = linked ? "" : ` data-go="${href}" role="link"`;
-  const inner = `<span class="wl"${go}>Weirdness rank</span><span class="pinfo" tabindex="0"${go} aria-label="${esc(tip)}" data-tip="${esc(tip)}">i</span><b class="wk${medal} num">${ord(k)}</b><span class="wof">of ${n}</span>`;
+  const inner = `<span class="wl"${go}>Weirdness rank:</span><b class="wk${medal} num">${ord(k)}</b><span class="wof">of ${n}</span><span class="pinfo" tabindex="0"${go} aria-label="${esc(tip)}" data-tip="${esc(tip)}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="4.9" r="1" fill="currentColor"/><path d="M8 7.3v4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>`;
   return linked ? `<a class="pweird" href="${href}">${inner}</a>` : `<p class="pweird">${inner}</p>`;
 }
 // the ranked table for one group; `limit` shows only that many rows from the top and from the bottom (the models overview)
