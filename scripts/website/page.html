@@ -766,6 +766,8 @@ table.heat{border-collapse:separate;border-spacing:3px;font-size:13px}
 .plab{font-size:13px;font-weight:600;color:var(--ink3);margin-bottom:-6px}
 @media (max-width:720px){.adl{grid-template-columns:minmax(0,1fr)} .adl dt{border-bottom:0;padding-bottom:0}}
 .hfb{width:100%;max-width:980px;align-self:center;display:flex;flex-direction:column;gap:28px;border-top:2px solid var(--rule);padding-top:56px;margin-top:36px}
+.hlim ul{margin:0 auto;padding:0 0 0 20px;max-width:72ch;display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:1.55;color:var(--ink2)} .hlim li b{color:var(--ink)}
+.hlim a{color:var(--ink);text-decoration-color:var(--panel-line);text-underline-offset:3px}
 .hfb>h2{font-size:clamp(24px,3.2vw,32px);font-weight:700;letter-spacing:-.015em;text-align:center}
 .hth{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ok-line);flex:none;vertical-align:-4px} .hth.down{background:var(--red-line)}
 .hth svg{width:11px;height:11px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -1163,7 +1165,7 @@ function modelView(r) {
       <section class="sec"><h2>${title}</h2><p class="muted" style="max-width:76ch">${note} Click a trait for an example.</p>${legend}
         <div class="mrows${other ? " vs" : ""}">${rows || `<p class="note">Nothing to show.</p>`}</div>
         ${more ? `<div>${more}</div>` : ""}</section>
-      <p class="msrc small muted">${[m, other].filter(Boolean).map(x => `${other ? esc(x.name) + ": answers" : "Answers"} generated through the endpoint <code>${esc(x.endpoint)}</code>${x.ref ? " (the reference model)" : ` · ${x.n} prompts, each compared with ${REF}’s answer`}`).join("<br>")}${m.ref && !other ? "" : ` · annotated by ${esc(D.annotator)}`}</p>
+      <p class="msrc small muted">${[m, other].filter(Boolean).map(x => `${other ? esc(x.name) + ": answers" : "Answers"} generated through the endpoint <code>${esc(x.endpoint)}</code>${x.ref ? " (the reference model)" : ` · ${x.n} prompts, each compared with ${REF}’s answer`}`).join("<br>")}${m.ref && !other ? `<br>As the reference model, ${esc(m.name)} has no uncertainty of its own: its strength is exactly 0 on every trait by definition. Its standing on these traits therefore looks more certain than it is, compared with other models.` : ` · annotated by ${esc(D.annotator)}`}</p>
     </article>`;
 }
 // landing: the two pictures further down play when they first scroll into view
@@ -1844,7 +1846,7 @@ function howView() {
   const m = [...M].sort((a, b) => (b.released || "").localeCompare(a.released || "") || b.version - a.version)[0], N = Math.max(...M.map(o => o.n));
   const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
   const NOTES = [
-    `Available ${ext("https://huggingface.co/datasets/rdnfn/ff-model-personality/blob/main/data/v3/config/prompts.json", "here on Hugging Face")}, as part of our model personality dataset (rdnfn/ff-model-personality). The prompts come from Chatbot Arena (${ext("https://huggingface.co/datasets/lmarena-ai/arena-human-preference-100k", "lmarena-ai/arena-human-preference-100k")}), where users wrote them between June and August 2024. We extensively filtered these prompts for quality.`,
+    `Available ${ext("https://huggingface.co/datasets/rdnfn/ff-model-personality/blob/main/data/v4/config/prompts.json", "here on Hugging Face")}, as part of our model personality dataset (rdnfn/ff-model-personality). The prompts come from Chatbot Arena (${ext("https://huggingface.co/datasets/lmarena-ai/arena-human-preference-100k", "lmarena-ai/arena-human-preference-100k")}), where users wrote them between June and August 2024. We extensively filtered these prompts for quality.`,
     `The reference model is ${REF} (<code>gpt-4o-2024-11-20</code>). Having a reference model is much more efficient than head-to-head comparison when we add models: a new model needs ${N} new pairs, instead of ${N} for every model already measured.`,
   ];
   const fn = k => `<span class="fn" tabindex="0" role="button" aria-label="Note ${k}"><sup>[${k}]</sup><span class="fnpop" role="note"><span>${NOTES[k - 1]}</span></span></span>`;
@@ -1881,6 +1883,15 @@ function howView() {
       <p class="hcap">${esc(top.name)} in ${esc(m.name)}: it shows the trait more in A = ${c[0]} pairs, ${REF} in B = ${c[1]} pairs, of ${m.n} pairs.</p>
       <div class="hrows r" style="--d:.2s"><span></span><span class="haxis"><span>← ${REF} more</span><span>${esc(m.name)} more →</span></span><span></span>
         ${[top, by[by.length >> 1], by.at(-1)].map(srow).join("")}</div></div>`;
+  // step 5: five models spread over the ranking on the same trait, each with its 95% range and its range of places
+  const ranked = [...M].sort((a, b) => b.s[top.i] - a.s[top.i]), picks = [0, .25, .5, .75, 1].map(f => ranked[Math.round(f * (ranked.length - 1))]);
+  // zoomed to these five models, so that their intervals can be seen
+  const zlo = Math.min(0, ...picks.map(o => o.ci[top.i][0])), zhi = Math.max(0, ...picks.map(o => o.ci[top.i][1])), zpad = (zhi - zlo) * .06;
+  const zpos = x => ((x - zlo + zpad) / (zhi - zlo + 2 * zpad) * 100).toFixed(2) + "%";
+  const z0 = parseFloat(zpos(0)), ztrack = `background:linear-gradient(90deg,color-mix(in srgb,var(--neg) 55%,var(--bg)),var(--bg) ${Math.max(0, z0 - 4)}%,var(--bg) ${z0 + 4}%,color-mix(in srgb,var(--pos) 55%,var(--bg)))`;
+  const rrow = o => `<b>${esc(o.name)}</b><span class="strip"><i class="track" style="${ztrack}"></i><i class="zero" style="left:${zpos(0)}"></i><i class="ci" style="left:${zpos(o.ci[top.i][0])};width:calc(${zpos(o.ci[top.i][1])} - ${zpos(o.ci[top.i][0])})"></i><i class="dot me" style="left:${zpos(o.s[top.i])}"></i></span><b class="num">${rankText(standing(o, top.i, M)) || "–"}</b>`;
+  const fig5 = `<div class="hmet"><div class="hrows r"><span></span><span class="haxis"><span>← less</span><span>more →</span></span><span class="small muted">Rank of ${M.length}</span>
+        ${picks.map(rrow).join("")}</div><p class="hcap">${esc(top.name)}: five of the ${M.length} models. Where two bars overlap, the models cannot be told apart, so a rank is a range of places.</p></div>`;
   // feedback datasets: the same three ideas, with a human vote in place of the reference model (example pair as on the landing page)
   const thumb = up => `<span class="hth${up ? "" : " down"}"><svg viewBox="0 0 24 24"${up ? "" : ' style="rotate:180deg;scale:-1 1"'}>${ICON.feedback}</svg></span>`;
   const ud = op => `${thumb(true)} ${op} ${thumb(false)}`;
@@ -1902,7 +1913,8 @@ function howView() {
       ${step(1, "Response generation", `First we let the model generate responses to a standardised set of ${N} real-world user prompts.${fn(1)}`, fig1)}
       ${step(2, "Data preparation", `We put the model’s response next to a reference model’s, to form response pairs.${fn(2)}`, fig2)}
       ${step(3, "Annotation", `We ask our AI annotator (LLM-as-a-Judge) to label each <a href="#page=traits">trait we test</a>. In addition to the user prompt and responses, the AI annotator also receives counts of certain response properties (e.g. formatting items). With each label, the annotator also returns its reasoning and markers: the passages of a response that show the trait. <a href="#page=annotator">Annotator details</a>`, fig3)}
-      ${step(4, "Metric computation", `Given the annotations, we compute the strength of each trait in each model.`, fig4, true)}
+      ${step(4, "Metric computation", `Given the annotations, we compute the strength of each trait in each model.`, fig4)}
+      ${step(5, "Ranking", `<i>This step is new in v0.6.0 and not covered in the paper.</i><br><br>On each trait we order the models by strength. Every strength has a 95% interval. When two models’ intervals overlap, we can’t tell which one shows the trait more. Then we treat a model’s rank as a range: its best feasible ranking is 1 + the number of models clearly above it, its worst feasible ranking is the last place minus the number of models clearly below it. “Clearly” always means that the two 95% intervals do not overlap. “Top 8%” means the model is in the top 8% even at the worst place feasibly in its range.<br><br>The <a href="#page=weirdness">weirdness</a> score measures how far a model sits from the median model, averaged over all traits. On each trait, we take the share of the other models it is clearly above, minus the share that are clearly above it, and ignore the sign: 100% means it is alone at one end, 0% means it is at the median, with as many models clearly above it as clearly below. A score near 0% can also mean the model’s intervals are too wide to tell it apart from most models.`, fig5, true)}
       <ol class="hnotes">${NOTES.map(n => `<li>${n}</li>`).join("")}</ol>
     </div>
     <div class="hfb"><h2>How we measure which traits a human feedback dataset encourages</h2>
@@ -1910,7 +1922,15 @@ function howView() {
         ${step(1, "Data", `We take a dataset in which people chose between two responses to the same prompt. This kind of pairwise feedback dataset is commonly used for evals (e.g. ${ext("https://lmarena.ai", "Chatbot Arena")}) and ${ext("https://arxiv.org/abs/2204.05862", "RLHF")}.`, fb1)}
         ${step(2, "Annotation", `For every response pair, our <a href="#page=annotator">AI annotator</a> (the same one we use for models) labels which response shows each trait more.`, fb2)}
         ${step(3, "Metric computation", `Given the annotations, we compute how strongly each trait correlates with the human-preferred response.`, fb3, true)}
-      </div></div>`;
+      </div></div>
+    <div class="hfb hlim"><h2>Limitations</h2><ul>
+        <li><b>One reference model.</b> Each model is compared only with ${REF}. A ranking between two models is inferred from how each compares with ${REF}. Where ${REF} already shows a trait strongly, there is little room above it, so models crowd together at the top. ${REF} itself has no interval: its strength is exactly 0 on every trait by definition, so its rank looks more certain than it is.</li>
+        <li><b>Length is only partly controlled.</b> The annotator is told to compare amounts relative to length (per 100 words) and gets these rates for the counts it is shown. But some rules use absolute minimums, such as “at least two”. On traits without counts, it is up to the annotator to judge relative to length.</li>
+        <li><b>One AI annotator.</b> Every pair is judged by the same <a href="#page=annotator">AI annotator</a>. Its judgements can be wrong, and possibly more often for some models’ styles than for others. We check its agreement on a sample, and by default hide traits where agreement is low. Each pair is judged in both orders, and a vote counts only if the two judgements agree.</li>
+        <li><b>Relative to the models on this site.</b> Ranks, positions and weirdness compare a model only with the models listed here. Adding or removing models changes them. A family with many models pulls the middle toward itself.</li>
+        <li><b>API settings.</b> Models answer through their API at temperature 0, with up to 10,000 output tokens. The chat apps add their own system prompts and settings, so models may behave differently there.</li>
+        <li><b>Fixed prompt distribution.</b> The prompts are single-turn questions written by Chatbot Arena users in mid-2024. Newer models may be used differently and may have seen these prompts in training. Keeping the prompts fixed is necessary for long-term comparisons: models that are no longer available can’t be re-run on newer prompts.</li>
+      </ul></div>`;
 }
 
 // ---- annotator: the default annotator's settings and its prompt (v2, filled in for the example pair; v1 for comparison)
@@ -2083,7 +2103,7 @@ if (BASE) window.FF_CARD = () => {
   const line = s => `<p class="ogline">${s}</p>`;
   const labs = [...new Map(M.filter(m => D.logos[m.provider]).map(m => [D.logos[m.provider][0], m])).values()].map(logo).join("");
   if (r.model) {
-    const m = byId[r.model], ts = m.ref ? [] : m.card.traits;
+    const m = byId[r.model], ts = m.card.traits;
     const rows = ts.map(x => `<li><span class="pdir ${x.more ? "up" : "down"}">${x.more ? "more" : "less"}</span><span class="pname">${esc(T[x.i].name)}</span></li>`).join("");
     const sub = `<div class="phead"><span class="pwho">${logo(m)}<span class="ptype">${esc(m.lab || m.groupName)}</span></span></div>`;
     return { html: card("Model personality", esc(m.name), ts.length ? `<p class="plabel">Stands out for</p><ul class="ogstats">${rows}</ul>` : "", sub),

@@ -218,19 +218,20 @@ def intervals(counts, n, rng):
     return ci, kci, p
 
 
-def build_model(path, trait_keys, families, rng, prompt_index):
+def build_model(path, trait_keys, families, rng, prompt_index, ref_answers):
     data = json.loads(path.read_text())
     comps = data["comparisons"]
     target = None
     counts = [[0, 0, 0, 0] for _ in trait_keys]  # target, reference, both, inconsistent
     candidates = [{"t": [], "r": []} for _ in trait_keys]
-    responses, raw, ref_texts = {}, [], {}
+    responses, raw = {}, []
     for comp in comps:
         tgt, ref = ("b", "a") if comp["response_a"]["model"] == REFERENCE else ("a", "b")
         target = comp[f"response_{tgt}"]["model"]
         words = {s: len(comp[f"response_{s}"]["text"].split()) for s in "ab"}
         text = comp[f"response_{tgt}"]["text"]
-        ref_texts[comp["prompt"]] = comp[f"response_{ref}"]["text"]
+        # the reference model's answer, with the marks of the comparisons in which it was voted as showing a trait more
+        ref_text, ref_spans, ref_voted = ref_answers.setdefault(comp["prompt"], (comp[f"response_{ref}"]["text"], {}, set()))
         shown = responses[prompt_index[comp["prompt"]]] = {"h": clip(text, HEAD_CHARS), "w": [words[tgt], words[ref]], "t": {}}
         spans, voted = {}, set()  # marks of the model's answer per trait; traits voted for the model
         raw.append((comp["prompt"], text, spans, voted))
@@ -247,6 +248,14 @@ def build_model(path, trait_keys, families, rng, prompt_index):
                 shown["t"][i] = [vote, marked]
             if vote == "t":
                 voted.add(i)
+            if vote == "r":
+                ref_voted.add(i)
+                ref_marks = (ann.get("marks") or {}).get(ref)
+                if isinstance(ref_marks, list) and i not in ref_spans and comp[f"response_{ref}"]["text"] == ref_text:
+                    if found := [(m["start"], m["end"]) for m in ref_marks if isinstance(m, dict) and m.get("start") is not None]:
+                        ref_spans[i] = found
+                elif ref_marks == "*":
+                    ref_spans.setdefault(i, "*")
             if pref in (tgt, ref):
                 side = "t" if pref == tgt else "r"
                 counts[i][0 if side == "t" else 1] += 1
@@ -270,18 +279,19 @@ def build_model(path, trait_keys, families, rng, prompt_index):
         {s: [c[3] for c in sorted(cand[s], key=lambda c: c[:3])[:EXAMPLES_PER_SIDE]] for s in "tr"}
         for cand in candidates
     ]
-    return {**model_info(target, families), "n": n, "counts": counts, "ci": ci, "kci": kci, "p": p}, examples, responses, raw, ref_texts
+    return {**model_info(target, families), "n": n, "counts": counts, "ci": ci, "kci": kci, "p": p}, examples, responses, raw
 
 
-def reference_model(ref_texts, n_traits, families, prompt_index):
+def reference_model(ref_answers, n_traits, families, prompt_index):
     """The reference model as a model of its own. Strength is measured against it, so it is 0 on every
     trait by definition: no votes, and an interval of zero width (nothing was sampled). Its answers
-    carry no marks, because the annotator only marks them within a comparison with another model."""
+    carry the marks of the comparisons in which the annotator voted for it on a trait."""
+    ref_texts = {p: t for p, (t, _, _) in ref_answers.items()}
     zero = lambda v: [list(v) for _ in range(n_traits)]
     model = {**model_info(REFERENCE, families), "ref": True, "n": len(ref_texts), "counts": zero([0, 0, 0, 0]),
              "ci": zero([0.0, 0.0]), "kci": zero([0.0, 0.0]), "p": [1.0] * n_traits}
     responses = {prompt_index[p]: {"h": clip(t, HEAD_CHARS), "w": [len(t.split())] * 2, "t": {}} for p, t in ref_texts.items()}
-    raw = [(p, t, {}, set()) for p, t in ref_texts.items()]
+    raw = [(p, *a) for p, a in ref_answers.items()]
     return model, [{"t": [], "r": []} for _ in range(n_traits)], responses, raw
 
 
@@ -300,7 +310,7 @@ def main(ann_dir):
         "window.FF_PROMPTS = " + json.dumps([clip(p, MAX_PROMPT_CHARS) for p in prompts], ensure_ascii=False) + ";\n"
     )
     dates = {k.split("/")[-1]: v for k, v in config["release_dates"]["models"].items()}
-    ref_texts = {}  # the reference model's answer per prompt, taken from the comparisons
+    ref_answers = {}  # the reference model's answer per prompt, taken from the comparisons: text, marks per trait, traits voted for it
 
     def emit(model, examples, responses, raw):
         model["released"] = dates.get(model["id"])
@@ -347,10 +357,8 @@ def main(ann_dir):
                 )
             cfg = next(iter(first["metadata"]["annotation_configs"].values()))
             meta = {"annotator": model_info(cfg["annotator_model"], [])["name"]}
-        *built, texts = build_model(path, trait_keys, config["families"], rng, prompt_index)
-        ref_texts.update(texts)
-        emit(*built)
-    emit(*reference_model(ref_texts, len(traits), config["families"], prompt_index))
+        emit(*build_model(path, trait_keys, config["families"], rng, prompt_index, ref_answers))
+    emit(*reference_model(ref_answers, len(traits), config["families"], prompt_index))
     add_cards(models, raws, traits, config["agreement"]["min_side_agreement"])
     models.sort(key=lambda m: (m["familyName"], m["version"]))
     out = {
