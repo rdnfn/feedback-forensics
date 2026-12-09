@@ -164,7 +164,7 @@ def add_cards(models, raws, traits, min_side_agreement):
             score = (covered == len(more) and clean, covered, won, clean, len(prompt) <= 120, -abs(shown - CARD_MARKED_CHARS), -len(text))
             cands.append((score, prompt, text, chosen, spans))
         cands.sort(key=lambda c: c[0], reverse=True)  # stable: the first of equally good answers stays first
-        answers = []
+        answers, full = [], []
         for _, prompt, text, chosen, spans in cands[:CARD_ANSWERS]:
             # a trait whose passage is already marked for another trait cannot be shown: mark the next-ranked one instead.
             # Such a stand-in belongs to this answer only; pieces refer to it by an index past the card's own traits.
@@ -176,8 +176,17 @@ def add_cards(models, raws, traits, min_side_agreement):
                     chosen = sorted(chosen + [(*free[0], len(top) + len(extra) - 1)])
                     hidden -= 1
             answers.append({"prompt": clip(prompt, 160), "pieces": card_pieces(text, chosen), "extra": extra})
+            # the whole answer, for "Show full answer": every passage of each trait the answer shows, not one per trait
+            shown_traits = [(k, top[k]["i"]) for k in more] + [(len(top) + j, x["i"]) for j, x in enumerate(extra)]
+            every, end = [], 0
+            for s, e, k in sorted((s, e, k) for k, i in shown_traits if isinstance(spans.get(i), list) for s, e in spans[i]):
+                if s >= end:
+                    every.append([s, e, k])
+                    end = e
+            full.append({"text": text.replace("\ufffd", ""), "marks": every})
         card = {**{k: answers[0][k] for k in ("prompt", "pieces")}, "answers": answers} if answers else {}
         m["card"] = {"traits": top, **card}
+        m["_full"] = full
 
 
 def model_info(model_id, families):
@@ -360,6 +369,9 @@ def main(ann_dir):
         emit(*build_model(path, trait_keys, config["families"], rng, prompt_index, ref_answers))
     emit(*reference_model(ref_answers, len(traits), config["families"], prompt_index))
     add_cards(models, raws, traits, config["agreement"]["min_side_agreement"])
+    for m in models:  # the card answers in full go with the model's examples, which the model page loads
+        with open(HERE / "examples" / f"{m['id']}.js", "a") as f:
+            f.write(f"(window.FF_FULL = window.FF_FULL || {{}})[{json.dumps(m['id'])}] = " + json.dumps(m.pop("_full"), ensure_ascii=False, separators=(",", ":")) + ";\n")
     models.sort(key=lambda m: (m["familyName"], m["version"]))
     out = {
         "built": date.today().isoformat(),

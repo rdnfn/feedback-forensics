@@ -465,6 +465,13 @@ svg.trend circle{transition:r .12s} svg.trend circle.on{r:6.5px}
 .mnarrow{width:100%;max-width:920px;margin-inline:auto}
 .pcard.big{gap:26px;padding:22px 26px 26px;cursor:default;border-radius:18px}
 .pcard.big:hover{transform:none;border-color:var(--panel-line);box-shadow:0 2px 4px var(--shadow),0 12px 26px -8px var(--shadow)}
+.pweird{display:flex;align-items:center;gap:7px;width:max-content;max-width:100%;margin:-4px 0 0;font-size:13.5px;font-weight:500;color:var(--ink2);text-decoration:none}
+.pweird .wk{flex:none;min-width:38px;padding:0 7px;line-height:22px;border-radius:6px;text-align:center;font-size:13px;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.pweird .wk.p1{background:#e8b923;color:#2b2000} .pweird .wk.p2{background:#c4c8cf;color:#22252a} .pweird .wk.p3{background:#cd8a52;color:#2a1605} .pweird .wk.pl{background:var(--ink);color:var(--bg)}
+.pweird .pinfo{flex:none;display:inline-grid;place-items:center;width:15px;height:15px;margin-left:-3px;border:1.5px solid currentColor;border-radius:50%;font:italic 700 10px/1 Georgia,serif;color:var(--ink3)}
+.pweird .pinfo:hover,.pweird .pinfo:focus-visible{color:var(--ink)}
+.pweird [data-go],.pweird .pinfo{cursor:pointer} a.pweird:hover .wl,.pweird .wl[data-go]:hover{color:var(--ink)}
+.pcard.big .pweird{margin:12px 0 0;font-size:14.5px}
 .pcard.big h1{font-size:clamp(28px,4.4vw,40px)}
 .pcard.big h2{font-size:21px;font-weight:600;letter-spacing:0}
 @supports not (view-transition-name:none){@media (prefers-reduced-motion:no-preference){.pcard.big{animation:card-open .28s ease-out}}}
@@ -472,7 +479,7 @@ svg.trend circle{transition:r .12s} svg.trend circle.on{r:6.5px}
 ::view-transition-group(model-card){animation-duration:.38s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 ::view-transition-old(model-card),::view-transition-new(model-card){height:100%;object-fit:cover;object-position:top left}
 .typical{position:relative;display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr);gap:14px 72px;align-items:start;font-size:16px;line-height:1.7}
-.ttext{white-space:pre-wrap;overflow-wrap:anywhere} .ttext .ctx{color:var(--ink3)}
+.ttext{white-space:pre-wrap;overflow-wrap:anywhere} .ttext .ctx{color:var(--ink3)} .typical.full .ttext .ctx{color:var(--ink2)} .ttexts .tfull{align-self:center;margin-top:4px;padding:3px 12px;font-size:13.5px;font-weight:500;color:var(--ink3);background:none;border:1.5px solid var(--rule)} .ttexts .tfull:hover{color:var(--ink);border-color:var(--ink3)}
 .typical .pgap{display:flex;align-items:center;gap:12px;color:var(--ink3);font-size:22px;line-height:1;margin:2px 0}
 .typical .pgap::before,.typical .pgap::after{content:"";flex:1;height:7px;background:var(--panel-line);opacity:.75;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='7'%3E%3Cpath d='M0 3.500Q4.500 0 9 3.500T18 3.500' fill='none' stroke='%23000' stroke-width='1.600' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x left center;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='7'%3E%3Cpath d='M0 3.500Q4.500 0 9 3.500T18 3.500' fill='none' stroke='%23000' stroke-width='1.600' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x left center}
 .typical.plain{grid-template-columns:minmax(0,1fr)} .typical.plain .tlabels{display:none}
@@ -980,21 +987,31 @@ function typicalAnswer(m) {
   // one of the model's typical answers; a trait marked only in this answer comes after the card's own traits
   const all = m.card.answers, at = ((S.ans[m.id] || 0) % all.length + all.length) % all.length;
   const c = { ...all[at], traits: m.card.traits.concat(all[at].extra) };
-  const windows = [[]]; for (const x of c.pieces) x[0] === -2 ? windows.push([]) : windows.at(-1).push([...x]);
-  const any = c.pieces.some(x => x[0] >= 0), gap = `<p class="pgap" aria-label="Text left out"><span aria-hidden="true">⋯</span></p>`;
+  // "Show full answer": the whole answer with the same marks, from the model's examples file (loaded on demand)
+  const F = (window.FF_FULL || {})[m.id]?.[at], full = S.full === m.id && !!F;
+  if (S.full === m.id && !F) loadExamples(m);
+  const pieces = full ? (() => { const out = []; let pos = 0;
+    for (const [s, e, k] of F.marks) { if (s < pos) continue; if (s > pos) out.push([-1, F.text.slice(pos, s)]); out.push([k, F.text.slice(s, e)]); pos = e; }
+    if (pos < F.text.length) out.push([-1, F.text.slice(pos)]); return out; })() : c.pieces;
+  const windows = [[]]; for (const x of pieces) x[0] === -2 ? windows.push([]) : windows.at(-1).push([...x]);
+  const any = pieces.some(x => x[0] >= 0), gap = `<p class="pgap" aria-label="Text left out"><span aria-hidden="true">⋯</span></p>`;
   // text cut off before the first or after the last piece gets the same break mark as text skipped in between
   const head = windows[0][0]?.[1].startsWith("…"), tail = windows.at(-1).at(-1)?.[1].endsWith("…");
   for (const w of windows) { if (w[0]?.[1].startsWith("…")) w[0][1] = w[0][1].slice(1); if (w.at(-1)?.[1].endsWith("…")) w.at(-1)[1] = w.at(-1)[1].slice(0, -1); }
   // every passage carries its trait; each trait gets one label, and drawArrows() links it to all of its passages
-  const texts = windows.map(w => `<p class="ttext">${w.map(([k, x]) => k === -1 ? `<span class="ctx">${esc(x)}</span>` : `<mark class="hl h${k}" data-a="${k}">${esc(x)}</mark>`).join("")}</p>`).join(gap);
-  const labels = [...new Set(c.pieces.filter(x => x[0] >= 0).map(x => x[0]))].map(k => { const t = T[c.traits[k].i]; return `<div class="tlabel" data-for="${k}"><span><mark class="hl h${k}">${esc(t.name)}</mark><small>${esc(t.does)}</small></span></div>`; }).join("");
+  // in the full answer a trait can have many passages: one arrow, to the first, so that arrows do not cross the text
+  const arrowed = new Set(), arrow = k => full ? (arrowed.has(k) ? "" : (arrowed.add(k), ` data-a="${k}"`)) : ` data-a="${k}"`;
+  const texts = windows.map(w => `<p class="ttext">${w.map(([k, x]) => k === -1 ? `<span class="ctx">${esc(x)}</span>` : `<mark class="hl h${k}"${arrow(k)}>${esc(x)}</mark>`).join("")}</p>`).join(gap);
+  const labels = [...new Set(pieces.filter(x => x[0] >= 0).map(x => x[0]))].map(k => { const t = T[c.traits[k].i]; return `<div class="tlabel" data-for="${k}"><span><mark class="hl h${k}">${esc(t.name)}</mark><small>${esc(t.does)}</small></span></div>`; }).join("");
   // traits the model stands out for by showing less of them: nothing to point at, so they are listed as absent
   const less = c.traits.filter(x => !x.more).map(x => `<span><s><mark class="hl">No</mark> <i>${esc(/^[A-Z][a-z]/.test(T[x.i].name) ? T[x.i].name[0].toLowerCase() + T[x.i].name.slice(1) : T[x.i].name)}</i></s><small>less than most models</small></span>`).join("");
   const absent = less ? `<div class="tabsent"><b>Absent</b>${less}</div>` : "";
-  const rows = `<div class="ttexts">${head ? gap : ""}${texts}${tail ? gap : ""}</div><div class="tlabels">${labels}${absent}</div>`;
+  const cut = c.pieces.some(x => x[0] === -2) || c.pieces[0]?.[1].startsWith("…") || c.pieces.at(-1)?.[1].endsWith("…");
+  const btn = full || cut ? `<button class="more tfull" data-full aria-expanded="${full}">${full ? "Show less" : S.full === m.id ? "Loading…" : "Show full answer"}</button>` : "";
+  const rows = `<div class="ttexts">${head ? gap : ""}${texts}${tail ? gap : ""}${btn}</div><div class="tlabels">${labels}${absent}</div>`;
   return `<section class="sec" style="gap:10px"><div class="tyhead"><h2>Typical answer</h2>
       ${all.length > 1 ? `<div class="xnav"><button class="more" data-ans="-1" aria-label="Previous answer">←</button><span class="small muted num">${at + 1} of ${all.length}</span><button class="more" data-ans="1" aria-label="Next answer">→</button></div>` : ""}</div>
-    <div class="typical${any || less ? "" : " plain"}">${rows}<p class="pask" data-tip="The prompt this answer was given to">${esc(c.prompt)}</p></div></section>`;
+    <div class="typical${any || less ? "" : " plain"}${full ? " full" : ""}">${rows}<p class="pask" data-tip="The prompt this answer was given to">${esc(c.prompt)}</p></div></section>`;
 }
 // Place each trait label level with the passage(s) it describes and draw an arrow to each one.
 // The arrows follow the conventions of hand-set chart annotations ("swoopy arrows"): each is a single shallow
@@ -1156,7 +1173,7 @@ function modelView(r) {
         <div class="mbox"><input class="pick finder" id="mfind" placeholder="Search models…" aria-label="Change model" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false"><ul class="mres" role="listbox" hidden></ul></div>${step(recent[recent.indexOf(m) + 1], "→", "Older")}</div></div>
     <article class="pcard big mnarrow" style="view-transition-name:model-card">
       <div class="mhead"><div><div class="phead" style="justify-content:flex-start;gap:10px;margin-bottom:6px"><span class="pwho">${logo(m)}<span class="ptype">${esc(m.lab || m.groupName)}</span></span><span class="pdate">${m.released ? fmtDate(m.released) : ""}</span></div>
-        <h1>${esc(m.name)}</h1><p class="msub">${facets().replace(">style<", ">Style<").replace(", and", " &amp;")}</p>${m.ref ? `<p class="muted" style="max-width:60ch;margin-top:10px">${esc(m.name)} is the reference model: every other model is measured against its answers, so its strength is 0 on every trait by definition. Its positions below come from which models are reliably above or below 0.</p>` : ""}</div>
+        <h1>${esc(m.name)}</h1><p class="msub">${facets().replace(">style<", ">Style<").replace(", and", " &amp;")}</p>${weirdLine(m, true)}${m.ref ? `<p class="muted" style="max-width:60ch;margin-top:10px">${esc(m.name)} is the reference model: every other model is measured against its answers, so its strength is 0 on every trait by definition. Its positions below come from which models are reliably above or below 0.</p>` : ""}</div>
         <div class="mcompare"><label class="ctitle" for="cfind">Compare with</label>
           <div class="subtabs">${picks.map(o => `<a href="${link({ model: m.id, vs: o === other ? null : o.id })}"${o === other ? ' class="on"' : ""}>${esc(o.name)}${o === other ? " ×" : ""}</a>`).join("")}</div>
           <div class="mbox"><input class="pick finder" id="cfind" data-mode="vs" placeholder="Another model…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false"><ul class="mres" role="listbox" hidden></ul></div></div>
@@ -1230,7 +1247,7 @@ function modelCard(m, plain) {  // plain: a picture of the card, for use inside 
   const body = (c.pieces || []).map(([k, x]) => k === -2 ? `</p><p class="pgap" aria-hidden="true">⋯</p><p>` : k === -1 || k >= c.traits.length ? `<span class="ctx">${esc(x)}</span>` : `<mark class="hl h${k}">${esc(x)}</mark>`).join("");
   return `<${plain ? "div" : "a"} class="pcard"${plain ? "" : ` data-card="${m.id}" href="${link({ model: m.id })}"${S.lastModel === m.id ? ' style="view-transition-name:model-card"' : ""}`}>
     <div class="phead"><span class="pwho">${logo(m)}<span class="ptype">${esc(m.lab || m.groupName)}</span></span><span class="pdate">${m.released ? fmtDate(m.released) : ""}</span></div>
-    <h2>${esc(m.name)}</h2>
+    <h2>${esc(m.name)}</h2>${weirdLine(m)}
     ${c.traits.length ? `<p class="plabel">Stands out for</p><ul class="pstats">${stats}</ul>` : `<p class="muted small">No trait clearly apart from the other models.</p>`}
     ${c.pieces ? `<p class="plabel">Typical answer</p>
       <div class="psample"><div class="ptext"><p>${body}</p></div><p class="pask">Prompt: ${esc(c.prompt)}</p></div>` : ""}
@@ -1771,6 +1788,19 @@ function weirdness(group, traits) {
 function weirdYears() {
   const all = M.filter(m => !m.ref), of = y => all.filter(m => (m.released || "").startsWith(y));
   return { all, of, years: [...new Set(all.map(m => (m.released || "").slice(0, 4)))].filter(y => y && of(y).length > 1).sort().reverse() };
+}
+// a model's place in the weirdness ranking of its release year, as a line for its cards ("" if it has none)
+function weirdLine(m, linked) {
+  const y = (m.released || "").slice(0, 4), { of, years } = weirdYears();
+  if (m.ref || !years.includes(y)) return "";
+  const group = of(y), k = weirdness(group, visible()).findIndex(x => x.m === m) + 1, n = group.length;
+  // the place in the colours of the weirdness table: gold, silver and bronze for the first three, dark for the last
+  const medal = k <= 3 ? " p" + k : k === n ? " pl" : "";
+  const tip = `Ranks ${ord(k)} in terms of how unusual its personality is out of ${n} models from ${y} tested by our framework. See the weirdness page for full details on the metric used: click to open it.`, href = link({ page: "weirdness", among: y });
+  // on the home cards the card is itself a link: the label and the icon open the weirdness page through data-go instead
+  const go = linked ? "" : ` data-go="${href}" role="link"`;
+  const inner = `<span class="wl"${go}>Weirdness rank</span><span class="pinfo" tabindex="0"${go} aria-label="${esc(tip)}" data-tip="${esc(tip)}">i</span><b class="wk${medal} num">${ord(k)}</b><span class="wof">of ${n}</span>`;
+  return linked ? `<a class="pweird" href="${href}">${inner}</a>` : `<p class="pweird">${inner}</p>`;
 }
 // the ranked table for one group; `limit` shows only that many rows from the top and from the bottom (the models overview)
 function weirdTable(group, traits, limit) {
@@ -2337,9 +2367,11 @@ document.addEventListener("click", e => {
     if (t) { const r = t.getBoundingClientRect(); showTip(t, r.left + r.width / 2, r.top); clearTimeout(showTip.timer); showTip.timer = setTimeout(() => (tip.hidden = true), 4000); if (t.matches("a.dot")) { e.preventDefault(); return; } }
     else tip.hidden = true;
   }
+  if ((b = el("[data-go]")) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return visit(b.dataset.go); }
   if ((b = el("a[data-card]")) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); document.querySelectorAll("[data-card]").forEach(x => (x.style.viewTransitionName = "")); b.style.viewTransitionName = "model-card"; S.lastModel = b.dataset.card; return swap(b.getAttribute("href")); }
   if ((b = el("#subnav a")) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return b.classList.contains("on") ? null : swap(b.getAttribute("href")); }
   if (el("[data-back]")) { e.preventDefault(); S.lastModel = route().model; return swap("#page=models"); }
+  if ((b = el("[data-full]"))) { const id = route().model; S.full = S.full === id ? null : id; render.keep = true; return render(); }
   if ((b = el("[data-ans]"))) { const id = route().model; S.ans[id] = (S.ans[id] || 0) + +b.dataset.ans; render.keep = true; return render(); }
   if ((b = el("[data-mex]"))) { S.ex[b.dataset.key] = (S.ex[b.dataset.key] || 0) + +b.dataset.mex; render.keep = true; return render(); }
   if (el("a.dot, a.chip, .subtabs a, a.more, .xpanel a")) return;
