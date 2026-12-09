@@ -2056,66 +2056,55 @@ document.addEventListener("click", e => {
 // ---- render & events -----------------------------------------------------
 // title and description of a page, for the browser tab, search engines and link previews
 function pageMeta(page, r) {
-  const site = "Feedback Forensics", n = M.filter(m => !m.ref).length;
+  const site = "Feedback Forensics";
   if (page === "model") {
-    const m = byId[r.model], top = m.card.traits.map(x => (x.more ? "more " : "less ") + T[x.i].name.toLowerCase());  // the traits of its card on the overview
-    return [`${m.name} personality: style, tone and character · ${site}`, m.ref ? `${m.name} is the reference model that ${n} other AI models are compared with on ${T.length} personality traits.`
-      : `${m.name}${m.lab ? " (" + m.lab + ")" : ""} compared with ${M.length - 1} other AI models on ${T.length} personality traits${top.length ? ": it stands out for " + top.join(", ").replace(/, ([^,]*)$/, " and $1") : ""}. With example answers.`];
+    const m = byId[r.model];
+    return [`${m.name} personality: style, tone & character | ${site}`, `How ${m.name} differs from other AI models in style, tone and character, with example answers.`];
   }
-  if (page === "trait" && r.set !== "v1") { const t = T.find(x => x.id === r.trait); return [`${t.name}: which AI models show it most · ${site}`, `${t.name} (the answer ${t.does}): which of ${n} AI models show this trait most and least, with example answers.`]; }
+  if (page === "trait" && r.set !== "v1") { const t = T.find(x => x.id === r.trait); return [`${t.name}: Measured across AI models | ${site}`, `${t.name} (${t.does}): which AI models show this trait most and least, with example answers.`]; }
   return ({
-    models: [`Model personalities: ${n} AI models compared · ${site}`, `The style, tone and character of ${n} AI models, measured on ${T.length} personality traits against ${REF} on the same prompts.`],
-    time: [`AI model personalities over time · ${site}`, `How the style, tone and character of AI model families changed from release to release, on ${T.length} personality traits.`],
-    weirdness: [`Which AI models have the most unusual personality? · ${site}`, `A ranking of AI models by how far their personality traits sit from those of other models released in the same year.`],
-    how: [`How model personality is measured · ${site}`, `The method behind Feedback Forensics: the same prompts for every model, an AI annotator that compares each answer with ${REF}'s, and ${T.length} personality traits.`],
-    annotator: [`The AI annotator · ${site}`, `The settings and the prompt of the AI annotator that compares two model answers on ${T.length} personality traits.`],
-    traits: [`${T.length} personality traits of AI models · ${site}`, `The ${T.length} traits of style, tone and character that Feedback Forensics measures in AI model answers, each with its definition.`],
-    feedback: [`Human preference · ${site}`, `Which personality traits human feedback datasets encourage in AI models.`],
-  })[page] || [`${site}: the style, tone and character of AI models`, `Feedback Forensics measures the personality of AI models: how ${n} models differ in style, tone and character, on ${T.length} traits.`];
+    models: [`Overview model personalities | ${site}`, `Overview of differences in style, tone and character across AI models.`],
+    time: [`AI model personalities over time | ${site}`, `How the style, tone and character of AI model families changed from release to release.`],
+    weirdness: [`Most unusual AI personalities | ${site}`, `A ranking of AI models by how far their personality traits sit from those of other models, i.e. how "weird" their personality is.`],
+    how: [`How model personality is measured | ${site}`, `The method behind Feedback Forensics: the same prompts for every model, and an AI annotator that compares each answer with ${REF}'s on personality traits.`],
+    annotator: [`The AI annotator | ${site}`, `The settings and the prompt of the AI annotator that compares two model answers on personality traits.`],
+    traits: [`Personality traits of AI models | ${site}`, `The traits of style, tone and character that Feedback Forensics measures in AI model answers, each with its definition.`],
+    feedback: [`Human preference | ${site}`, `Which personality traits human feedback datasets encourage in AI models.`],
+  })[page] || [`${site}: Style, tone & character of AI models`, `Feedback Forensics is a toolkit to measure non-capability personality traits of AI models (style, tone & character). Presented at NeurIPS 2026.`];
 }
 // BUILD ONLY: from here to END BUILD ONLY is used by build_site.py while it draws the pages, and left out of the published script
 // the link-preview image of the current page and its alt text; build_site.py lays it out at 1200x630 and saves it
 if (BASE) window.FF_CARD = () => {
-  const r = route(), n = M.filter(m => !m.ref).length, N = M.length, lc = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+  const r = route(), lc = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
   const facet = (s, k) => `<b class="ogf" style="--c:var(--f${k});--t:var(--f${k}-bg)">${s}</b>`;
   const tagline = `The ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`;
-  const card = (kicker, title, body, sub = "", foot = tagline) => `<div class="ogtop">${$(".brand .logo").outerHTML}<span class="wordmark"><b>Feedback</b><b>Forensics</b></span><span class="ptype">${kicker}</span></div>
+  const card = (kicker, title, body = "", sub = "", foot = tagline) => `<div class="ogtop">${$(".brand .logo").outerHTML}<span class="wordmark"><b>Feedback</b><b>Forensics</b></span><span class="ptype">${kicker}</span></div>
     <div class="ogbody">${sub}<h1>${title}</h1>${body}</div><div class="ogfoot"><span>${foot}</span><span class="ogurl">feedbackforensics.com</span></div>`;
   const line = s => `<p class="ogline">${s}</p>`;
+  const labs = [...new Map(M.filter(m => D.logos[m.provider]).map(m => [D.logos[m.provider][0], m])).values()].map(logo).join("");
   if (r.model) {
-    const m = byId[r.model], ts = m.card.traits, rank = x => rankPct(x.best, x.worst, N, x.more ? "up" : "down");
-    const rows = ts.map(x => `<li><span class="pdir ${x.more ? "up" : "down"}">${x.more ? "more" : "less"}</span><span class="pname">${esc(T[x.i].name)}</span>
-      <span class="ppos ${x.more ? "up" : "down"}"><i style="left:${(N - x.worst) / N * 100}%;width:${(x.worst - x.best + 1) / N * 100}%"></i></span><span class="prank num">${rank(x)}</span></li>`).join("");
-    const sub = `<div class="phead"><span class="pwho">${logo(m)}<span class="ptype">${esc(m.lab || m.groupName)}</span></span><span class="pdate">${m.released ? fmtDate(m.released) : ""}</span></div>`;
-    return { html: card("Model personality", esc(m.name), m.ref ? line(`The reference model: ${n} AI models are measured against its answers on ${T.length} traits`)
-        : ts.length ? `<p class="plabel">Stands out among ${N} models for</p><ul class="ogstats">${rows}</ul>` : line("No trait clearly apart from the other models."), sub),
-      alt: `${m.name}${m.lab ? " (" + m.lab + ")" : ""} on Feedback Forensics` + (ts.length && !m.ref ? ": stands out for " + ts.map(x => `${x.more ? "more" : "less"} ${lc(T[x.i].name)} (${rank(x)})`).join(", ") : "") };
+    const m = byId[r.model], ts = m.ref ? [] : m.card.traits;
+    const rows = ts.map(x => `<li><span class="pdir ${x.more ? "up" : "down"}">${x.more ? "more" : "less"}</span><span class="pname">${esc(T[x.i].name)}</span></li>`).join("");
+    const sub = `<div class="phead"><span class="pwho">${logo(m)}<span class="ptype">${esc(m.lab || m.groupName)}</span></span></div>`;
+    return { html: card("Model personality", esc(m.name), ts.length ? `<p class="plabel">Stands out for</p><ul class="ogstats">${rows}</ul>` : "", sub),
+      alt: `${m.name}${m.lab ? " (" + m.lab + ")" : ""} on Feedback Forensics` + (ts.length ? ": stands out for " + ts.map(x => `${x.more ? "more" : "less"} ${lc(T[x.i].name)}`).join(", ") : "") };
   }
   if (r.page === "trait") {
-    const t = T.find(x => x.id === r.trait), ranked = [...M].sort((a, b) => b.s[t.i] - a.s[t.i]);
-    const col = (label, dir, ms) => `<div class="ogcol ${dir}"><p class="plabel">${label}</p>${ms.map(m => `<div class="ogrow"><span class="rank num">${rankText(standing(m, t.i, M))}</span><span class="rname">${logo(m)}<b>${esc(m.name)}</b></span></div>`).join("")}</div>`;
-    const most = ranked.slice(0, 3), least = ranked.slice(-3).reverse();
-    return { html: card("Personality trait", esc(t.name), `${line("The answer " + esc(t.does))}<div class="ogcols">${col("Shows it most", "up", most)}${col("Shows it least", "down", least)}</div>`,
-        `<div class="phead"><span class="ptype">${esc(t.category)}</span>${t.low ? '<span class="low">low agreement</span>' : ""}</div>`),
-      alt: `${t.name}: shown most by ${most.map(m => m.name).join(", ")}; least by ${least.map(m => m.name).join(", ")}` };
+    const t = T.find(x => x.id === r.trait);
+    return { html: card("Personality trait", esc(t.name), line("The answer " + esc(t.does)), `<div class="phead"><span class="ptype">${esc(t.category)}</span></div>`),
+      alt: `${t.name}: the answer ${t.does}` };
   }
-  if (r.page === "weirdness") {
-    const { of, years } = weirdYears(), y = years[0], top = weirdness(of(y), visible()).slice(0, 3);
-    return { html: card("Weirdness ranking", `Weirdest models of ${y}`, `${line("Whose personality traits sit furthest from other models released the same year")}<ul class="ogstats ogweird">${top.map((x, k) =>
-        `<li><span class="i num p${k + 1}">${k + 1}</span><span class="rname">${logo(x.m)}<b>${esc(x.m.name)}</b></span><span class="ppos"><i style="left:0;width:${x.score / Math.max(.5, top[0].score) * 100}%"></i></span><span class="prank num">${pct(x.score)}</span></li>`).join("")}</ul>`),
-      alt: `Weirdest AI models of ${y}: ${top.map((x, k) => `${k + 1}. ${x.m.name} (weirdness ${pct(x.score)})`).join(", ")}` };
-  }
-  const labs = [...new Map(M.filter(m => D.logos[m.provider]).map(m => [D.logos[m.provider][0], m])).values()].map(logo).join("");
-  const flow = who => `<div class="ogflow"><span class="box prompt">Same prompt</span>→<span class="box resp">Model’s answer and ${REF}’s</span>→<span class="box ann">${who}: ${T.length} traits</span></div>`;
   const page = ({
-    models: ["Models", `${n} AI models compared`, `Style, tone and character of each model, measured on ${T.length} traits against ${REF}`, `<div class="oglogos">${labs}</div>`],
-    time: ["Over time", "Model personalities over time", `How the style, tone and character of ${families.length} model families changed from release to release`, `<div class="oglogos">${labs}</div>`],
-    how: ["How it works", "How model personality is measured", `Every model answers the same prompts, and an AI annotator compares each answer with ${REF}’s`, flow("AI annotator")],
-    annotator: ["How it works", "The AI annotator", `${esc(D.annotator)} compares two answers to the same prompt on ${T.length} personality traits`, flow(esc(D.annotator))],
-    traits: ["How it works", `${T.length} personality traits`, "What Feedback Forensics measures in AI model answers", `<div class="ogchips">${D.categories.map(c => `<span class="ptype">${esc(c)}</span>`).join("")}</div>`],
-  })[r.page] || ["NeurIPS 2026", `Measure the ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`, `${n} models compared on ${T.length} personality traits`, `<div class="oglogos">${labs}</div>`, "Open-source toolkit, introduced in our NeurIPS 2026 paper"];
-  const [kicker, title, text, extra, foot] = page;
-  return { html: card(kicker, title, line(text) + (extra || ""), "", foot), alt: `Feedback Forensics: ${title.replace(/<[^>]+>/g, "")}. ${text.replace(/&amp;/g, "&")}` };
+    models: ["Models", "Model personalities compared", `<div class="oglogos">${labs}</div>`],
+    time: ["Over time", "Model personalities over time", `<div class="oglogos">${labs}</div>`],
+    weirdness: ["Weirdness ranking", "The most unusual AI models", `<div class="oglogos">${labs}</div>`],
+    how: ["How it works", "How model personality is measured"],
+    annotator: ["How it works", "The AI annotator"],
+    traits: ["How it works", "Personality traits", `<div class="ogchips">${D.categories.map(c => `<span class="ptype">${esc(c)}</span>`).join("")}</div>`],
+    feedback: ["Human preference", "Which traits human feedback encourages"],
+  })[r.page] || ["NeurIPS 2026", `Measure the ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`, `<div class="oglogos">${labs}</div>`, "Open-source toolkit, introduced in our NeurIPS 2026 paper"];
+  const [kicker, title, extra, foot] = page;
+  return { html: card(kicker, title, extra, "", foot), alt: `Feedback Forensics: ${title.replace(/<[^>]+>/g, "")}` };
 };
 // what build_site.py needs to write the static site: the pages there are, and the data as files
 if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, endpoint: m.endpoint, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, reference: !!m.ref })),
@@ -2233,7 +2222,7 @@ if (BASE) window.FF_MARKDOWN = root => {
         "- [GitHub](https://github.com/rdnfn/feedback-forensics): the open-source toolkit, to run the analysis on your own models and data", "- [Paper](https://arxiv.org/abs/2509.26305): the method, its validation and the full results",
         "- [Dataset](https://huggingface.co/datasets/rdnfn/ff-model-personality): responses from ~47 models (2023 to 2026) to the same 445 prompts, plus personality annotations"].join("\n")];
   }
-  return [`# ${title.replace(/ · Feedback Forensics$/, "")}`, `> ${desc.replace(/[.,] [Ww]ith example answers\./, ".")}`, ...body].filter(Boolean).join("\n\n") + "\n";
+  return [`# ${title.replace(/ | Feedback Forensics$/, "")}`, `> ${desc.replace(/[.,] [Ww]ith example answers\./, ".")}`, ...body].filter(Boolean).join("\n\n") + "\n";
 };
 // END BUILD ONLY
 function render() {

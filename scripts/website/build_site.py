@@ -114,20 +114,10 @@ CARD_CSS = """html,body{margin:0;padding:0;overflow:hidden;background:var(--bg)}
 .ogbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:.6em;font-size:32px;line-height:1.3}
 .ogbody h1{font-size:72px;line-height:1.08;font-weight:700;letter-spacing:-.015em;text-wrap:balance;margin:0}
 .ogbody .phead{font-size:.8em;gap:14px;justify-content:flex-start;margin-bottom:-.2em} .ogbody .phead .ptype{border-width:2.5px;padding:1px 14px}
-.ogbody .plogo{width:1.25em;height:1.25em} .ogbody .plogo.mono{font-size:1.15em} .ogbody .low{font-size:1em;border-width:2.5px;padding:1px 12px}
+.ogbody .plogo{width:1.25em;height:1.25em} .ogbody .plogo.mono{font-size:1.15em}
 .ogbody .plabel{font-size:.85em;margin:.3em 0 -.2em} .ogline{color:var(--ink2);margin:0;text-wrap:balance;max-width:32em}
-.ogstats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto minmax(190px,1fr) auto;gap:.45em .7em;align-items:center} .ogstats li{display:contents}
-.ogstats .pdir{font-size:.8em;text-align:center;border-width:2.5px;border-radius:8px;padding:0 .4em} .ogstats .prank{font-size:1em;text-align:left}
-.ogstats .ppos{height:16px;border-radius:8px;margin-left:.6em} .ogstats .ppos i{border-radius:7px;min-width:12px} .ppos.up i{background:var(--blue-line)} .ppos.down i{background:var(--red-line)}
-.ogcols{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:.2em} .ogcol{display:flex;flex-direction:column;gap:.35em;min-width:0}
-.ogrow{display:flex;align-items:center;gap:.5em;min-width:0} .ogrow .rname{gap:.4em} .ogrow .rname b{white-space:nowrap} .ogrow .rname .plogo{width:1.1em;height:1.1em}
-.ogrow .rank{font-size:.75em;border:2.5px solid var(--c);background:var(--b);color:var(--i);border-radius:8px;padding:0 .35em;min-width:5.6em;text-align:center}
-.ogcol.up{--c:var(--blue-line);--b:var(--blue-bg);--i:var(--blue-ink)} .ogcol.down{--c:var(--red-line);--b:var(--red-bg);--i:var(--red-ink)}
-.ogweird .ppos i{background:var(--brand)} .ogweird .rname{gap:.4em} .ogweird .rname .plogo{width:1.1em;height:1.1em}
-.ogrow .i,.ogstats .i{display:inline-block;min-width:1.5em;line-height:1.5em;border-radius:8px;text-align:center;font-weight:700}
-.og .i.p1{background:#e8b923;color:#2b2000} .og .i.p2{background:#c4c8cf;color:#22252a} .og .i.p3{background:#cd8a52;color:#2a1605}
-.ogsc{color:var(--ink2);font-weight:600;margin-left:.2em}
-.ogflow{display:flex;align-items:center;gap:.4em;margin-top:.4em;color:var(--arrow);font-weight:600} .ogflow .box{font-size:.8em;color:var(--ink);padding:.25em .6em;border-radius:10px;white-space:nowrap}
+.ogstats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto 1fr;gap:.45em .7em;align-items:center} .ogstats li{display:contents}
+.ogstats .pdir{font-size:.8em;text-align:center;border-width:2.5px;border-radius:8px;padding:0 .4em}
 .oglogos{display:flex;gap:30px;margin-top:.4em;color:var(--ink2)} .oglogos .plogo{width:46px;height:46px;color:var(--ink2)}
 .ogchips{display:flex;flex-wrap:wrap;gap:12px;margin-top:.3em} .ogchips .ptype{font-size:.85em;border-width:2.5px;padding:1px 14px}
 .ogf{color:var(--c);background:linear-gradient(101deg,transparent .2em,var(--t) .2em) no-repeat 0 60%/100% 70%;border-radius:4px;padding:0 .08em}"""
@@ -136,7 +126,7 @@ FIT = """html => { document.body.innerHTML = '<div class="og">' + html + '</div>
   return document.fonts.ready.then(() => {
     const og = document.querySelector('.og'), body = og.querySelector('.ogbody'), h = body.querySelector('h1');
     for (let s = 72; s > 40 && (h.offsetHeight > 2.3 * s || h.scrollWidth > h.clientWidth); s -= 2) h.style.fontSize = s + 'px';
-    const over = () => body.scrollHeight > body.clientHeight || og.scrollHeight > og.clientHeight || [...og.querySelectorAll('.ogcol,.ogrow,.rname')].some(e => e.scrollWidth > e.clientWidth);
+    const over = () => body.scrollHeight > body.clientHeight || og.scrollHeight > og.clientHeight || [...og.querySelectorAll('.pname')].some(e => e.scrollWidth > e.clientWidth);
     for (let s = 32; s > 20 && over(); s -= 1) body.style.fontSize = s + 'px';
     return [...document.fonts].some(f => f.family.replace(/"/g, '') === 'Rubik' && f.weight === '700' && f.status === 'loaded');
   }); }"""
