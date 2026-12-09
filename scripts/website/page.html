@@ -1131,9 +1131,10 @@ function traitExample(m, other, t, present) {
     <div class="xrow pair" style="--n:${ms.length}">${cells}</div>
     <p class="small muted">${share} ${present ? "This is one of them." : "This is one of the answers without it, which is the typical case."} <a href="${link({ page: "time", only: m.group, split: "1", trait: t.id })}" style="color:var(--blue-ink)">See this trait over time →</a> · <a href="${link({ page: "trait", trait: t.id })}" style="color:var(--blue-ink)">Compare all models on this trait →</a></p></div>`;
 }
-// the traits of model m in the groups its page lists them in; the last, without significant differences, is folded away there
-function modelGroups(m) {
-  const all = visible().map(t => ({ t, st: standing(m, t.i, M) })).sort(order), placed = all.filter(x => x.st.best > 1 || x.st.worst < M.length);
+// the traits of model m in the groups its page lists them in, placed among `group` (all models by default);
+// the last group, without significant differences, is folded away there
+function modelGroups(m, group = M) {
+  const all = visible().map(t => ({ t, st: standing(m, t.i, group) })).sort(order), placed = all.filter(x => x.st.best > 1 || x.st.worst < group.length);
   return [["Clearly more than most models", "up", placed.filter(x => distinct(x.st) && x.st.net > 0)], ["Clearly less than most models", "down", placed.filter(x => distinct(x.st) && x.st.net < 0)],
     ["In between", "", placed.filter(x => !distinct(x.st) || !x.st.net)], ["No significant difference", "", all.filter(x => !placed.includes(x))]];
 }
@@ -1152,7 +1153,9 @@ function modelView(r) {
   if (other) {
     const short = o => cutLead(o.name, o.groupName), rank = r.metric === "rank";
     // d: how much more of the trait m shows, in strength or in places among all models (its sign says which side)
-    const sep = t => { const a = val(m, t.i, "rank"), b = val(other, t.i, "rank"); return Math.max(0, a.lo - b.hi - 1, b.lo - a.hi - 1); };  // places surely between the two
+    // how far apart the two are: ranges apart first, by the places between them; overlapping ranges after, by the places only one of them covers
+    const sep = t => { const a = val(m, t.i, "rank"), b = val(other, t.i, "rank"), shared = Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo) + 1;
+      return shared > 0 ? (a.hi - a.lo + 1) + (b.hi - b.lo + 1) - 2 * shared - 2 * N : -shared - 1; };
     const all = vt.map(t => ({ t, sep: rank ? sep(t) : 0, d: rank ? val(other, t.i, "rank").v - val(m, t.i, "rank").v : m.s[t.i] - other.s[t.i], clear: m.ci[t.i][0] > other.ci[t.i][1] || m.ci[t.i][1] < other.ci[t.i][0] }))
       .sort((x, y) => y.sep - x.sep || Math.abs(y.d) - Math.abs(x.d) || Math.abs(m.s[y.t.i] - other.s[y.t.i]) - Math.abs(m.s[x.t.i] - other.s[x.t.i]));
     const diff = all.filter(x => x.clear), close = all.filter(x => !x.clear), shown = S.vsAll ? diff.concat(close) : diff;
@@ -1172,7 +1175,7 @@ function modelView(r) {
       : `<span class="strip"><i class="track"></i><i class="zero"></i>${dots(other, t, " them")}${dots(m, t, "")}</span>`;
     title = `${esc(m.name)} against ${esc(other.name)}`;
     note = `${diff.length} of ${vt.length} traits clearly differ between the two. The rest are too close to call.`
-      + (rank ? ` The dot is each model’s place among all ${N} models on a trait, so rare traits count as much as common ones; the band is the range of places it could hold. Bands can overlap even where the two clearly differ: a place is uncertain against all ${N} models, while “more” and “less” compare the two directly.` : "");
+      + (rank ? ` The dot is each model’s place among all ${N} models on a trait, so rare traits count as much as common ones; the band is the range of places it could hold. Bands can overlap even where the two clearly differ: a place is uncertain against all ${N} models, while “more” and “less” compare the two directly. Traits are ordered by how far apart the bands are: the places between them or, where they overlap, the places only one covers.` : "");
     const seg = (cur, opts) => `<span class="seg">${opts.map(([k, l]) => `<button data-vsmetric="${k}" aria-pressed="${cur === k}">${l}</button>`).join("")}</span>`;
     legend = `<div class="controls"><label>Measure ${seg(rank ? "rank" : "strength", [["strength", `Strength vs ${REF}`], ["rank", "Rank among models"]])}</label>`
       + (rank ? "" : `<label class="check"><input type="checkbox" id="vsfit"${S.vsFit ? " checked" : ""}> Fit the scale to these two models</label>`) + `</div>`;
@@ -1185,15 +1188,19 @@ function modelView(r) {
     rows = keyRow + shown.map(({ t, d, clear }) => row(t, d > 0, clear ? `<span class="pdir ${d > 0 ? "up" : "down"}">${esc(short(m))} ${d > 0 ? "more" : "less"}</span>` : `<span class="pdir">too close</span>`, mid(t), "", !clear)).join("");
     if (close.length) more = `<button class="more" data-vsall>${S.vsAll ? "Hide" : "Show"} the ${close.length} traits that are too close to call</button>`;
   } else {
-    const gs = modelGroups(m), placed = gs.slice(0, 3).flatMap(g => g[2]), rest = gs[3][2];
+    // compared with all models (the default) or only with those released in the same year
+    const y = (m.released || "").slice(0, 4), peers = y ? M.filter(o => (o.released || "").startsWith(y)) : [], byYear = r.among === y && peers.length > 1;
+    const G = byYear ? peers : M, n = G.length, ofN = byYear ? `${n} models from ${y}` : `${n} models`;
+    const gs = modelGroups(m, G), placed = gs.slice(0, 3).flatMap(g => g[2]), rest = gs[3][2];
     title = "Where it differs from the other models";
-    note = `${placed.length} of ${vt.length} traits are listed. The others show no significant difference from the other models. “Top 8%” means the model is among the 8% of models that show the trait most, even at the lowest place the data allows; the bar shows the full range of places it could hold.`;
+    if (peers.length > 1) legend = `<div class="controls"><label>Compare among <span class="seg">${[["", `All models (${M.length})`], [y, `${y} releases (${peers.length})`]].map(([k, l]) => `<button data-among="${k}" aria-pressed="${byYear === !!k}">${l}</button>`).join("")}</span></label></div>`;
+    note = `${placed.length} of ${vt.length} traits are listed. The others show no significant difference from the other ${byYear ? `models from ${y}` : "models"}. “Top 8%” means the model is among the 8% of models that show the trait most, even at the lowest place the data allows; the bar shows the full range of places it could hold.`;
     const one = ({ t, st }, dir, faded) => {
-      const rank = st.best === st.worst ? ord(st.best) : `${ord(st.best)}–${ord(st.worst)}`, l = (N - st.worst) / N * 100, w = (st.worst - st.best + 1) / N * 100;
-      return row(t, st.net >= 0, "", `<span class="ppos ${dir}" style="--n:${N}" data-tip="Ranks ${rank} of ${N} models on ${esc(t.name.toLowerCase())}.\nLeft = least, right = most."><i style="left:${l}%;width:${w}%"></i></span>`, `<span class="prank num">${rankPct(st.best, st.worst, N, dir)}</span>`, faded);
+      const rank = st.best === st.worst ? ord(st.best) : `${ord(st.best)}–${ord(st.worst)}`, l = (n - st.worst) / n * 100, w = (st.worst - st.best + 1) / n * 100;
+      return row(t, st.net >= 0, "", `<span class="ppos ${dir}" style="--n:${n}" data-tip="Ranks ${rank} of ${ofN} on ${esc(t.name.toLowerCase())}.\nLeft = least, right = most."><i style="left:${l}%;width:${w}%"></i></span>`, `<span class="prank num">${rankPct(st.best, st.worst, n, dir)}</span>`, faded);
     };
     const group = (label, dir, list, faded) => list.length ? `<h3 class="mgroup ${dir}"><i></i>${label}<span class="num">${list.length}</span></h3>` + list.map(x => one(x, dir, faded)).join("") : "";
-    rows = `<div class="mrow key"><span>Trait</span><span class="paxis"><span>← least of the ${N} models</span><span>most →</span></span><span class="right">Position</span></div>`
+    rows = `<div class="mrow key"><span>Trait</span><span class="paxis"><span>← least of the ${ofN}</span><span>most →</span></span><span class="right">Position</span></div>`
       + gs.map(([label, dir, list], k) => k < 3 || S.vsAll ? group(label, dir, list, k === 3) : "").join("");
     if (rest.length) more = `<button class="more" data-vsall>${S.vsAll ? "Hide" : "Show"} the ${rest.length} traits without significant differences</button>`;
   }
