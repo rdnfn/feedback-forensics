@@ -932,6 +932,21 @@ footer a{color:var(--ink2)}
 @keyframes gpulse{50%{transform:scale(1.35)}}
 @keyframes gdeal{from{opacity:0;transform:translateY(10px)}}
 @media (max-width:860px){.gsetup{grid-template-columns:minmax(0,1fr)}}
+/* a round on a wider screen: the stage fills the window under the header; status on top, verdict at the bottom, and
+   between them the answers side by side, with the explanation below them in the same scrolling box */
+@media (min-width:721px) and (min-height:540px){
+  .gplaying,.gplaying body{overflow:hidden} .gplaying footer{display:none}
+  .gplaying .gstage{position:fixed;left:0;right:0;top:var(--gtop,52px);bottom:0;z-index:5;display:flex;flex-direction:column;gap:12px;background:var(--bg);
+    padding:14px max(var(--gside,18px),env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(var(--gside,18px),env(safe-area-inset-left,0px))}
+  .gplaying .gstage>*{flex:none} .gplaying .gbar{position:relative}
+  .gplaying .gpanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:100%;grid-auto-rows:auto;gap:14px 16px;flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start}
+  .gplaying .gstage.done .gpanes:not(.nowhy){grid-template-rows:62%}
+  .gplaying .gans{min-height:0} .gplaying .gtext{max-height:none;min-height:0;flex:1 1 0}
+  .gplaying .gprompt{max-height:6.4em} .gplaying .gstage.done .gask{display:none}
+  .gplaying .ghelp:not(.flat){position:absolute;z-index:6;left:var(--gside,18px);right:var(--gside,18px);top:calc(var(--gbarh,80px) + 22px);max-height:60%;overflow-y:auto;box-shadow:0 16px 34px -12px var(--shadow)}
+  .gplaying .gverdict{padding-block:10px}
+}
+@media (min-width:721px) and (min-height:540px) and (max-height:860px){.gplaying .gask h2{font-size:20px} .gplaying .gstage{gap:10px;padding-top:10px} .gplaying .gprompt{max-height:4.9em}}
 @media (max-width:720px){
   .gplaying,.gplaying body,.gsetting,.gsetting body{overflow:hidden;overscroll-behavior:none} .gplaying footer,.gsetting footer{display:none}
   .gsetting .gset{position:fixed;left:0;right:0;top:var(--gtop,52px);bottom:0;z-index:5;display:flex;flex-direction:column;gap:10px;background:var(--bg);
@@ -2541,13 +2556,13 @@ function gWhy(m, o, r, tells, me, right, over) {
 }
 const gameBody = () => G.phase === "setup" ? gSetup() : gPlay();
 const gameView = () => `<div class="game sec" id="game">${gameBody()}</div>`;
-// The game's page has a slimmer header. On a phone the game fills the screen under it and the page does not scroll:
-// choosing a model is one step per screen, and during a round the status stays put and only the prompt, an answer or
-// the explanation scrolls.
+// The game's page has a slimmer header. During a round the game fills the screen under it and the page does not
+// scroll: the status and the verdict stay put and only the prompt, the answers and the explanation scroll. On a phone
+// choosing a model is one step per screen as well.
 function gameFrame() {
   const root = document.documentElement, on = !!$("#game");
   root.classList.toggle("gpage", on); root.classList.toggle("gplaying", on && G.phase !== "setup"); root.classList.toggle("gsetting", on && G.phase === "setup");
-  if (on) root.style.setProperty("--gtop", Math.round($(".top").getBoundingClientRect().bottom) + "px");
+  if (on) { const r = $(".top").getBoundingClientRect(); root.style.setProperty("--gtop", Math.round(r.bottom) + "px"); root.style.setProperty("--gside", Math.max(12, Math.round(r.left)) + "px"); root.style.setProperty("--gbarh", ($(".gbar")?.offsetHeight || 80) + "px"); }
 }
 addEventListener("resize", () => { if ($("#game")) gameFrame(); });
 // the tab of the pane in view
