@@ -813,11 +813,11 @@ footer a{color:var(--ink2)}
 /* game (/game/, not in the menu): one prompt, two answers, find your model's. The page's usual boxes: yellow prompt,
    white answers, blue explanation; your model is the first series colour, the other model the second */
 .game{gap:22px}
-.ghero{padding-bottom:0} .ghero .hsub{max-width:58ch}
+.ghero{padding-bottom:0} .ghero .hsub{max-width:58ch} .gwiz,.gcuesm{display:none} .gsec{display:contents}
 .ghero h1 .facet{white-space:normal}
 .gsetup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,350px);gap:26px 40px;align-items:start} .gsetup.one{grid-template-columns:minmax(0,1fr)}
 .gpick{display:flex;flex-direction:column;gap:12px;min-width:0}
-.gpick h2{display:flex;align-items:center;gap:10px;font-size:18px} .gpick h2:not(:first-child){margin-top:14px}
+.gpick h2{display:flex;align-items:center;gap:10px;font-size:18px} .gpick h2:not(:first-child){margin-top:14px} .gsec:not(:first-child)>h2{margin-top:14px}
 .gpick h2 small{font-size:13px;font-weight:400;color:var(--ink3)}
 .gstep{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
 .gfams{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -863,6 +863,7 @@ footer a{color:var(--ink2)}
 .gpage .logo{width:36px;height:27px} .gpage .wordmark{flex-direction:row;gap:5px;font-size:15px} .gpage{scroll-padding-top:70px}
 .gpage .brand::after{content:"Game";font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-ink);border:1.5px solid var(--brand);border-radius:5px;padding:0 6px;line-height:1.6}
 .gpage .menubtn{width:36px;height:36px} .gpage .nav a{padding-block:4px}
+@media (max-width:350px){.gpage .logo{display:none}}
 @media (max-width:820px){.gpage .settings{display:none} .gpage .menubtn{margin-left:auto} .gpage .nav{gap:0} .gpage .nav a{padding-inline:9px}}
 .gquit:hover{color:var(--ink)}
 .gprompt{font-size:15.5px;padding:10px 14px 12px;border-radius:10px;max-height:15.2em;overflow-y:auto}
@@ -932,7 +933,20 @@ footer a{color:var(--ink2)}
 @keyframes gdeal{from{opacity:0;transform:translateY(10px)}}
 @media (max-width:860px){.gsetup{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){
-  .gplaying,.gplaying body{overflow:hidden;overscroll-behavior:none} .gplaying footer{display:none}
+  .gplaying,.gplaying body,.gsetting,.gsetting body{overflow:hidden;overscroll-behavior:none} .gplaying footer,.gsetting footer{display:none}
+  .gsetting .gset{position:fixed;left:0;right:0;top:var(--gtop,52px);bottom:0;z-index:5;display:flex;flex-direction:column;gap:10px;background:var(--bg);
+    padding:8px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+  .gwiz{display:flex;align-items:center;gap:10px;flex:none;min-height:34px} .gwizat{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+  .gback{flex:none;width:34px;height:34px} button.gback{border:1.5px solid var(--rule);border-radius:50%;background:var(--card);font-size:22px;line-height:1;color:var(--ink2);cursor:pointer;padding:0 2px 3px 0}
+  .gwiz span.gback{display:none} .gwizdots{margin-left:auto;display:flex;gap:5px} .gwizdots i{width:22px;height:6px;border-radius:3px;background:var(--rule)} .gwizdots i.on{background:var(--ink)}
+  .gset .ghero{flex:none;padding:4px 0 0;margin:0} .gset .ghero h1{font-size:25px;margin:0 0 6px} .gset .ghero .hsub{font-size:15px;margin:0} .gset .grules{display:none}
+  .gset:not([data-step="1"]) .ghero{display:none}
+  .gset .gsetup{flex:1;min-height:0;display:flex;flex-direction:column;gap:0} .gset .gbrief{display:none}
+  .gset .gpick{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+  .gset .gsec{display:none} .gset .gsec.on{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+  .gset .gsec h2{margin:0} .gset .gsec>*{flex:none} .gset .gfams{grid-template-columns:1fr 1fr} .gset .gmodels{display:grid;grid-template-columns:1fr} .gset .gopt{padding:11px 13px}
+  .gset .gsetup,.gset .gpick{align-items:stretch} .gset .gcuesm .gcuelist{gap:5px} .gset .gcuesm .gcuelist li{font-size:13px;padding:2px 7px 2px 3px;gap:5px} .gset .gcuesm .gcuelist small,.gset .gcuesm .ghelp>p{display:none}
+  .gset .gcuesm{display:block} .gset .gstart{flex:none;margin:0;padding-block:15px;font-size:17px} .gset:not([data-step="3"]) .gstart{display:none}
   .gplaying .gstage{position:fixed;left:0;right:0;top:var(--gtop,52px);bottom:0;z-index:5;display:flex;flex-direction:column;gap:8px;background:var(--bg);
     padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
   .gstage>*{flex:none} .gask{display:none}
@@ -2437,21 +2451,25 @@ function gSetup() {
   const count = n => `${n} model${n > 1 ? "s" : ""}`;
   const tile = (f, act, on) => `<button class="gopt" data-g="${act}" data-id="${esc(f.id)}" aria-pressed="${on}">${logo(f.models[0])}<span>${esc(f.name)}<small>${count(f.models.length)}</small></span></button>`;
   const model = (x, act, on, best) => `<button class="gopt" data-g="${act}" data-id="${esc(x.id)}" aria-pressed="${on}"><span>${esc(x.name)}<small>${x.released ? fmtDate(x.released) : ""}</small></span>${best ? `<i class="gbest num" style="font-style:normal" data-tip="Your longest streak with ${esc(x.name)}">best ${best}</i>` : ""}</button>`;
-  return `<div class="hero ghero"><h1>Can you tell <span class="facet"><span>your model</span></span> from the rest?</h1>
+  const step = !fam ? 1 : !m ? Math.min(G.step || 1, 2) : G.step || 3;  // on a phone one step is shown at a time
+  G.step = step;
+  return `<div class="gset" data-step="${step}"><div class="gwiz">${step > 1 ? `<button class="gback" data-g="back" aria-label="Back">‹</button>` : `<span class="gback"></span>`}<span class="gwizat">Step ${step} of 3</span><span class="gwizdots">${[1, 2, 3].map(j => `<i${j <= step ? ` class="on"` : ""}></i>`).join("")}</span></div>
+    <div class="hero ghero"><h1>Can you tell <span class="facet"><span>your model</span></span> from the rest?</h1>
       <p class="hsub">One prompt, two answers: one from the model you pick, one from another model. Say which is yours.</p>
       <ul class="grules"><li><span class="gpip now" style="--d:1;width:44px;flex:none"></span>The other model starts very different</li><li><span class="gpip now" style="--d:.12;width:44px;flex:none"></span>and gets closer with every right answer</li><li>One miss ends the run</li><li>Bonus points for beating our trait classifier</li></ul></div>
     <div class="gsetup${m ? "" : " one"}"><div class="gpick">
-      <h2><span class="gstep">1</span>Pick a family <small>newest first</small></h2>
-      <div class="gfams">${fams.map(f => tile(f, "fam", f === fam)).join("")}</div>
-      ${fam ? `<h2 id="gstep2"><span class="gstep">2</span>Pick a model <small>newest first</small></h2>
-      <div class="gmodels">${fam.models.map(x => model(x, "model", x === m, G.best[x.id])).join("")}</div>` : ""}
-      ${m ? `<h2 id="gstep3"><span class="gstep">3</span>Pick the other model <small>optional</small></h2>
+      <section class="gsec${step === 1 ? " on" : ""}"><h2><span class="gstep">1</span>Pick a family <small>newest first</small></h2>
+      <div class="gfams">${fams.map(f => tile(f, "fam", f === fam)).join("")}</div></section>
+      ${fam ? `<section class="gsec${step === 2 ? " on" : ""}"><h2 id="gstep2"><span class="gstep">2</span>Pick a ${esc(fam.name)} model <small>newest first</small></h2>
+      <div class="gmodels">${fam.models.map(x => model(x, "model", x === m, G.best[x.id])).join("")}</div></section>` : ""}
+      ${m ? `<section class="gsec${step === 3 ? " on" : ""}"><div class="gcuesm"><p class="plabel" style="margin:0 0 6px">Playing as ${esc(m.name)}: what to look for</p><div class="ghelp flat">${gCueList(m)}</div></div>
+      <h2 id="gstep3"><span class="gstep">3</span>Pick the other model <small>optional</small></h2>
       <div class="gfams"><button class="gopt" data-g="ofam" data-id="" aria-pressed="${!ofam}"><i class="gpip now" style="--d:.55;width:30px;flex:none"></i><span>Any model<small>closer every round</small></span></button>${fams.filter(f => f.models.some(x => x !== m)).map(f => tile(f, "ofam", f === ofam)).join("")}</div>
-      ${ofam ? `<div class="gmodels">${ofam.models.filter(x => x !== m).map(x => model(x, "vs", x === vs, G.best[m.id + "|" + x.id])).join("")}</div>` : ""}
+      ${ofam ? `<div class="gmodels">${ofam.models.filter(x => x !== m).map(x => model(x, "vs", x === vs, G.best[m.id + "|" + x.id])).join("")}</div>` : ""}</section>
       <button class="gbtn primary gstart" data-g="start" id="gstart">${vs ? `Play ${esc(m.name)} against ${esc(vs.name)}` : `Play as ${esc(m.name)}`} →</button>` : ""}
     </div>
     ${m ? `<aside class="gbrief"><p class="plabel" style="margin:0">What to look for</p>${m.card ? modelCard(m, true) : ""}
-      <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div>`;
+      <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div></div>`;
 }
 function gPlay() {
   const m = byId[G.model], r = G.round, o = byId[r.opp], done = r.pick !== null, over = G.phase === "over";
@@ -2523,11 +2541,12 @@ function gWhy(m, o, r, tells, me, right, over) {
 }
 const gameBody = () => G.phase === "setup" ? gSetup() : gPlay();
 const gameView = () => `<div class="game sec" id="game">${gameBody()}</div>`;
-// The game's page has a slimmer header. During a round on a phone the stage is pinned under it and fills the screen:
-// the status stays put and only the prompt, an answer or the explanation scrolls.
+// The game's page has a slimmer header. On a phone the game fills the screen under it and the page does not scroll:
+// choosing a model is one step per screen, and during a round the status stays put and only the prompt, an answer or
+// the explanation scrolls.
 function gameFrame() {
   const root = document.documentElement, on = !!$("#game");
-  root.classList.toggle("gpage", on); root.classList.toggle("gplaying", on && G.phase !== "setup");
+  root.classList.toggle("gpage", on); root.classList.toggle("gplaying", on && G.phase !== "setup"); root.classList.toggle("gsetting", on && G.phase === "setup");
   if (on) root.style.setProperty("--gtop", Math.round($(".top").getBoundingClientRect().bottom) + "px");
 }
 addEventListener("resize", () => { if ($("#game")) gameFrame(); });
@@ -2552,15 +2571,16 @@ function gameAct(act, b) {
   const m = byId[G.model], r = G.round, save = () => { try { localStorage.setItem("ff-game-best", JSON.stringify(G.best)); } catch (e) {} };
   // a new pair starts with the bar under the page's header; on a short screen where the answers' buttons would then be cut off, with the prompt there
   const top = el => { if (getComputedStyle(el.querySelector(".gstage")).position === "fixed") return; el.querySelector(".gbar")?.scrollIntoView({ block: "start" }); const pair = el.querySelector(".gpair"); if (pair && pair.getBoundingClientRect().bottom > innerHeight) el.querySelector(".gprompt").scrollIntoView({ block: "start" }); };
-  const show = id => el => el.querySelector(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  if (act === "fam") { G.fam = b.dataset.id; G.model = null; return gameDraw(show(".gmodels")); }
-  if (act === "model") { G.model = b.dataset.id; return gameDraw(show("#gstart")); }
+  const show = id => el => { if (getComputedStyle(el.querySelector(".gset")).position !== "fixed") el.querySelector(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+  if (act === "fam") { G.fam = b.dataset.id; G.model = null; G.step = 2; return gameDraw(show(".gmodels")); }
+  if (act === "model") { G.model = b.dataset.id; G.step = 3; return gameDraw(show("#gstart")); }
+  if (act === "back") { G.step = Math.max(1, G.step - 1); return gameDraw(); }
   if (act === "ofam") {  // the other model's family; its newest model is taken until the visitor picks one
     G.ofam = b.dataset.id || null; G.vs = gFamilies().find(f => f.id === G.ofam)?.models.find(x => x.id !== G.model)?.id || null;
     return gameDraw(show("#gstart"));
   }
   if (act === "vs") { G.vs = b.dataset.id; return gameDraw(show("#gstart")); }
-  if (act === "quit") { G.phase = "setup"; G.help = false; return gameDraw(() => scrollTo(0, 0)); }
+  if (act === "quit") { G.phase = "setup"; G.help = false; G.step = 3; return gameDraw(() => scrollTo(0, 0)); }
   if (act === "help") { G.help = !G.help; return gameDraw(); }
   if (act === "pane") { const x = $("#gpanes")?.children[+b.dataset.i]; return x?.scrollIntoView({ inline: "start", block: "nearest", behavior: "smooth" }); }
   if (act === "retry") { G.failed = false; return gameDraw(); }
@@ -2772,7 +2792,7 @@ function render() {
   if (r.model && !byId[r.model]) r.model = null;
   const page = r.model ? "model" : r.page === "models" ? "models" : r.page === "trait" ? ((r.set === "v1" ? V1.traits : T).some(x => x.id === r.trait) ? "trait" : "traits") : r.page || "home";
   const y = scrollY, xs = $("#xscroll"), xkeep = xs && render.xkey === page + "/" + r.trait ? xs.scrollLeft : null;
-  if (page !== "game") document.documentElement.classList.remove("gpage", "gplaying");
+  if (page !== "game") document.documentElement.classList.remove("gpage", "gplaying", "gsetting");
   view.innerHTML = page === "model" ? modelView(r) : page === "time" ? timeView(r) : page === "trait" ? (r.set === "v1" ? traitViewV1(r) : traitView(r)) : page === "traits" ? (r.set === "v1" ? traitsViewV1() : traitsView(r)) : page === "how" ? howView() : page === "annotator" ? annotatorView() : page === "feedback" ? feedbackView() : page === "weirdness" ? weirdView(r) : page === "game" ? gameView() : page === "models" ? homeView() : landingView();
   watchScenes();
   if (page === "game") requestAnimationFrame(gameFrame);
