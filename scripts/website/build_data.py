@@ -199,7 +199,8 @@ def train_classifier(models, raws, use, held_out):
     Its features are, for each trait in `use`, the annotator's vote against the reference answer (none, reference,
     model, both, inconsistent) and whether the answer has marks for it. It is fitted on the answers to the prompts
     NOT in `held_out` (the game's prompts), so in the game it meets only answers it has never seen.
-    Returns ({model id: [bias, weights]}, share of the game's pairs in which it picks the right answer)."""
+    Returns ({model id: [bias, weights]} and the share of the game's pairs in which it picks the right answer, first
+    without knowing the other model (the more likely answer among all models), then knowing it)."""
     from scipy.optimize import minimize
 
     def features(codes):
@@ -229,14 +230,15 @@ def train_classifier(models, raws, use, held_out):
     # the game on the held-out prompts: for every pair of models and every prompt, is the target's answer the one that
     # looks more like the target than like the other model?
     seen = {(a, prompt): features(c) @ w.T for a, (_, raw) in enumerate(players) for prompt, *_, c in raw if prompt in held_out}
-    right = []
+    lse = lambda z: z.max() + np.log(np.exp(z - z.max()).sum())
+    blind, known = [], []  # not told which model the other one is (as the visitor in the usual game), and told
     for (a, prompt), za in seen.items():
         for b in range(k):
             zb = seen.get((b, prompt))
             if b != a and zb is not None:
-                mine, other = za[a] - za[b], zb[a] - zb[b]
-                right.append(0.5 if mine == other else float(mine > other))
-    return {mid: [round(float(v), 3) for v in w[c]] for c, (mid, _) in enumerate(players)}, float(np.mean(right))
+                for out, mine, other in ((blind, za[a] - lse(za), zb[a] - lse(zb)), (known, za[a] - za[b], zb[a] - zb[b])):
+                    out.append(0.5 if mine == other else float(mine > other))
+    return {mid: [round(float(v), 3) for v in w[c]] for c, (mid, _) in enumerate(players)}, float(np.mean(blind)), float(np.mean(known))
 
 
 def write_game(models, raws, prompt_index, traits, min_side_agreement):
@@ -256,13 +258,13 @@ def write_game(models, raws, prompt_index, traits, min_side_agreement):
     }
     # the classifier reads the traits the site reports: those without low annotator agreement
     use = [i for i, t in enumerate(traits) if not ((a := (t["agreement"] or {}).get("side", {}).get("agreement")) is not None and a < min_side_agreement)]
-    weights, accuracy = train_classifier(models, raws, use, keep)
+    weights, accuracy, accuracy_known = train_classifier(models, raws, use, keep)
     out = HERE / "game"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir()
     dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))
     (out / "prompts.js").write_text("window.FF_GAME_PROMPTS = " + dump({prompt_index[p]: p for p in sorted(keep, key=prompt_index.get)}) + ";\n")
-    (out / "classifier.js").write_text("window.FF_GAME_CLF = " + dump({"traits": use, "accuracy": round(accuracy, 3), "models": weights}) + ";\n")
+    (out / "classifier.js").write_text("window.FF_GAME_CLF = " + dump({"traits": use, "accuracy": round(accuracy, 3), "accuracy_known": round(accuracy_known, 3), "models": weights}) + ";\n")
     size = 0
     for m, raw in zip(models, raws):
         answers = {
@@ -273,7 +275,7 @@ def write_game(models, raws, prompt_index, traits, min_side_agreement):
         file = out / f"{m['id']}.js"
         file.write_text(f"(window.FF_GAME = window.FF_GAME || {{}})[{json.dumps(m['id'])}] = " + dump(answers) + ";\n")
         size += file.stat().st_size
-    print(f"{out}: {len(keep)} prompts ({size / 1e6:.1f} MB); classifier right in {accuracy:.1%} of the game's pairs")
+    print(f"{out}: {len(keep)} prompts ({size / 1e6:.1f} MB); classifier right in {accuracy:.1%} of the game's pairs ({accuracy_known:.1%} when told the other model)")
 
 
 def model_info(model_id, families):
