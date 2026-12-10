@@ -30,7 +30,7 @@ HERE = Path(__file__).parent  # the source: page.html, copy.json and the data fi
 ROOT = HERE.parent.parent
 ORIGIN = "http://site.local"  # only used inside the headless browser
 PAGES = ["models", "models/time", "models/weirdness", "how", "how/annotator", "how/traits"]  # besides the home page, models and traits
-HIDDEN = ["game"]  # pages no menu links to: built like the others, but kept out of the sitemap and of search engines
+HIDDEN = ["game"]  # built like the other pages, but kept out of the sitemap and of search engines
 # what the artifact host adds around page.html
 RESET = (":root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}"
          "body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}")

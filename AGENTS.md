@@ -53,7 +53,7 @@ How the build works:
   agents that run no JavaScript get the full text; in a browser the script takes over.
 - Next to each page it writes `index.md` (the page as Markdown, for language models) and `og.png` (the image shown
   when a link is shared; its font is fetched from Google Fonts, the only network access of the build).
-- `/game/` is a guessing game that no menu links to (`HIDDEN` in `build_site.py`): it is built like the other pages,
-  but marked `noindex` and left out of `sitemap.xml`. Its answers come from `game/`, loaded one model at a time.
+- `/game/` is a guessing game with a button of its own in the menu. It is built like the other pages, but marked
+  `noindex` and left out of `sitemap.xml` (`HIDDEN` in `build_site.py`). Its answers come from `game/`, loaded one model at a time.
 - It also writes `sitemap.xml`, `robots.txt`, `CNAME`, `404.html`, `llms.txt` and the data as files under `data/`.
 - Never edit files in `website/` by hand: the next build overwrites them. Change `page.html` or the build script.
