@@ -521,6 +521,7 @@ svg.trend circle{transition:r .12s} svg.trend circle.on{r:6.5px}
 .pduo .ppos b{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:var(--s1);border:2px solid var(--bg);box-sizing:border-box;z-index:1} .pduo .ppos.them b{background:var(--s2)}
 .pduo .prank{display:flex;align-items:baseline;gap:7px;font-size:12.5px;line-height:1.2;white-space:nowrap}
 .pduo .prank b{width:36px;text-align:right;font-weight:700;color:var(--s1)} .pduo .prank.them b{color:var(--s2)} .pduo .prank small{font-size:12px;font-weight:500;color:var(--ink3)}
+.vaxis{flex:1;display:flex;justify-content:space-between;gap:10px} .pduo .vkey{min-height:80px} .vkey:has(.flat) .vaxis{flex-basis:100%;order:2;justify-content:space-between}
 .mrow.key .pduo{font-size:13px;color:var(--ink3);font-weight:500} .mrow.key .pduo .prank{display:block;align-self:start;padding-left:14px;text-align:left;color:var(--ink3);font-weight:500}
 @media (max-width:720px){.mrow.key .pduo .prank{display:none} .mrow.key .pduo{grid-template-columns:minmax(0,1fr)}}
 .mrows.vs{position:relative}
@@ -1152,37 +1153,43 @@ function modelView(r) {
   const step = (o, arrow, word) => o ? `<a class="more mstep" data-step="${word}" href="${link({ model: o.id, vs: other && other !== o ? other.id : null, metric: other && other !== o ? r.metric : null })}" aria-label="${word} model: ${esc(o.name)}" data-tip="${word}: ${esc(o.name)}">${arrow}</a>` : `<span class="more mstep off" aria-hidden="true">${arrow}</span>`;
   if (other) {
     const short = o => cutLead(o.name, o.groupName), rank = r.metric === "rank";
-    // d: how much more of the trait m shows, in strength or in places among all models (its sign says which side)
+    // ranks among all models, or only among those released in the years of the two (as on the single-model page)
+    const ys = [...new Set([m, other].map(o => (o.released || "").slice(0, 4)))].sort(), yk = ys.join("-");
+    const peers = ys.every(Boolean) ? M.filter(o => ys.includes((o.released || "").slice(0, 4))) : [], byYear = rank && r.among === yk && peers.length > 2;
+    const G = byYear ? peers : M, n = G.length, ofN = byYear ? `the ${n} models from ${ys.join(" and ")}` : `all ${n} models`;
+    const rk = (o, i) => { if (!byYear) return val(o, i, "rank"); const st = standing(o, i, G); return { v: 1 + G.filter(x => x !== o && x.s[i] > o.s[i]).length, lo: st.best, hi: st.worst }; };
+    // d: how much more of the trait m shows, in strength or in places among the models (its sign says which side)
     // how far apart the two are: ranges apart first, by the places between them; overlapping ranges after, by the places only one of them covers
-    const sep = t => { const a = val(m, t.i, "rank"), b = val(other, t.i, "rank"), shared = Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo) + 1;
-      return shared > 0 ? (a.hi - a.lo + 1) + (b.hi - b.lo + 1) - 2 * shared - 2 * N : -shared - 1; };
-    const all = vt.map(t => ({ t, sep: rank ? sep(t) : 0, d: rank ? val(other, t.i, "rank").v - val(m, t.i, "rank").v : m.s[t.i] - other.s[t.i], clear: m.ci[t.i][0] > other.ci[t.i][1] || m.ci[t.i][1] < other.ci[t.i][0] }))
+    const sep = t => { const a = rk(m, t.i), b = rk(other, t.i), shared = Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo) + 1;
+      return shared > 0 ? (a.hi - a.lo + 1) + (b.hi - b.lo + 1) - 2 * shared - 2 * n : -shared - 1; };
+    const all = vt.map(t => ({ t, sep: rank ? sep(t) : 0, d: rank ? rk(other, t.i).v - rk(m, t.i).v : m.s[t.i] - other.s[t.i], clear: m.ci[t.i][0] > other.ci[t.i][1] || m.ci[t.i][1] < other.ci[t.i][0] }))
       .sort((x, y) => y.sep - x.sep || Math.abs(y.d) - Math.abs(x.d) || Math.abs(m.s[y.t.i] - other.s[y.t.i]) - Math.abs(m.s[x.t.i] - other.s[x.t.i]));
     const diff = all.filter(x => x.clear), close = all.filter(x => !x.clear), shown = S.vsAll ? diff.concat(close) : diff;
     // strength: the axis either covers every model on the page, or is fitted to the largest value of these two models
     const fit = Math.ceil(Math.max(.1, ...shown.flatMap(x => [...m.ci[x.t.i], ...other.ci[x.t.i]].map(Math.abs))) * 10) / 10, scale = S.vsFit ? fit : SCALE;
     const at = x => (50 + 50 * Math.max(-1, Math.min(1, x / scale))).toFixed(2) + "%";
     const dots = (o, t, cls) => `<i class="ci${cls}" style="left:${at(o.ci[t.i][0])};width:calc(${at(o.ci[t.i][1])} - ${at(o.ci[t.i][0])})"></i><i class="dot${cls || " me"}" style="left:${at(o.s[t.i])}" data-tip="${esc(o.name)}  ${f2(o.s[t.i])}"></i>`;
-    // rank: one lane per model over the places among all N models, the last place on the left;
+    // rank: one lane per model over the places among the n models, the last place on the left;
     // a dot at its place by measured strength and a band over the places it could hold, as the strength view draws value and 95% range
     const bar = (o, t, cls) => {
-      const x = val(o, t.i, "rank"), pos = k => ((N - k) / N * 100).toFixed(2) + "%";
+      const x = rk(o, t.i), pos = k => ((n - k) / n * 100).toFixed(2) + "%";
       const could = x.lo === x.hi ? "" : ` (could be ${ord(x.lo)}–${ord(x.hi)})`;
-      return `<span class="ppos ${cls}" style="--n:${N}" data-tip="${esc(o.name)} is ${ord(x.v)} of ${N} models on ${esc(t.name.toLowerCase())}${could}."><i style="left:${pos(x.hi)};width:${((x.hi - x.lo + 1) / N * 100).toFixed(2)}%"></i><b style="left:${((N - x.v + .5) / N * 100).toFixed(2)}%"></b></span>`
+      return `<span class="ppos ${cls}" style="--n:${n}" data-tip="${esc(o.name)} is ${ord(x.v)} of ${n} models${byYear ? ` from ${ys.join(" and ")}` : ""} on ${esc(t.name.toLowerCase())}${could}."><i style="left:${pos(x.hi)};width:${((x.hi - x.lo + 1) / n * 100).toFixed(2)}%"></i><b style="left:${((n - x.v + .5) / n * 100).toFixed(2)}%"></b></span>`
         + `<span class="prank num ${cls}"><b>${ord(x.v)}</b><small>${x.lo === x.hi ? "" : `${x.lo}–${x.hi}`}</small></span>`;
     };
     const mid = t => rank ? `<span class="pduo">${bar(m, t, "me")}${bar(other, t, "them")}</span>`
       : `<span class="strip"><i class="track"></i><i class="zero"></i>${dots(other, t, " them")}${dots(m, t, "")}</span>`;
     title = `${esc(m.name)} against ${esc(other.name)}`;
     note = `${diff.length} of ${vt.length} traits clearly differ between the two. The rest are too close to call.`
-      + (rank ? ` The dot is each model’s place among all ${N} models on a trait, so rare traits count as much as common ones; the band is the range of places it could hold. Bands can overlap even where the two clearly differ: a place is uncertain against all ${N} models, while “more” and “less” compare the two directly. Traits are ordered by how far apart the bands are: the places between them or, where they overlap, the places only one covers.` : "");
+      + (rank ? ` The dot is each model’s place among ${ofN} on a trait, so rare traits count as much as common ones; the band is the range of places it could hold. Bands can overlap even where the two clearly differ: a place is uncertain against ${ofN}, while “more” and “less” compare the two directly. Traits are ordered by how far apart the bands are: the places between them or, where they overlap, the places only one covers.` : "");
     const seg = (cur, opts) => `<span class="seg">${opts.map(([k, l]) => `<button data-vsmetric="${k}" aria-pressed="${cur === k}">${l}</button>`).join("")}</span>`;
     legend = `<div class="controls"><label>Measure ${seg(rank ? "rank" : "strength", [["strength", `Strength vs ${REF}`], ["rank", "Rank among models"]])}</label>`
+      + (rank && peers.length > 2 ? `<label>Compare among <span class="seg">${[["", `All models (${M.length})`], [yk, `${ys.join(" and ")} releases (${peers.length})`]].map(([k, l]) => `<button data-among="${k}" aria-pressed="${byYear === !!k}">${l}</button>`).join("")}</span></label>` : "")
       + (rank ? "" : `<label class="check"><input type="checkbox" id="vsfit"${S.vsFit ? " checked" : ""}> Fit the scale to these two models</label>`) + `</div>`;
     // the key is the first row of the list itself, so its scale ends line up with the strips below
     const keyRow = rank
-      ? `<div class="mrow key"><span class="small muted">Further right = a higher place among the ${N} models. Dots show each model’s place, bands the places it could hold.</span><span></span>
-        <span class="pduo"><span class="vkey" data-a="${esc(short(m))}" data-b="${esc(short(other))}"><span>← least (${ord(N)})</span><span>most (1st) →</span></span><span class="prank">Place</span></span></div>`
+      ? `<div class="mrow key"><span class="small muted">Further right = a higher place among ${ofN}. Dots show each model’s place, bands the places it could hold.</span><span></span>
+        <span class="pduo"><span class="vkey" data-a="${esc(short(m))}" data-b="${esc(short(other))}"><span class="vaxis"><span>← least (${ord(n)})</span><span>most (1st) →</span></span></span><span class="prank">Place</span></span></div>`
       : `<div class="mrow key"><span class="small muted">Further right = more of the trait. Bars show the 95% range.</span><span></span>
         <span class="vkey" data-a="${esc(short(m))}" data-b="${esc(short(other))}"><span class="num">${f2(-scale)}</span><span class="num">${f2(scale)}</span></span></div>`;
     rows = keyRow + shown.map(({ t, d, clear }) => row(t, d > 0, clear ? `<span class="pdir ${d > 0 ? "up" : "down"}">${esc(short(m))} ${d > 0 ? "more" : "less"}</span>` : `<span class="pdir">too close</span>`, mid(t), "", !clear)).join("");
