@@ -821,18 +821,30 @@ footer a{color:var(--ink2)}
 .ghowbtn i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:Georgia,serif}
 .ghowbtn svg{transition:transform .2s} .ghowbtn[aria-expanded="true"]{border-color:var(--ink);color:var(--ink)} .ghowbtn[aria-expanded="true"] svg{transform:rotate(180deg)}
 @media (hover:hover){.ghowbtn:hover{border-color:var(--ink);color:var(--ink)}}
-.ghow{margin:16px 0 22px;text-align:left;width:100%;border:2.5px solid var(--panel-line);border-radius:14px;background:var(--panel);padding:16px 16px 14px;display:flex;flex-direction:column;gap:12px}
-.ghowhead{display:none} .ghow ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+/* the explanation opens over the page, which keeps its place and size */
+.ghowveil{position:fixed;inset:var(--gtop,52px) 0 0 0;z-index:28;background:rgb(0 0 0/.38)}
+.ghow{position:fixed;z-index:30;inset:calc(var(--gtop,52px) + 12px) 16px 14px;margin:auto;width:min(1000px,calc(100% - 32px));height:fit-content;max-height:calc(100% - var(--gtop,52px) - 26px);overflow-y:auto;overscroll-behavior:contain;text-align:left;border:2.5px solid var(--panel-line);border-radius:16px;background:var(--panel);padding:16px 18px 18px;display:flex;flex-direction:column;gap:13px;box-shadow:0 30px 60px -20px rgb(0 0 0/.45)}
+.ghow>*{flex:none} .ghowhead{display:flex;align-items:center;justify-content:space-between;font-size:20px;position:sticky;top:-16px;z-index:1;background:inherit;margin:-16px -18px -4px;padding:14px 18px 8px;border-radius:14px 14px 0 0} .ghowhead b{font-weight:700;letter-spacing:-.01em} .ghowhead .more{font-size:14px}
+.ghow ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px} .ghow ol.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ghow li{background:var(--card);border:1.5px solid var(--rule);border-radius:11px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .ghowart{height:64px;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;gap:6px;flex:none} .ghowart s{text-decoration:none;color:var(--ink3);font-size:15px}
-.ghow h3{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:8px;line-height:1.25} .ghow h3 span{flex:none;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;display:inline-flex;align-items:center;justify-content:center}
-.ghow li p{font-size:13.5px;line-height:1.5;color:var(--ink2);margin:5px 0 0} .ghowfoot{font-size:13.5px;color:var(--ink2);text-align:center;margin:0}
+.ghow li h3{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:8px;line-height:1.25} .ghow li h3 span{flex:none;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+.ghow li p{font-size:13.5px;line-height:1.5;color:var(--ink2);margin:5px 0 0} .ghowfoot{font-size:13.5px;color:var(--ink2);text-align:center;margin:0} .ghowfoot b{color:var(--ink);font-weight:600}
+.ghowrival{margin-top:8px;padding-top:15px;border-top:2px dashed var(--panel-line)} .ghowrival h3{font-size:18px;font-weight:700;display:flex;align-items:center;gap:9px} .ghowrival svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ghowrival svg .s{fill:currentColor;stroke:none} .ghowrival p{font-size:14px;color:var(--ink2);margin:3px 0 0}
+.ghacard u.h1{background:var(--hl1)} .ghacard u.h3{background:var(--hl3)} .ghacard b:empty{display:none} .ghacard:has(b:empty){justify-content:center}
+.ghaticks{display:grid;grid-template-columns:repeat(3,11px);gap:4px} .ghaticks i{width:11px;height:11px;border-radius:3px;border:1.5px solid var(--panel-line);background:var(--card)} .ghaticks i.on{background:var(--ink);border-color:var(--ink)}
+.ghabars{display:flex;flex-direction:column;gap:4px;width:92px} .ghabar{display:block;height:6px;border-radius:3px;width:calc(var(--w)*46px)} .ghabar.p{background:var(--s1);margin-left:46px} .ghabar.n{background:var(--s2);margin-left:calc(46px - var(--w)*46px)}
+.ghabars{background:linear-gradient(var(--panel-line),var(--panel-line)) 45.5px 0/1.5px 100% no-repeat}
+.ghaodds{display:grid;grid-template-columns:auto 78px auto;align-items:center;gap:5px 7px;font-size:11.5px} .ghaodds b{font-weight:700;color:var(--ink2)} .ghaodds em{font-style:normal;color:var(--ink3);font-variant-numeric:tabular-nums}
+.ghaodds i{height:9px;border-radius:5px;background:var(--panel-line);width:calc(var(--w)*78px)} .ghaodds i.on{background:var(--s1)} .ghaodds i.on+em{color:var(--ink);font-weight:600}
+.gclf [data-g="how"]{cursor:pointer}
 .ghachip{font-size:11.5px;font-weight:600;border:1.5px solid var(--panel-line);background:var(--card);border-radius:6px;padding:2px 7px;color:var(--ink2)} .ghachip.on{background:var(--blue-bg);border-color:var(--blue-line);color:var(--blue-ink)}
 .ghacard{width:46px;height:48px;border:1.5px solid var(--panel-line);border-radius:6px;background:var(--card);display:flex;flex-direction:column;gap:4px;padding:5px 6px;font-style:normal}
 .ghacard b{font-size:9.5px;line-height:1;color:var(--ink3)} .ghacard u{display:block;height:3px;border-radius:2px;background:var(--rule)} .ghacard u:last-child{width:60%}
 .ghacard.me{border-color:var(--s1);box-shadow:0 0 0 2.5px color-mix(in srgb,var(--s1) 22%,transparent);transform:translateY(-3px)} .ghacard.me b{color:var(--s1)}
 @media (prefers-reduced-motion:no-preference){.ghow{animation:gin .28s ease-out both}}
-@media (max-width:900px){.ghow ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.ghow ol{grid-template-columns:repeat(2,minmax(0,1fr))} .ghow ol.three{grid-template-columns:1fr} .ghow ol.three li{flex-direction:row;align-items:center;gap:14px} .ghow ol.three .ghowart{width:130px}}
 .ghero h1 .facet{white-space:normal}
 .gsetup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,350px);gap:26px 40px;align-items:start} .gsetup.one{grid-template-columns:minmax(0,1fr)}
 .gpick{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -965,6 +977,22 @@ footer a{color:var(--ink2)}
   .gplaying .ghelp:not(.flat){position:absolute;z-index:6;left:var(--gside,18px);right:var(--gside,18px);top:calc(var(--gbarh,80px) + 22px);max-height:60%;overflow-y:auto;box-shadow:0 16px 34px -12px var(--shadow)}
   .gplaying .gverdict{padding-block:10px}
 }
+/* choosing a model on a wider screen: one step per screen as on a phone; the lists scroll inside */
+@media (min-width:721px) and (min-height:540px){
+  .gsetting,.gsetting body{overflow:hidden} .gsetting footer{display:none}
+  .gsetting .gset{position:fixed;left:0;right:0;top:var(--gtop,52px);bottom:0;z-index:5;display:flex;flex-direction:column;gap:16px;background:var(--bg);
+    padding:12px max(var(--gside,18px),env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(var(--gside,18px),env(safe-area-inset-left,0px))}
+  .gsetting .gwiz{display:flex;align-items:center;gap:10px;flex:none;min-height:34px} .gwizat{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+  .gback{flex:none;width:34px;height:34px} button.gback{border:1.5px solid var(--rule);border-radius:50%;background:var(--card);font-size:22px;line-height:1;color:var(--ink2);cursor:pointer;padding:0 2px 3px 0}
+  .gwiz span.gback{display:none} .gwizdots{margin-left:auto;display:flex;gap:5px} .gwizdots i{width:26px;height:6px;border-radius:3px;background:var(--rule)} .gwizdots i.on{background:var(--ink)}
+  .gsetting .ghero{flex:none;padding-top:clamp(0px,3vh,36px);margin:0} .gsetting .gset:not([data-step="1"]) .ghero{display:none}
+  .gsetting .gsetup{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)} .gsetting .gset:not([data-step="3"]) .gsetup{grid-template-columns:minmax(0,1fr)} .gsetting .gset:not([data-step="3"]) .gbrief{display:none}
+  .gsetting .gpick{min-height:0;height:100%;gap:14px}
+  .gsetting .gsec{display:none} .gsetting .gsec.on{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:3px 3px 8px} .gsetting .gsec>*{flex:none} .gsetting .gsec>h2{margin:0}
+  .gsetting .gbrief{min-height:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 10px 2px}
+  .gsetting .gstart{flex:none;margin-top:0} .gsetting .gset:not([data-step="3"]) .gstart{display:none}
+}
+@media (min-width:721px) and (min-height:540px) and (max-height:760px){.gsetting .ghero h1{font-size:clamp(28px,4.4vw,40px)} .gsetting .ghero{padding-top:0}}
 @media (min-width:721px) and (min-height:540px) and (max-height:860px){.gplaying .gask h2{font-size:20px} .gplaying .gstage{gap:10px;padding-top:10px} .gplaying .gprompt{max-height:4.9em}}
 @media (max-width:720px){
   .gplaying,.gplaying body,.gsetting,.gsetting body{overflow:hidden;overscroll-behavior:none} .gplaying footer,.gsetting footer{display:none}
@@ -980,10 +1008,11 @@ footer a{color:var(--ink2)}
   .gset .gsec{display:none} .gset .gsec.on{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:4px}
   .gset .gsec h2{margin:0} .gset .gsec>*{flex:none} .gset .gfams{grid-template-columns:1fr 1fr} .gset .gmodels{display:grid;grid-template-columns:1fr} .gset .gopt{padding:11px 13px}
   .gset .gsetup,.gset .gpick{align-items:stretch} .gset .gcuesm .gcuelist{gap:5px} .gset .gcuesm .gcuelist li{font-size:13px;padding:2px 7px 2px 3px;gap:5px} .gset .gcuesm .gcuelist small,.gset .gcuesm .ghelp>p{display:none}
-  .gset .ghowbtn{margin-top:8px;font-size:14px} .gsetting .ghow{position:fixed;z-index:8;left:0;right:0;top:var(--gtop,52px);bottom:0;margin:0;border:0;border-radius:0;background:var(--bg);overflow-y:auto;padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px));animation:none}
-  .gsetting .ghowhead{display:flex;align-items:center;justify-content:space-between;font-size:19px} .gsetting .ghowhead .more{font-size:14px} .gsetting .ghow ol{grid-template-columns:1fr;gap:9px}
-  .gsetting .ghow li{flex-direction:row;align-items:center;gap:12px;padding:9px 11px} .gsetting .ghowart{width:108px;height:62px;gap:4px} .gsetting .ghowart .gpip{width:22px!important} .gsetting .ghowart s{display:none} .gsetting .ghachip{padding:1px 4px;font-size:10px}
-  .gsetting .ghow li p{font-size:13px;margin-top:3px}
+  .gset .ghowbtn{margin-top:8px;font-size:14px} .ghowveil{display:none}
+  .ghow{inset:var(--gtop,52px) 0 0 0;width:auto;height:auto;max-height:none;margin:0;border:0;border-radius:0;background:var(--bg);box-shadow:none;padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px));animation:none}
+  .ghowhead{font-size:19px;top:-12px;margin:-12px -14px -4px;padding:10px 14px 8px;border-radius:0} .ghow ol,.ghow ol.three{grid-template-columns:1fr;gap:9px}
+  .ghow li,.ghow ol.three li{flex-direction:row;align-items:center;gap:12px;padding:9px 11px} .ghowart,.ghow ol.three .ghowart{width:108px;height:62px;gap:4px} .ghowart .gpip{width:22px!important} .ghowart s{display:none} .ghachip{padding:1px 4px;font-size:10px}
+  .ghow li p{font-size:13px;margin-top:3px} .ghaodds{grid-template-columns:auto 46px auto} .ghaodds i{width:calc(var(--w)*46px)}
   .gset .gcuesm{display:block} .gset .gstart{flex:none;margin:0;padding-block:15px;font-size:17px} .gset:not([data-step="3"]) .gstart{display:none}
   .gplaying .gstage{position:fixed;left:0;right:0;top:var(--gtop,52px);bottom:0;z-index:5;display:flex;flex-direction:column;gap:8px;background:var(--bg);
     padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
@@ -2484,15 +2513,25 @@ const gCueList = m => { const c = gCues(m); return `<p class="small muted">${c.e
 const gHelp = m => `<div class="ghelp" id="ghelp"><div class="ghelphead"><h3>What to look for</h3><button class="more" data-g="help">Close</button></div>${gCueList(m)}</div>`;
 // How the game works, in four steps with a small drawing each; closed until the visitor opens it.
 function gHow() {
-  const pip = (d, c) => `<i class="gpip ${c || "now"}" style="--d:${d};width:38px;flex:none"></i>`, card = (l, c) => `<i class="ghacard${c ? " " + c : ""}"><b>${l}</b><u></u><u></u><u></u></i>`;
+  const pip = (d, c) => `<i class="gpip ${c || "now"}" style="--d:${d};width:38px;flex:none"></i>`, card = (l, c, hl) => `<i class="ghacard${c ? " " + c : ""}"><b>${l}</b>${hl ? `<u class="h1"></u><u></u><u class="h3"></u>` : `<u></u><u></u><u></u>`}</i>`;
+  gLoad([]);  // the classifier's figures come with the game's files; the box is drawn again once they are here
+  const C = window.FF_GAME_CLF, n = M.length, li = ([art, h, t], j) => `<li><div class="ghowart">${art}</div><div><h3><span>${j + 1}</span>${h}</h3><p>${t}</p></div></li>`;
   const steps = [
     [`<span class="ghachip">GPT</span><span class="ghachip on">Claude</span><span class="ghachip">Gemini</span>`, "Pick your model", "Choose a family, then a model. You get a cheat sheet of its habits: the traits where it is more extreme than most models."],
     [card("A") + card("B", "me"), "One prompt, two answers", "One answer is from your model, the other from a different one. Read both and pick the one you think is yours."],
     [pip(1) + `<s>›</s>` + pip(.5) + `<s>›</s>` + pip(.1), "It gets harder", "The other model starts out very different from yours. With every right answer it is drawn from models more like yours."],
     [pip(1, "done") + pip(.6, "done") + pip(.3, "done") + pip(.1, "lost"), "One miss ends the run", "Your score is the number you get right in a row. You earn a bonus point each time you are right and our trait classifier is wrong."]];
-  return `<div class="ghow" id="ghow"><div class="ghowhead"><b>How the game works</b><button class="more" data-g="how">Close</button></div>
-    <ol>${steps.map(([art, h, t], j) => `<li><div class="ghowart">${art}</div><div><h3><span>${j + 1}</span>${h}</h3><p>${t}</p></div></li>`).join("")}</ol>
-    <p class="ghowfoot">After each guess, <mark class="hl hl1">highlighter</mark> in the answers shows what gave your model away.</p></div>`;
+  const bar = (w, c) => `<i class="ghabar ${c}" style="--w:${w}"></i>`;
+  const rival = [
+    [card("", "", true) + `<s>›</s><span class="ghaticks"><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i></i><i></i></span>`, "It reads the marks, not the words", `It never sees an answer’s text. For each of ${C ? C.traits.length : "the"} traits it gets what an AI annotator noted: whether the answer shows the trait more or less than a reference answer to the same prompt, and whether a passage was marked.`],
+    [`<span class="ghabars">${bar(.9, "p") + bar(.35, "n") + bar(.6, "p") + bar(.75, "n") + bar(.2, "p")}</span>`, "It has learned every model’s habits", `From answers to prompts that are not in the game, it learned how much each trait speaks for or against each of the ${n - 1} models that play: one weight per model and trait, fitted by a regression.`],
+    [`<span class="ghaodds"><b>A</b><i style="--w:.78" class="on"></i><em>78%</em><b>B</b><i style="--w:.22"></i><em>22%</em></span>`, "It picks the likelier answer", `For both answers it works out how likely each is to be from your model rather than any other, and takes the higher. Like you, it is not told which model the other one is, unless you chose it.`]];
+  return `<div class="ghowveil" data-g="how"></div><div class="ghow" id="ghow" role="dialog" aria-label="How the game works"><div class="ghowhead"><b>How the game works</b><button class="more" data-g="how">Close</button></div>
+    <ol>${steps.map(li).join("")}</ol>
+    <p class="ghowfoot">After each guess, <mark class="hl hl1">highlighter</mark> in the answers shows what gave your model away.</p>
+    <div class="ghowrival" id="ghowrival"><h3>${BOTSVG}Your rival: our trait classifier</h3><p>It plays every pair alongside you, with the same information and none of the reading.</p></div>
+    <ol class="three">${rival.map(li).join("")}</ol>
+    ${C ? `<p class="ghowfoot">It is right in <b>${pct(C.accuracy)}</b> of all the game’s pairs, and in ${pct(C.accuracy_known)} when it knows both models. Beat it for a bonus point.</p>` : ""}</div>`;
 }
 function gSetup() {
   const fams = gFamilies(), fam = fams.find(f => f.id === G.fam), m = fam?.models.find(x => x.id === G.model) || null;
@@ -2506,8 +2545,7 @@ function gSetup() {
   return `<div class="gset" data-step="${step}"><div class="gwiz">${step > 1 ? `<button class="gback" data-g="back" aria-label="Back">‹</button>` : `<span class="gback"></span>`}<span class="gwizat">Step ${step} of 3</span><span class="gwizdots">${[1, 2, 3].map(j => `<i${j <= step ? ` class="on"` : ""}></i>`).join("")}</span></div>
     <div class="hero ghero"><h1>Can you tell <span class="facet"><span>your model</span></span> from the rest?</h1>
       <p class="hsub">One prompt, two answers: one from the model you pick, one from another model. Say which is yours.</p>
-      <button class="ghowbtn" data-g="how" aria-expanded="${!!G.how}" aria-controls="ghow"><i>i</i>How the game works<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      ${G.how ? gHow() : ""}</div>
+      <button class="ghowbtn" data-g="how" aria-expanded="${!!G.how}" aria-controls="ghow"><i>i</i>How the game works<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="gsetup${m ? "" : " one"}"><div class="gpick">
       <section class="gsec${step === 1 ? " on" : ""}"><h2><span class="gstep">1</span>Pick a family <small>newest first</small></h2>
       <div class="gfams">${fams.map(f => tile(f, "fam", f === fam)).join("")}</div></section>
@@ -2520,7 +2558,7 @@ function gSetup() {
       <button class="gbtn primary gstart" data-g="start" id="gstart">${vs ? `Play ${esc(m.name)} against ${esc(vs.name)}` : `Play as ${esc(m.name)}`} →</button>` : ""}
     </div>
     ${m ? `<aside class="gbrief"><p class="plabel" style="margin:0">What to look for</p>${m.card ? modelCard(m, true) : ""}
-      <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div></div>`;
+      <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div>${G.how ? gHow() : ""}</div>`;
 }
 function gPlay() {
   const m = byId[G.model], r = G.round, o = byId[r.opp], done = r.pick !== null, over = G.phase === "over";
@@ -2547,7 +2585,7 @@ function gPlay() {
         <p>${right ? "The other answer is from" : "You picked"} <b>${esc(o.name)}</b>, ${where}.${over ? ` Your run ends at <b>${G.streak} in a row</b>${G.streak ? `: ${gTitle(G.streak)}` : ""}.${G.record ? " That is your new best." : G.best[gKey()] > G.streak ? ` Your best ${G.vs ? "in this pairing" : "with " + esc(m.name)}: ${G.best[gKey()]}.` : ""}` : G.record ? ` <b>${G.streak} in a row</b>, your new best.` : ""}</p>${gClf(r, right, over)}</div>
       <div class="gacts"><button class="gbtn${G.why ? " on" : ""}" data-g="why" aria-expanded="${G.why}">${G.why ? "Hide what gave it away" : "What gave it away?"} <kbd>W</kbd></button>
         ${over ? `<button class="gbtn" data-g="copy">${G.copied ? "Copied" : "Copy result"}</button><button class="gbtn primary" data-g="start" id="gnext">Play again <kbd>↵</kbd></button>` : `<button class="gbtn primary" data-g="next" id="gnext">Next pair → <kbd>↵</kbd></button>`}</div></div>`;
-  return `<div class="gstage${done ? " done" : ""}${over ? " over" : ""}">${gBar(m)}${G.help ? gHelp(m) : ""}
+  return `${G.how ? gHow() : ""}<div class="gstage${done ? " done" : ""}${over ? " over" : ""}">${gBar(m)}${G.help ? gHelp(m) : ""}
     <div class="box prompt pre gprompt" tabindex="0"><b class="lbl">Prompt</b>${esc(P.trim())}</div>
     <div class="gask"><h2>Which answer is from ${esc(m.name)}?</h2><span class="muted small">Round ${G.trail.length + (done ? 0 : 1)} · ${G.vs ? `against <b>${esc(o.name)}</b>, which is ${gNear(r.q)}` : `the other model is <b>${gNear(r.q)}</b>`} ${esc(m.name)}</span></div>
     ${tabs}<div class="gpanes${done ? "" : " deal"}${G.why ? "" : " nowhy"}" id="gpanes">${cells}${tells ? gWhy(m, o, r, tells, me, right, over) : ""}</div>${verdict}</div>`;
@@ -2556,7 +2594,7 @@ function gPlay() {
 function gClf(r, right, over) {
   const c = r.clf; if (!c) return "";
   const played = G.trail.filter(x => x.clf !== null), won = played.filter(x => x.clf).length;
-  return `<p class="gclf">${BOTSVG}<span><span data-tip="A regression that sees only the annotator's votes and marks for each answer, never the text.\nFitted on prompts that are not in the game. It is right in ${pct(window.FF_GAME_CLF[G.vs ? "accuracy_known" : "accuracy"])} of all pairs${G.vs ? " when it knows both models" : ", without knowing the other model"}.">Our trait classifier</span> picked ${"AB"[c.side]}${c.top.length ? `, going by ${esc(c.top.join(" and ").toLowerCase())}` : ""}: ${c.ok ? (right ? "right as well." : "right this time.") : right ? "wrong. <b>+1 bonus</b> for beating it." : "wrong too."}${over ? ` Over your run it got ${won} of ${played.length} pairs${G.bonus ? `, and you beat it ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}.` : ""}</span></p>`;
+  return `<p class="gclf">${BOTSVG}<span><span data-tip="A regression that sees only the annotator's votes and marks for each answer, never the text.\nFitted on prompts that are not in the game. It is right in ${pct(window.FF_GAME_CLF[G.vs ? "accuracy_known" : "accuracy"])} of all pairs${G.vs ? " when it knows both models" : ", without knowing the other model"}.\nPress to see how it works." data-g="how" data-at="ghowrival" role="button" tabindex="0">Our trait classifier</span> picked ${"AB"[c.side]}${c.top.length ? `, going by ${esc(c.top.join(" and ").toLowerCase())}` : ""}: ${c.ok ? (right ? "right as well." : "right this time.") : right ? "wrong. <b>+1 bonus</b> for beating it." : "wrong too."}${over ? ` Over your run it got ${won} of ${played.length} pairs${G.bonus ? `, and you beat it ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}.` : ""}</span></p>`;
 }
 // the bar above a round: the model to find, the ramp (one pip per right answer; the two dots draw closer as the
 // models do) and the streak
@@ -2625,7 +2663,7 @@ function gameAct(act, b) {
   const show = id => el => { if (getComputedStyle(el.querySelector(".gset")).position !== "fixed") el.querySelector(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
   if (act === "fam") { G.fam = b.dataset.id; G.model = null; G.step = 2; return gameDraw(show(".gmodels")); }
   if (act === "model") { G.model = b.dataset.id; G.step = 3; return gameDraw(show("#gstart")); }
-  if (act === "how") { G.how = !G.how; return gameDraw(); }
+  if (act === "how") { G.how = !G.how; const at = b.dataset.at; return gameDraw(el => { if (G.how) { const box = el.querySelector("#ghow"); box.scrollTop = at ? el.querySelector("#" + at).offsetTop - 12 : 0; } }); }
   if (act === "back") { G.step = Math.max(1, G.step - 1); return gameDraw(); }
   if (act === "ofam") {  // the other model's family; its newest model is taken until the visitor picks one
     G.ofam = b.dataset.id || null; G.vs = gFamilies().find(f => f.id === G.ofam)?.models.find(x => x.id !== G.model)?.id || null;
