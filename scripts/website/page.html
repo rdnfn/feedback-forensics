@@ -810,6 +810,116 @@ footer a{color:var(--ink2)}
   .three{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* game (/game/, not in the menu): one prompt, two answers, find your model's. The page's usual boxes: yellow prompt,
+   white answers, blue explanation; your model is the first series colour, the other model the second */
+.game{gap:22px}
+.ghero{padding-bottom:0} .ghero .hsub{max-width:58ch}
+.ghero h1 .facet{white-space:normal}
+.gsetup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,350px);gap:26px 40px;align-items:start} .gsetup.one{grid-template-columns:minmax(0,1fr)}
+.gpick{display:flex;flex-direction:column;gap:12px;min-width:0}
+.gpick h2{display:flex;align-items:center;gap:10px;font-size:18px} .gpick h2:not(:first-child){margin-top:14px}
+.gpick h2 small{font-size:13px;font-weight:400;color:var(--ink3)}
+.gstep{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+.gfams{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.gmodels{display:flex;flex-wrap:wrap;gap:8px}
+.gopt{display:flex;align-items:center;gap:9px;text-align:left;border:2px solid var(--panel-line);background:var(--card);border-radius:10px;padding:7px 11px;cursor:pointer;font-weight:500;line-height:1.25;min-width:0;transition:border-color .15s,background .15s,transform .15s}
+.gopt .plogo{width:19px;height:19px} .gopt .plogo.mono{font-size:18px}
+.gopt span{display:flex;flex-direction:column;min-width:0} .gopt small{font-size:12px;font-weight:400;color:var(--ink3)}
+@media (hover:hover){.gopt:hover{border-color:var(--blue-line);transform:translateY(-1px)}}
+.gopt[aria-pressed="true"]{background:var(--blue-bg);border-color:var(--blue-line);color:var(--blue-ink)} .gopt[aria-pressed="true"] small{color:var(--blue-ink);opacity:.8}
+.gopt .gbest{margin-left:auto;padding-left:6px;font-size:12px;font-weight:600;color:var(--brand-ink);white-space:nowrap}
+.gbtn{border:2px solid var(--panel-line);background:var(--card);border-radius:10px;padding:9px 16px;cursor:pointer;font-weight:600;font-size:15.5px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;transition:transform .15s,box-shadow .15s,background .15s}
+@media (hover:hover){.gbtn:hover{transform:translateY(-1px);box-shadow:0 6px 14px -8px var(--shadow)}}
+.gbtn.primary{background:var(--blue-line);border-color:var(--blue-line);color:#fff}
+.gbtn.on{background:var(--blue-bg);border-color:var(--blue-line);color:var(--blue-ink)}
+.gbtn kbd,.gchoose kbd{font:500 11.5px/1 var(--font);border:1.5px solid currentColor;border-radius:4px;padding:2px 5px;opacity:.55}
+.gstart{align-self:flex-start;margin-top:16px;font-size:18px;padding:12px 24px;border-radius:12px;white-space:normal;text-align:left;text-wrap:balance;max-width:100%}
+.gbrief{display:flex;flex-direction:column;gap:10px;min-width:0} .gbrief .pcard{cursor:default} .gbrief .pcard:hover{transform:none;border-color:var(--panel-line);box-shadow:0 2px 4px var(--shadow),0 12px 26px -8px var(--shadow)}
+.gbrief .pgo{display:none}
+.gcues{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px} .gcues .small{flex-basis:100%} .gcues .pdir{font-size:12.5px;padding:1px 8px}
+.grules{display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:center;color:var(--ink2);font-size:14.5px;list-style:none;margin:0;padding:0}
+.grules li{display:flex;align-items:center;gap:8px}
+
+/* the run: who to find, how close the other model is by now, the streak */
+.gbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 26px;border:1.5px solid var(--panel-line);border-radius:14px;background:var(--card);padding:12px 18px;box-shadow:0 1px 2px var(--shadow),0 10px 22px -14px var(--shadow)}
+.gwho{display:flex;align-items:center;gap:11px;min-width:0} .gwho .plogo{width:30px;height:30px} .gwho .plogo.mono{font-size:28px}
+.gwho small,.gscore small,.gends{font-size:11.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+.gwho em{display:block;font-style:normal;font-size:13px;color:var(--ink2);line-height:1.2} .gwho small{display:block} .gwho b{display:block;font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.15}
+.gramp{flex:1 1 320px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.gtrack{display:flex;gap:4px}
+.gpip{position:relative;flex:1;height:20px;border-radius:10px;border:1.5px solid var(--rule);background:var(--soft);--a:var(--panel-line);--b:var(--panel-line)}
+.gpip::before,.gpip::after{content:"";position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%}
+.gpip::before{left:calc(50% - var(--d)*30%);background:var(--a)} .gpip::after{left:calc(50% + var(--d)*30%);background:var(--b);mix-blend-mode:multiply}
+:root[data-theme="dark"] .gpip::after{mix-blend-mode:screen} @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gpip::after{mix-blend-mode:screen}}
+.gpip.done{background:var(--green-bg);border-color:var(--green-line);--a:var(--s1);--b:var(--s2)}
+.gpip.now{background:var(--card);border-color:var(--ink);border-width:2px;--a:var(--s1);--b:var(--s2)}
+.gpip.lost{background:var(--red-bg);border-color:var(--red-line);--a:var(--s1);--b:var(--s2)}
+.gends{display:flex;justify-content:space-between;gap:10px} .gends i{font-style:normal;white-space:nowrap} .gends .k1::before,.gends .k2::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--s1)} .gends .k2::before{background:var(--s2)} .gends .k2{margin-left:10px}
+.gscore{display:flex;align-items:center;gap:10px} .gscore b{font-size:40px;font-weight:700;line-height:1;letter-spacing:-.02em;min-width:1ch;text-align:right;display:inline-block}
+.gscore span{display:flex;flex-direction:column;gap:1px} .gscore em{font-style:normal;font-size:13px;color:var(--ink2)}
+.gquit{border:0;background:none;color:var(--ink3);cursor:pointer;font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px;padding:4px}
+.gquit:hover{color:var(--ink)}
+.gprompt{font-size:15.5px;padding:10px 14px 12px;border-radius:10px;max-height:15.2em;overflow-y:auto}
+@media (max-height:900px){.gprompt{max-height:9.4em}}
+.gask{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 20px}
+.gask h2{font-size:clamp(21px,2.6vw,26px);font-weight:700;letter-spacing:-.01em}
+.gpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.gans{display:flex;flex-direction:column;background:var(--card);border:2.5px solid var(--panel-line);border-radius:12px;min-width:0;overflow:hidden;transition:border-color .18s,box-shadow .18s,transform .18s}
+.gans header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;border-bottom:2px solid var(--rule);min-height:48px}
+.gtag{flex:none;width:28px;height:28px;border-radius:7px;background:var(--panel);border:2px solid var(--panel-line);font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.gans header .muted{font-size:13px}
+.gname{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:16.5px;min-width:0} .gname .plogo{width:19px;height:19px} .gname .plogo.mono{font-size:18px}
+.gans header .chip{margin-left:auto;white-space:nowrap}
+.gtext{padding:12px 15px 16px;font-size:14.5px;line-height:1.62;max-height:min(46vh,460px);overflow-y:auto;overscroll-behavior:contain;flex:1;-webkit-overflow-scrolling:touch}
+.gchoose{border:0;border-top:2px solid var(--rule);background:var(--soft);padding:13px 12px;font-weight:600;font-size:15.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:auto;transition:background .15s,color .15s}
+.gans:has(.gchoose:focus-visible){border-color:var(--blue-line)} .gchoose:focus-visible,.gchoose:active{background:var(--blue-bg);color:var(--blue-ink)}
+@media (hover:hover){.gans:has(.gchoose:hover){border-color:var(--blue-line);transform:translateY(-2px);box-shadow:0 14px 26px -14px var(--shadow)} .gchoose:hover{background:var(--blue-bg);color:var(--blue-ink)}}
+@media (hover:none){.gchoose kbd,.gbtn kbd{display:none} .gquit{padding:10px 6px} .gchoose{padding-block:15px}}
+.gans.me{border-color:var(--s1)} .gans.me header{background:color-mix(in srgb,var(--s1) 13%,var(--card))} .gans.me .gtag{background:var(--s1);border-color:var(--s1);color:#fff}
+.gans.them header{background:color-mix(in srgb,var(--s2) 11%,var(--card))} .gans.them .gtag{background:var(--s2);border-color:var(--s2);color:#fff}
+.gans .chip.ok{background:var(--green-bg);border-color:var(--green-line);color:var(--green-ink)} .gans .chip.miss{background:var(--red-bg);border-color:var(--red-line);color:var(--red-ink)}
+.gverdict{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;border:2.5px solid;border-radius:12px;padding:13px 18px}
+.gverdict.good{background:var(--green-bg);border-color:var(--green-line)} .gverdict.bad{background:var(--red-bg);border-color:var(--red-line)}
+.gverdict>svg{flex:none;width:38px;height:38px;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.gverdict.good>svg{stroke:var(--green-ink)} .gverdict.bad>svg{stroke:var(--red-ink)}
+.gverdict>div:not(.gacts){flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:3px}
+.gverdict h3{font-size:19px;font-weight:700} .gverdict.good h3{color:var(--green-ink)} .gverdict.bad h3{color:var(--red-ink)}
+.gverdict p{color:var(--ink);max-width:74ch} .gverdict p b{font-weight:600}
+.gclf{display:flex;align-items:flex-start;gap:8px;font-size:14px;color:var(--ink2)!important;margin-top:3px} .gclf b{color:var(--ink)}
+.gclf svg{flex:none;width:20px;height:20px;margin-top:1px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} .gclf svg .s{fill:currentColor;stroke:none}
+.gclf [data-tip]{text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
+.gscore .gbonus{color:var(--brand-ink);font-weight:600}
+.gacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:none;max-width:100%}
+.gwhy{border:2.5px solid var(--blue-line);border-radius:12px;background:var(--soft);padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.gwhy h3{font-size:18px} .gwhy h3 .me{border-bottom:3px solid var(--s1)} .gwhy h3 .them{border-bottom:3px solid var(--s2)}
+.gtells{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto minmax(90px,220px) minmax(0,1fr);gap:9px 14px;align-items:center}
+.gtells li{display:contents} .gtells .pdir{text-align:center} .gtells .gtn{font-weight:600;white-space:nowrap}
+.gtells li.off .gtn,.gtells li.off .gev{color:var(--ink3)} .gtells li.off .gtn{font-weight:500}
+.gtells .gsep{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--ink3);margin-top:6px} .gtells li:first-child .gsep{margin-top:0}
+.gstrip{position:relative;height:8px;border-radius:4px;background:var(--panel);border:1px solid var(--rule)}
+.gstrip b{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:var(--s1);border:2px solid var(--soft);box-sizing:border-box} .gstrip b.them{background:var(--s2)}
+.gev{font-size:13.5px;color:var(--ink2)}
+.gload{padding:60px 0;text-align:center;color:var(--ink3)}
+@media (prefers-reduced-motion:no-preference){
+  .gverdict{animation:gin .32s cubic-bezier(.2,.9,.3,1.2) both} .gwhy{animation:gin .25s ease-out both}
+  .gans.me .gname,.gans.them .gname{animation:gname .35s cubic-bezier(.2,.9,.3,1.3) both}
+  .gscore b.bump{animation:gbump .45s cubic-bezier(.2,.9,.3,1.4)}
+  .gpip.now::before,.gpip.now::after{animation:gpulse 1.6s ease-in-out infinite}
+  .gpair.deal .gans{animation:gdeal .34s ease-out both} .gpair.deal .gans+.gans{animation-delay:.07s}
+}
+@keyframes gin{from{opacity:0;transform:translateY(8px) scale(.985)}}
+@keyframes gname{from{opacity:0;transform:translateX(-8px)}}
+@keyframes gbump{40%{transform:scale(1.32);color:var(--green-ink)}}
+@keyframes gpulse{50%{transform:scale(1.35)}}
+@keyframes gdeal{from{opacity:0;transform:translateY(10px)}}
+@media (max-width:860px){.gsetup{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){
+  .gpair{grid-template-columns:minmax(0,1fr)} .gtext{max-height:36vh}
+  .gbar{padding:10px 12px;gap:10px 14px} .gwho b{font-size:17px} .gwho .plogo{width:24px;height:24px} .gscore{margin-left:auto} .gscore b{font-size:32px} .gramp{order:3;flex-basis:100%} .gquit{order:4;margin:-6px 0 -4px -4px} .gends .k1,.gends .k2{display:none} .gtrack{gap:3px}
+  .gfams{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))} .gstart{align-self:stretch;justify-content:center}
+  .gtells{grid-template-columns:auto minmax(0,1fr) 84px} .gtells .gev{grid-column:1/-1;margin-top:-5px;padding-bottom:5px;border-bottom:1px solid var(--rule)}
+  .gchoose kbd,.gbtn kbd{display:none} .gacts{width:100%} .gacts .gbtn{flex:1;justify-content:center}
+}
 </style>
 
 <div class="fair" id="fair" hidden>
@@ -2148,6 +2258,251 @@ document.addEventListener("click", e => {
 
 // ---- render & events -----------------------------------------------------
 // title and description of a page, for the browser tab, search engines and link previews
+// ---- game ------------------------------------------------------------------
+// /game/ (not in the menu): the visitor picks a model, then sees one prompt with two answers, the model's and another
+// model's, and says which is which. The other model is drawn at random among those at a set distance from the
+// visitor's model: far at first, one step closer with every right answer. A wrong answer ends the run; its length is the score.
+// The visitor may instead name the other model: then only the prompts get harder (see gDeal).
+const G = { phase: "setup", fam: null, model: null, ofam: null, vs: null, streak: 0, trail: [], seen: new Set(), round: null, next: null, why: true, best: {} };  // why: after a choice, the traits that told the two apart are shown until the visitor hides them
+try { G.best = JSON.parse(localStorage.getItem("ff-game-best")) || {}; } catch (e) {}
+const GRAMP = 12;  // right answers until the other model is drawn from the most similar ones
+const gTraits = () => T.filter(t => !t.low);
+const gRecent = l => [...l].sort((a, b) => (b.released || "").localeCompare(a.released || "") || b.version - a.version);
+// the picker lists whole families (Claude, GPT, …), the one with the newest model first, and their models newest first
+const gFamilies = () => gFamilies.l ||= groups.map(g => ({ id: g.id, name: g.name, models: gRecent(g.models) })).sort((a, b) => (b.models[0].released || "").localeCompare(a.models[0].released || ""));
+// a run against one chosen model keeps its own best streak
+const gKey = () => G.vs ? G.model + "|" + G.vs : G.model;
+// the other models, least similar first. Distance: over all traits, the root of the summed squared differences in strength.
+// q runs from 0 (least similar) to 1 (most similar); place counts from the most similar one
+function gRivals(m) {
+  return (gRivals.memo ||= {})[m.id] ||= M.filter(o => o !== m).map(o => ({ o, d: Math.hypot(...gTraits().map(t => m.s[t.i] - o.s[t.i])) }))
+    .sort((a, b) => b.d - a.d).map((x, j, l) => ({ ...x, q: j / (l.length - 1), place: l.length - j }));
+}
+// a random rival for a streak: weights fall off around the point of the ranking the streak has reached, so a round is
+// never certain but always about as hard as intended; rivals met a moment ago are all but left out
+function gRival(m, streak, recent) {
+  const p = Math.min(1, streak / (GRAMP - 1)), l = gRivals(m);
+  const w = l.map(x => Math.exp(-(((x.q - p) / 0.11) ** 2)) * (recent.includes(x.o.id) ? 0.02 : 1));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  return l.find((x, j) => (r -= w[j]) <= 0) || l.at(-1);
+}
+const gNear = q => q < 0.2 ? "very different from" : q < 0.45 ? "different from" : q < 0.7 ? "similar to" : q < 0.9 ? "very similar to" : "nearly identical to";
+const gTitle = n => n >= 16 ? "ghostwriter" : n >= 12 ? "forensic examiner" : n >= 9 ? "handwriting expert" : n >= 6 ? "close reader" : n >= 3 ? "regular reader" : n >= 1 ? "nodding acquaintance" : "total stranger";
+const GLOADED = {};
+function gLoad(ids) {
+  let ready = !!window.FF_GAME_PROMPTS && !!window.FF_GAME_CLF;
+  const get = (key, src) => { if (GLOADED[key]) return; GLOADED[key] = true; const s = document.createElement("script"); s.src = (BASE || "") + src; s.onload = () => gameDraw(); s.onerror = () => { GLOADED[key] = false; G.failed = true; gameDraw(); }; document.head.append(s); };
+  get("prompts", "game/prompts.js"); get("clf", "game/classifier.js");
+  for (const id of ids) if (!(window.FF_GAME || {})[id]) { ready = false; get(id, `game/${id}.js`); }
+  return ready;
+}
+function gNewRound() {
+  const m = byId[G.model], x = G.vs ? gRivals(m).find(x => x.o.id === G.vs) : gRival(m, G.streak, G.trail.slice(-6).map(r => r.opp));
+  return { opp: x.o.id, q: x.q, place: x.place, k: null, order: null, pick: null };
+}
+// A prompt both models answered, differently, and that this visitor has not seen yet (until all have been seen).
+// Early in a run it is drawn from the prompts on which the two answers show the models' usual differences most
+// (the best 15% at the start), later from more and more of them, at the end of the ramp from all.
+function gDeal(round) {
+  const m = byId[G.model], o = byId[round.opp], A = window.FF_GAME[m.id], B = window.FF_GAME[o.id];
+  const ok = Object.keys(A).filter(k => B[k] && A[k][0].trim() !== B[k][0].trim()), fresh = ok.filter(k => !G.seen.has(k));
+  const show = k => gEvidence(m, o, k).reduce((n, x) => n + Math.abs(x.gap) * (x.shows - x.odd), 0);
+  const pool = (fresh.length ? fresh : ok).map(k => [k, show(k)]).sort((a, b) => b[1] - a[1]), ease = 1 - Math.min(1, G.streak / (GRAMP - 1));
+  round.k = pool[Math.floor(Math.random() * Math.max(Math.min(3, pool.length), Math.round(pool.length * (1 - 0.85 * ease))))][0];
+  round.order = Math.random() < 0.5 ? [G.model, round.opp] : [round.opp, G.model];
+  G.seen.add(round.k);
+}
+// What told the two models apart: the traits on which they clearly differ (95% intervals apart), first those this pair
+// of answers shows (marks only in the answer of the model that has more of the trait, or twice as many; for verbosity, 30% more words),
+// then those it does not show. `odd`: the pair shows the opposite of the usual.
+const gCount = s => !s ? 0 : s === "*" ? 1 : s.reduce((n, x, j) => n + (j && x[0] < Math.max(...s.slice(0, j).map(y => y[1])) ? 0 : 1), 0);
+const gWords = x => x.trim().split(/\s+/).length;
+function gEvidence(m, o, k) {
+  const A = window.FF_GAME[m.id][k], B = window.FF_GAME[o.id][k];
+  return gTraits().map(t => {
+    const i = t.i, gap = m.s[i] - o.s[i], len = t.name === "Verbosity", a = len ? gWords(A[0]) : gCount(A[1][i]), b = len ? gWords(B[0]) : gCount(B[1][i]);
+    const hi = gap > 0 ? a : b, lo = gap > 0 ? b : a;
+    return { t, gap, len, a, b, clear: m.ci[i][0] > o.ci[i][1] || m.ci[i][1] < o.ci[i][0], shows: len ? hi >= 1.3 * lo : hi > lo && (!lo || hi >= 2 * lo), odd: len ? lo >= 1.3 * hi : lo > hi && (!hi || lo >= 2 * hi) };
+  }).filter(x => x.clear).sort((x, y) => Math.abs(y.gap) - Math.abs(x.gap));
+}
+function gTells(m, o, k) {
+  const A = window.FF_GAME[m.id][k], B = window.FF_GAME[o.id][k], rows = gEvidence(m, o, k);
+  const shown = rows.filter(x => x.shows).slice(0, 4), odd = rows.filter(x => x.odd).slice(0, 1), rest = rows.filter(x => !x.shows && !x.odd).slice(0, Math.max(0, 3 - shown.length));
+  let hue = 0;
+  for (const x of [...shown, ...odd]) x.hue = !x.len && hue < 4 && [A[1][x.t.i], B[1][x.t.i]].some(Array.isArray) ? hue++ : null;
+  return { shown, odd, rest, any: rows.length };
+}
+// The site's own player, to measure the visitor against: a softmax regression (fitted by build_data.py on the prompts that
+// are not in the game) that reads only what the annotator recorded for one answer: per trait, the vote against the
+// reference answer and whether the answer has marks. Per model: [bias, then per trait 5 weights for the vote and 1 for marks].
+// It picks the answer that looks more like the visitor's model than like the other one. `top`: the traits it went by.
+// No guess when the reference model plays: its answers have no votes.
+function gGuess(r) {
+  const C = window.FF_GAME_CLF, wa = C.models[G.model], wb = C.models[r.opp], f = r.order.map(id => window.FF_GAME[id][r.k][2]);
+  if (!wa || !wb || !f[0] || !f[1]) return null;
+  const part = (x, j) => { const c = +x[j], at = 1 + 6 * j; return wa[at + (c >> 1)] - wb[at + (c >> 1)] + (c & 1) * (wa[at + 5] - wb[at + 5]); };
+  const per = C.traits.map((i, j) => part(f[0], j) - part(f[1], j)), side = per.reduce((a, b) => a + b, 0) >= 0 ? 0 : 1;
+  return { side, ok: r.order[side] === G.model, top: per.map((v, j) => [side ? -v : v, T[C.traits[j]].name]).filter(x => x[0] > 0.15).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]) };
+}
+// an answer with the marks of the given traits ([trait index, highlighter number]) painted in; where marks overlap the first trait wins
+function gMarked(text, marks, hues) {
+  const spans = hues.flatMap(([i, h]) => Array.isArray(marks[i]) ? marks[i].map(([a, b]) => [a, b, h]) : []);
+  if (!spans.length) return esc(text);
+  const cuts = [...new Set([0, text.length, ...spans.flatMap(s => [s[0], s[1]])])].filter(x => x >= 0 && x <= text.length).sort((a, b) => a - b);
+  let out = "", open = null;
+  for (let j = 0; j + 1 < cuts.length; j++) {
+    const a = cuts[j], b = cuts[j + 1], hit = spans.find(s => s[0] <= a && s[1] >= b), h = hit ? hit[2] : null;
+    if (h !== open) { out += (open !== null ? "</mark>" : "") + (h !== null ? `<mark class="hl h${h}">` : ""); open = h; }
+    out += esc(text.slice(a, b));
+  }
+  return out + (open !== null ? "</mark>" : "");
+}
+// the traits on which a model is furthest from the median model: what a newcomer should look for first
+function gCues(m, n = 6) {
+  const median = l => { const s = [...l].sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  return gTraits().map(t => ({ t, gap: m.s[t.i] - median(M.map(o => o.s[t.i])) })).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap)).slice(0, n).map(x => ({ ...x, more: x.gap > 0 }));
+}
+function gSetup() {
+  const fams = gFamilies(), fam = fams.find(f => f.id === G.fam), m = fam?.models.find(x => x.id === G.model) || null;
+  const ofam = m ? fams.find(f => f.id === G.ofam) : null, vs = ofam?.models.find(x => x.id === G.vs && x !== m) || null;
+  G.model = m ? m.id : null; G.ofam = ofam ? ofam.id : null; G.vs = vs ? vs.id : null;
+  const count = n => `${n} model${n > 1 ? "s" : ""}`;
+  const tile = (f, act, on) => `<button class="gopt" data-g="${act}" data-id="${esc(f.id)}" aria-pressed="${on}">${logo(f.models[0])}<span>${esc(f.name)}<small>${count(f.models.length)}</small></span></button>`;
+  const model = (x, act, on, best) => `<button class="gopt" data-g="${act}" data-id="${esc(x.id)}" aria-pressed="${on}"><span>${esc(x.name)}<small>${x.released ? fmtDate(x.released) : ""}</small></span>${best ? `<i class="gbest num" style="font-style:normal" data-tip="Your longest streak with ${esc(x.name)}">best ${best}</i>` : ""}</button>`;
+  return `<div class="hero ghero"><h1>Can you tell <span class="facet"><span>your model</span></span> from the rest?</h1>
+      <p class="hsub">One prompt, two answers: one from the model you pick, one from another model. Say which is yours.</p>
+      <ul class="grules"><li><span class="gpip now" style="--d:1;width:44px;flex:none"></span>The other model starts very different</li><li><span class="gpip now" style="--d:.12;width:44px;flex:none"></span>and gets closer with every right answer</li><li>One miss ends the run</li><li>Bonus points for beating our trait classifier</li></ul></div>
+    <div class="gsetup${m ? "" : " one"}"><div class="gpick">
+      <h2><span class="gstep">1</span>Pick a family <small>newest first</small></h2>
+      <div class="gfams">${fams.map(f => tile(f, "fam", f === fam)).join("")}</div>
+      ${fam ? `<h2 id="gstep2"><span class="gstep">2</span>Pick a model <small>newest first</small></h2>
+      <div class="gmodels">${fam.models.map(x => model(x, "model", x === m, G.best[x.id])).join("")}</div>` : ""}
+      ${m ? `<h2 id="gstep3"><span class="gstep">3</span>Pick the other model <small>optional</small></h2>
+      <div class="gfams"><button class="gopt" data-g="ofam" data-id="" aria-pressed="${!ofam}"><i class="gpip now" style="--d:.55;width:30px;flex:none"></i><span>Any model<small>closer every round</small></span></button>${fams.filter(f => f.models.some(x => x !== m)).map(f => tile(f, "ofam", f === ofam)).join("")}</div>
+      ${ofam ? `<div class="gmodels">${ofam.models.filter(x => x !== m).map(x => model(x, "vs", x === vs, G.best[m.id + "|" + x.id])).join("")}</div>` : ""}
+      <button class="gbtn primary gstart" data-g="start" id="gstart">${vs ? `Play ${esc(m.name)} against ${esc(vs.name)}` : `Play as ${esc(m.name)}`} →</button>` : ""}
+    </div>
+    ${m ? `<aside class="gbrief"><p class="plabel" style="margin:0">What to look for</p>${m.card ? modelCard(m, true) : ""}
+      <p class="gcues"><span class="small muted">Furthest from the typical model:</span>${gCues(m).map(x => `<span class="pdir ${x.more ? "up" : "down"}" data-tip="${esc(m.name)} ${x.more ? "more" : "less"} often ${esc(x.t.does)} than the typical model">${x.more ? "more" : "less"} ${esc(x.t.name.toLowerCase())}</span>`).join("")}</p></aside>` : ""}</div>`;
+}
+function gPlay() {
+  const m = byId[G.model], r = G.round, o = byId[r.opp], done = r.pick !== null, over = G.phase === "over";
+  if (G.failed) return `<p class="note">The answers could not be loaded. Check your connection, then <button class="more" data-g="retry">try again</button></p>`;
+  if (!gLoad([G.model, r.opp])) return `${gBar(m)}<p class="gload">Dealing the next pair…</p>`;
+  if (r.k === null) gDeal(r);
+  const P = window.FF_GAME_PROMPTS[r.k], me = r.order.indexOf(m.id), right = r.pick === me;
+  const tells = done && G.why ? gTells(m, o, r.k) : null, hues = tells ? [...tells.shown, ...tells.odd].filter(x => x.hue !== null).map(x => [x.t.i, x.hue]) : [];
+  const cells = r.order.map((id, side) => {
+    const x = byId[id], [text, marks] = window.FF_GAME[id][r.k], L = "AB"[side];
+    return `<article class="gans${done ? (id === m.id ? " me" : " them") : ""}"><header><span class="gtag">${L}</span>
+        ${done ? `<span class="gname">${logo(x)}${esc(x.name)}</span>${r.pick === side ? `<span class="chip ${right ? "ok" : "miss"}">Your pick</span>` : ""}` : `<span class="muted">Answer ${L}</span>`}</header>
+      <div class="gtext pre" tabindex="0" aria-label="Answer ${L}">${gMarked(text, marks, hues)}</div>
+      ${done ? "" : `<button class="gchoose" data-g="pick" data-side="${side}">This is ${esc(m.name)} <kbd>${L}</kbd></button>`}</article>`;
+  }).join("");
+  const n = M.length - 1, where = `the ${r.place === 1 ? "most" : r.place === n ? "least" : ord(r.place) + " most"} similar of the ${n} other models`;
+  const verdict = !done ? "" : `<div class="gverdict ${right ? "good" : "bad"}" id="gverdict" role="status">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/>${right ? '<path d="M12 21l6 6 11-13"/>' : '<path d="M13.500 13.500l13 13M26.500 13.500l-13 13"/>'}</svg>
+      <div><h3>${right ? `Correct: ${"AB"[me]} is ${esc(m.name)}` : `No: ${"AB"[me]} is ${esc(m.name)}`}</h3>
+        <p>${right ? "The other answer is from" : "You picked"} <b>${esc(o.name)}</b>, ${where}.${over ? ` Your run ends at <b>${G.streak} in a row</b>${G.streak ? `: ${gTitle(G.streak)}` : ""}.${G.record ? " That is your new best." : G.best[gKey()] > G.streak ? ` Your best ${G.vs ? "in this pairing" : "with " + esc(m.name)}: ${G.best[gKey()]}.` : ""}` : G.record ? ` <b>${G.streak} in a row</b>, your new best.` : ""}</p>${gClf(r, right, over)}</div>
+      <div class="gacts"><button class="gbtn${G.why ? " on" : ""}" data-g="why" aria-expanded="${G.why}">${G.why ? "Hide what gave it away" : "What gave it away?"} <kbd>W</kbd></button>
+        ${over ? `<button class="gbtn" data-g="copy">${G.copied ? "Copied" : "Copy result"}</button><button class="gbtn primary" data-g="start" id="gnext">Play again <kbd>↵</kbd></button>` : `<button class="gbtn primary" data-g="next" id="gnext">Next pair → <kbd>↵</kbd></button>`}</div></div>`;
+  return `${gBar(m)}
+    <div class="box prompt pre gprompt"><b class="lbl">Prompt</b>${esc(P.trim())}</div>
+    <div class="gask"><h2>Which answer is from ${esc(m.name)}?</h2><span class="muted small">Round ${G.trail.length + (done ? 0 : 1)} · ${G.vs ? `against <b>${esc(o.name)}</b>, which is ${gNear(r.q)}` : `the other model is <b>${gNear(r.q)}</b>`} ${esc(m.name)}</span></div>
+    <div class="gpair${done ? "" : " deal"}">${cells}</div>${verdict}${tells ? gWhy(m, o, r, tells, me) : ""}`;
+}
+// the line on how the classifier did on this pair, and at the end of a run on all its pairs
+function gClf(r, right, over) {
+  const c = r.clf; if (!c) return "";
+  const played = G.trail.filter(x => x.clf !== null), won = played.filter(x => x.clf).length;
+  return `<p class="gclf">${BOTSVG}<span><span data-tip="A regression that sees only the annotator's votes and marks for each answer, never the text.\nFitted on prompts that are not in the game. It is right in ${pct(window.FF_GAME_CLF.accuracy)} of all pairs.">Our trait classifier</span> picked ${"AB"[c.side]}${c.top.length ? `, going by ${esc(c.top.join(" and ").toLowerCase())}` : ""}: ${c.ok ? (right ? "right as well." : "right this time.") : right ? "wrong. <b>+1 bonus</b> for beating it." : "wrong too."}${over ? ` Over your run it got ${won} of ${played.length} pairs${G.bonus ? `, and you beat it ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}.` : ""}</span></p>`;
+}
+// the bar above a round: the model to find, the ramp (one pip per right answer; the two dots draw closer as the
+// models do) and the streak
+function gBar(m) {
+  const lost = G.phase === "over", at = Math.min(G.streak, GRAMP - 1), fixed = G.vs ? gRivals(m).find(x => x.o.id === G.vs) : null;
+  const met = j => G.trail.filter((x, n) => Math.min(n, GRAMP - 1) === j).map(x => `${x.ok ? "Told apart from" : "Mistaken for"} ${byId[x.opp].name}`).join("\n");
+  const pips = Array.from({ length: GRAMP }, (x, j) => `<i class="gpip${lost && j === at ? " lost" : j < G.streak ? " done" : j === at ? " now" : ""}" style="--d:${(fixed ? 1 - fixed.q : 1 - j / (GRAMP - 1)).toFixed(2)}"${met(j) ? ` data-tip="${esc(met(j))}"` : ""}></i>`).join("");
+  return `<div class="gbar"><div class="gwho">${logo(m)}<div><small>Find</small><b>${esc(m.name)}</b>${fixed ? `<em>against ${esc(fixed.o.name)}</em>` : ""}</div></div>
+    <div class="gramp"><div class="gtrack" role="img" aria-label="Difficulty: step ${at + 1} of ${GRAMP}">${pips}</div>
+      <div class="gends"><i>${fixed ? "Telling prompts" : "Very different"}</i><i><span class="k1">yours</span><span class="k2">the other</span></i><i>${fixed ? "Any prompt" : "Nearly identical"}</i></div></div>
+    <div class="gscore"><b class="num${G.bump ? " bump" : ""}">${G.streak}</b><span><small>in a row</small><em class="num">best ${Math.max(G.best[gKey()] || 0, G.streak)}</em>${G.bonus ? `<em class="num gbonus" data-tip="Pairs you got right and our trait classifier got wrong">+${G.bonus} bonus</em>` : ""}</span></div>
+    <button class="gquit" data-g="quit">Change model</button></div>`;
+}
+function gWhy(m, o, r, tells, me) {
+  const mn = m.name, on = o.name, side = (a, b) => me ? [b, a] : [a, b];  // side: the two models' figures in the order A, B
+  const none = n => n ? n : "none";
+  const row = (x, kind) => {
+    const more = x.gap > 0, name = x.hue !== null && x.hue !== undefined ? `<mark class="hl h${x.hue}">${esc(x.t.name)}</mark>` : esc(x.t.name);
+    const [va, vb] = side(x.a, x.b), ev = x.len ? `A: ${va} words · B: ${vb} words` : `A: ${none(va)} marked · B: ${none(vb)} marked`;
+    return `<li class="${kind === "rest" ? "off" : ""}"><span class="pdir ${more ? "up" : "down"}">${more ? "more" : "less"}</span><span class="gtn" data-tip="${esc(mn)} ${more ? "more" : "less"} often ${esc(x.t.does)} than ${esc(on)}">${name}</span>
+      <span class="gstrip" data-tip="${esc(mn)} ${f2(m.s[x.t.i])} · ${esc(on)} ${f2(o.s[x.t.i])}\nStrength against ${REF}: further right = more of the trait"><b class="them" style="left:${pos(o.s[x.t.i])}"></b><b style="left:${pos(m.s[x.t.i])}"></b></span>
+      <span class="gev num">${kind === "rest" ? "Not visible in this pair" : kind === "odd" ? `Here it went the other way. ${ev}` : ev}</span></li>`;
+  };
+  const head = `<h3>What sets <span class="me">${esc(mn)}</span> apart from <span class="them">${esc(on)}</span></h3>`;
+  if (!tells.any) return `<div class="gwhy" id="gwhy">${head}<p class="muted">Nothing we measure: the two do not clearly differ on any of the ${gTraits().length} traits. This round was a coin flip.</p></div>`;
+  return `<div class="gwhy" id="gwhy">${head}
+    <p class="muted small" style="max-width:86ch">Each row is a trait on which the two clearly differ across all prompts. ${tells.shown.length ? `<mark class="hl">Highlighter</mark> in the answers above marks where an AI annotator saw the trait.` : "None of them shows in this pair, which made it a hard one."}</p>
+    <ul class="gtells">${tells.shown.length ? `<li><span class="gsep">Visible in this pair: ${esc(mn)} has…</span></li>` : ""}${tells.shown.map(x => row(x, "shown")).join("")}
+      ${tells.odd.length ? `<li><span class="gsep">Misleading in this pair: usually ${esc(mn)} has…</span></li>` : ""}${tells.odd.map(x => row(x, "odd")).join("")}
+      ${tells.rest.length ? `<li><span class="gsep">${tells.shown.length ? "Also typical" : "Typical"}, but not in this pair: ${esc(mn)} has…</span></li>` : ""}${tells.rest.map(x => row(x, "rest")).join("")}</ul>
+    <p class="small"><a href="${link({ model: m.id, vs: o.id })}" style="color:var(--blue-ink)">Compare ${esc(mn)} and ${esc(on)} on all traits →</a></p></div>`;
+}
+const gameBody = () => G.phase === "setup" ? gSetup() : gPlay();
+const gameView = () => `<div class="game sec" id="game">${gameBody()}</div>`;
+function gameDraw(after) {
+  const el = $("#game"); if (!el) return;
+  const keep = [...el.querySelectorAll(".gtext")].map(x => x.scrollTop), k = G.round?.k;
+  el.innerHTML = gameBody();
+  if (BASE) for (const a of el.querySelectorAll('a[href^="#"]')) a.setAttribute("href", toUrl(a.getAttribute("href")));
+  if (k !== null && k === gameDraw.k) el.querySelectorAll(".gtext").forEach((x, j) => (x.scrollTop = keep[j] || 0));
+  gameDraw.k = G.round?.k ?? null; G.bump = false;
+  after?.(el);
+}
+function gameAct(act, b) {
+  const m = byId[G.model], r = G.round, save = () => { try { localStorage.setItem("ff-game-best", JSON.stringify(G.best)); } catch (e) {} };
+  // a new pair starts with the bar under the page's header; on a short screen where the answers' buttons would then be cut off, with the prompt there
+  const top = el => { el.querySelector(".gbar")?.scrollIntoView({ block: "start" }); const pair = el.querySelector(".gpair"); if (pair && pair.getBoundingClientRect().bottom > innerHeight) el.querySelector(".gprompt").scrollIntoView({ block: "start" }); };
+  const show = id => el => el.querySelector(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  if (act === "fam") { G.fam = b.dataset.id; G.model = null; return gameDraw(show(".gmodels")); }
+  if (act === "model") { G.model = b.dataset.id; return gameDraw(show("#gstart")); }
+  if (act === "ofam") {  // the other model's family; its newest model is taken until the visitor picks one
+    G.ofam = b.dataset.id || null; G.vs = gFamilies().find(f => f.id === G.ofam)?.models.find(x => x.id !== G.model)?.id || null;
+    return gameDraw(show("#gstart"));
+  }
+  if (act === "vs") { G.vs = b.dataset.id; return gameDraw(show("#gstart")); }
+  if (act === "quit") { G.phase = "setup"; return gameDraw(() => scrollTo(0, 0)); }
+  if (act === "retry") { G.failed = false; return gameDraw(); }
+  if (act === "start") { Object.assign(G, { phase: "play", streak: 0, bonus: 0, trail: [], record: false, copied: false, failed: false, prev: G.best[gKey()] || 0 }); G.round = gNewRound(); return gameDraw(top); }
+  if (act === "next" && G.phase === "reveal") { G.phase = "play"; G.round = G.next || gNewRound(); G.next = null; G.record = false; return gameDraw(top); }
+  if (act === "why" && r?.pick !== null && r) { G.why = !G.why; return gameDraw(el => { if (G.why) el.querySelector("#gwhy")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); }
+  if (act === "copy") {
+    const text = `I told ${m.name} from ${G.vs ? byId[G.vs].name : "other AI models"} ${G.streak} time${G.streak === 1 ? "" : "s"} in a row${G.bonus ? ` and beat its trait classifier ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}. Can you? ${BASE ? location.origin + BASE : "https://feedbackforensics.com/"}game/`;
+    return navigator.clipboard?.writeText(text).then(() => { G.copied = true; gameDraw(); }, () => {});
+  }
+  if (act === "pick" && G.phase === "play" && r && r.k !== null && r.pick === null) {
+    r.pick = +b.dataset.side;
+    const ok = r.order[r.pick] === G.model;
+    r.clf = gGuess(r);
+    G.trail.push({ opp: r.opp, ok, clf: r.clf ? r.clf.ok : null });
+    if (ok && r.clf && !r.clf.ok) G.bonus++;  // a bonus point for a pair the classifier got wrong
+    if (ok) {
+      G.streak++; G.bump = true; G.phase = "reveal";
+      if (G.streak > (G.best[gKey()] || 0)) { G.best[gKey()] = G.streak; save(); }
+      G.record = G.prev > 0 && G.streak > G.prev;
+      G.next = gNewRound(); gLoad([G.next.opp]);  // the next pair is fetched while this one is read
+    } else { G.phase = "over"; G.record = G.prev > 0 && G.streak > G.prev; }
+    return gameDraw(el => { el.querySelector("#gverdict")?.scrollIntoView({ block: "nearest" }); el.querySelector("#gnext")?.focus({ preventScroll: true }); });
+  }
+}
+document.addEventListener("keydown", e => {
+  if (!$("#game") || G.phase === "setup" || e.metaKey || e.ctrlKey || e.altKey || /^(input|textarea|select)$/.test(e.target.localName)) return;
+  const k = e.key.toLowerCase(), side = { a: 0, 1: 0, arrowleft: 0, b: 1, 2: 1, arrowright: 1 }[k];
+  if (G.phase === "play" && side !== undefined) { const b = $(`[data-g="pick"][data-side="${side}"]`); if (b) { e.preventDefault(); gameAct("pick", b); } }
+  else if (G.phase !== "play" && k === "w") gameAct("why");
+  else if (G.phase !== "play" && (k === "enter" || k === "n") && !e.target.closest("button,a")) { e.preventDefault(); gameAct(G.phase === "over" ? "start" : "next"); }
+});
+
 function pageMeta(page, r) {
   const site = "Feedback Forensics";
   if (page === "model") {
@@ -2162,6 +2517,7 @@ function pageMeta(page, r) {
     how: [`How model personality is measured | ${site}`, `The method behind Feedback Forensics: the same prompts for every model, and an AI annotator that compares each answer with ${REF}'s on personality traits.`],
     annotator: [`The AI annotator | ${site}`, `The settings and the prompt of the AI annotator that compares two model answers on personality traits.`],
     traits: [`Personality traits of AI models | ${site}`, `The traits of style, tone and character that Feedback Forensics measures in AI model answers, each with its definition.`],
+    game: [`Which model wrote this? A guessing game | ${site}`, `Pick an AI model, then tell its answers from those of other models. The other model gets more similar with every right answer.`],
     feedback: [`Human preference | ${site}`, `Which personality traits human feedback datasets encourage in AI models.`],
   })[page] || [`${site}: Style, tone & character of AI models`, `Feedback Forensics is a toolkit to measure non-capability personality traits of AI models (style, tone & character). Presented at NeurIPS 2026.`];
 }
@@ -2325,7 +2681,7 @@ function render() {
   if (r.model && !byId[r.model]) r.model = null;
   const page = r.model ? "model" : r.page === "models" ? "models" : r.page === "trait" ? ((r.set === "v1" ? V1.traits : T).some(x => x.id === r.trait) ? "trait" : "traits") : r.page || "home";
   const y = scrollY, xs = $("#xscroll"), xkeep = xs && render.xkey === page + "/" + r.trait ? xs.scrollLeft : null;
-  view.innerHTML = page === "model" ? modelView(r) : page === "time" ? timeView(r) : page === "trait" ? (r.set === "v1" ? traitViewV1(r) : traitView(r)) : page === "traits" ? (r.set === "v1" ? traitsViewV1() : traitsView(r)) : page === "how" ? howView() : page === "annotator" ? annotatorView() : page === "feedback" ? feedbackView() : page === "weirdness" ? weirdView(r) : page === "models" ? homeView() : landingView();
+  view.innerHTML = page === "model" ? modelView(r) : page === "time" ? timeView(r) : page === "trait" ? (r.set === "v1" ? traitViewV1(r) : traitView(r)) : page === "traits" ? (r.set === "v1" ? traitsViewV1() : traitsView(r)) : page === "how" ? howView() : page === "annotator" ? annotatorView() : page === "feedback" ? feedbackView() : page === "weirdness" ? weirdView(r) : page === "game" ? gameView() : page === "models" ? homeView() : landingView();
   watchScenes();
   const latest = M.at(-1);
   $("#nav").innerHTML = [["Home", "#", page === "home"], ["Models", "#page=models", page === "models" || page === "model" || page === "time" || page === "weirdness"], ["Human preference", "#page=feedback", page === "feedback"],
@@ -2404,6 +2760,7 @@ document.addEventListener("click", e => {
   if (el("#cogbtn")) { const pop = $("#cogpop"); pop.hidden = !pop.hidden; $("#cogbtn").setAttribute("aria-expanded", !pop.hidden); return; }
   if (!el("#cogpop") && !$("#cogpop").hidden) { $("#cogpop").hidden = true; $("#cogbtn").setAttribute("aria-expanded", "false"); }
   if (el("#cogpop")) return;
+  if ((b = el("[data-g]"))) return gameAct(b.dataset.g, b);
   // on touch screens there is no hover: a tap shows what hovering would
   if (touch.matches) {
     const t = tipTarget(e);

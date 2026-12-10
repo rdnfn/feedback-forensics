@@ -30,6 +30,7 @@ HERE = Path(__file__).parent  # the source: page.html, copy.json and the data fi
 ROOT = HERE.parent.parent
 ORIGIN = "http://site.local"  # only used inside the headless browser
 PAGES = ["models", "models/time", "models/weirdness", "how", "how/annotator", "how/traits"]  # besides the home page, models and traits
+HIDDEN = ["game"]  # pages no menu links to: built like the others, but kept out of the sitemap and of search engines
 # what the artifact host adds around page.html
 RESET = (":root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}"
          "body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}")
@@ -196,11 +197,11 @@ def main():
     copy = json.loads((HERE / "copy.json").read_text())
 
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("models", "how", "examples", "responses"):  # pages and files of models and traits that no longer exist must not stay
+    for name in ("models", "how", "examples", "responses", "game"):  # pages and files of models and traits that no longer exist must not stay
         shutil.rmtree(out / name, ignore_errors=True)
     for name in ("data.js", "data_v1.js"):
         shutil.copy2(HERE / name, out / name)
-    for name in ("examples", "responses"):
+    for name in ("examples", "responses", "game"):
         shutil.copytree(HERE / name, out / name, dirs_exist_ok=True)
     (out / ".nojekyll").write_text("")
 
@@ -223,7 +224,7 @@ def main():
 
         tab.goto(ORIGIN + base + "404.html")
         data = tab.evaluate("window.FF_EXPORT()")
-        paths = [""] + [p + "/" for p in PAGES] + [f"models/{m['id']}/" for m in data["models"]] + [f"how/traits/{t['id']}/" for t in data["traits"]]
+        paths = [""] + [p + "/" for p in PAGES + HIDDEN] + [f"models/{m['id']}/" for m in data["models"]] + [f"how/traits/{t['id']}/" for t in data["traits"]]
         for path in paths:
             tab.goto("about:blank")
             tab.goto(ORIGIN + base + path)
@@ -232,7 +233,8 @@ def main():
             title, description = tab.title(), tab.get_attribute('meta[name="description"]', "content")
             assert not errors, (path, errors)
             assert len(drawn["view"]) > 500 and description, path
-            extra = ""
+            hidden = path.rstrip("/") in HIDDEN
+            extra = '<meta name="robots" content="noindex">\n' if hidden else ""
             if not path:  # the home page describes the data for dataset search
                 extra = '<script type="application/ld+json">' + json.dumps({
                     "@context": "https://schema.org", "@type": "Dataset", "name": "Feedback Forensics: personality traits of AI models",
@@ -251,7 +253,8 @@ def main():
                 plain.append(path)
             file.write_text(page(title=title, description=description, url=origin + base + path if origin else None, drawn=drawn, extra=extra,
                                  image=(origin + base + path + "og.png", card["alt"]) if origin else None))
-            written.append((path, title))
+            if not hidden:
+                written.append((path, title))
         browser.close()
     js, n = re.subn(r"// BUILD ONLY.*?// END BUILD ONLY\n", "", (out / "app.js").read_text(), flags=re.S)  # visitors need no build code
     assert n == 1, "page.html no longer marks its build-only code"
