@@ -896,9 +896,10 @@ footer a{color:var(--ink2)}
 .gpage .fair{display:none} .gpage .top{padding-top:8px;padding-bottom:7px;gap:6px 18px} .gpage .tagline{display:none}
 .gpage .logo{width:36px;height:27px} .gpage .wordmark{flex-direction:row;gap:5px;font-size:15px} .gpage{scroll-padding-top:70px}
 .gpage .brand::after{content:"Game";font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-ink);border:1.5px solid var(--brand);border-radius:5px;padding:0 6px;line-height:1.6}
-.gpage .menubtn{width:36px;height:36px} .gpage .nav a{padding-block:4px}
-@media (max-width:350px){.gpage .logo{display:none}}
-@media (max-width:820px){.gpage .settings{display:none} .gpage .menubtn{margin-left:auto} .gpage .nav{gap:0} .gpage .nav a{padding-inline:9px}}
+.gpage .menubtn,.gpage .settings{display:none} .gpage .nav{display:flex;margin-left:auto;flex:none;width:auto;order:0}
+.gpage .nav a.navback{display:inline-flex;align-items:center;gap:3px;padding:4px 10px 4px 6px;font-size:14px;color:var(--ink2);white-space:nowrap}
+@media (max-width:350px){.gpage .logo,.gpage .brand::after{display:none}}
+@media (max-width:720px){.gpage .top{column-gap:8px} .gpage .nav a.navback{padding-right:2px}}
 .gquit:hover{color:var(--ink)}
 .gprompt{font-size:15.5px;padding:10px 14px 12px;border-radius:10px;max-height:15.2em;overflow-y:auto}
 @media (max-height:900px){.gprompt{max-height:9.4em}}
@@ -960,18 +961,13 @@ footer a{color:var(--ink2)}
   .gpip.now::before,.gpip.now::after{animation:gpulse 1.6s ease-in-out infinite}
   .gpanes.deal .gans{animation:gdeal .34s ease-out both} .gpanes.deal .gans+.gans{animation-delay:.07s}
 }
-/* where to press next: the start button and "Next pair" send out a ring and a glint, the two "This is ..." buttons light up in turn */
+/* where to press next: the start button, "Next pair" and the two "This is ..." buttons send out a ring (inwards on the answers, which their cards would clip), both answers at the same moment */
 @media (prefers-reduced-motion:no-preference){
-  .gstart,.gacts .gbtn.primary{position:relative;overflow:hidden;animation:gcall 2s ease-out infinite}
-  .gstart::after,.gacts .gbtn.primary::after,.gchoose::after{content:"";position:absolute;inset:0;pointer-events:none;transform:translateX(-100%);animation:gshine 2.6s ease-in-out infinite;
-    background:linear-gradient(105deg,transparent 35%,rgb(255 255 255/.38) 50%,transparent 65%)}
-  .gchoose{position:relative;overflow:hidden;animation:gnudge 2.6s ease-in-out infinite} .gchoose::after{background:linear-gradient(105deg,transparent 35%,color-mix(in srgb,var(--blue-line) 22%,transparent) 50%,transparent 65%)}
-  .gans+.gans .gchoose,.gans+.gans .gchoose::after{animation-delay:1.3s}
+  .gstart,.gacts .gbtn.primary{animation:gcall 2s ease-out infinite} .gchoose{animation:gcallin 2s ease-out infinite}
   .gchoose:hover,.gchoose:focus-visible,.gchoose:active{animation:none}
 }
+@keyframes gcallin{0%{box-shadow:inset 0 0 0 0 color-mix(in srgb,var(--blue-line) 65%,transparent)}70%,100%{box-shadow:inset 0 0 0 12px transparent}}
 @keyframes gcall{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--blue-line) 60%,transparent)}70%,100%{box-shadow:0 0 0 14px transparent}}
-@keyframes gshine{0%,50%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
-@keyframes gnudge{0%,60%,100%{background:var(--soft);color:var(--ink)}30%{background:var(--blue-bg);color:var(--blue-ink)}}
 @keyframes gin{from{opacity:0;transform:translateY(8px) scale(.985)}}
 @keyframes gname{from{opacity:0;transform:translateX(-8px)}}
 @keyframes gbump{40%{transform:scale(1.32);color:var(--green-ink)}}
@@ -2565,7 +2561,7 @@ function gSetup() {
   G.step = step;
   return `<div class="gset" data-step="${step}"><div class="gwiz">${step > 1 ? `<button class="gback" data-g="back" aria-label="Back">‹</button>` : `<span class="gback"></span>`}<span class="gwizat">Step ${step} of 3</span><span class="gwizdots">${[1, 2, 3].map(j => `<i${j <= step ? ` class="on"` : ""}></i>`).join("")}</span></div>
     <div class="hero ghero"><h1>Can you tell <span class="facet"><span>your model</span></span> from the rest?</h1>
-      <p class="hsub">One prompt, two answers: one from the model you pick, one from an opponent model. Say which is yours.</p>
+      <p class="hsub">One prompt, two answers: one from the model you pick, one from an opponent model. Identify yours correctly, or start again.</p>
       <button class="ghowbtn" data-g="how" aria-expanded="${!!G.how}" aria-controls="ghow"><i>i</i>How the game works<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="gsetup${m ? "" : " one"}"><div class="gpick">
       <section class="gsec${step === 1 ? " on" : ""}"><h2><span class="gstep">1</span>Pick a family <small>newest first</small></h2>
@@ -2908,7 +2904,8 @@ function render() {
   watchScenes();
   if (page === "game") requestAnimationFrame(gameFrame);
   const latest = M.at(-1);
-  $("#nav").innerHTML = [["Home", "#", page === "home"], ["Models", "#page=models", page === "models" || page === "model" || page === "time" || page === "weirdness"], ["Human preference", "#page=feedback", page === "feedback"],
+  if (page === "game") $("#nav").innerHTML = `<a href="#" class="navback"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Main site</a>`;  // the game stands apart: no menu, only the way back
+  else $("#nav").innerHTML = [["Home", "#", page === "home"], ["Models", "#page=models", page === "models" || page === "model" || page === "time" || page === "weirdness"], ["Human preference", "#page=feedback", page === "feedback"],
     ["How it works", link({ page: "how" }), page === "how" || page === "annotator" || page === "traits" || page === "trait"]]
     .map(([l, h, on]) => `<a href="${h}"${on ? ' class="on"' : ""}>${esc(l)}</a>`).join("")
     + `<a href="#page=game" class="navgame${page === "game" ? " on" : ""}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>Game</a>`;  // the game is not a section like the others: a button of its own
