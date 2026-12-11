@@ -904,11 +904,14 @@ footer a{color:var(--ink2)}
 @media (max-width:350px){.gpage .logo,.gpage .brand::after{display:none}}
 @media (max-width:720px){.gpage .top{column-gap:4px} .gpage .nav a.navback{padding-inline:4px} .gpage .brand::after{display:none}}
 .gquit:hover{color:var(--ink)}
-.gprompt{font-size:calc(15.5px*var(--gz,1));padding:10px 14px 12px;border-radius:10px;max-height:15.2em;overflow-y:auto}
+.gprompt{font-size:calc(15.5px);padding:10px 14px 12px;border-radius:10px;max-height:15.2em;overflow-y:auto}
 @media (max-height:900px){.gprompt{max-height:9.4em}}
-/* text size of the prompt and the answers: larger on wide screens, and the visitor's choice in the settings on top (--gz) */
-html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="xl"]{--gz:1.3}
-@media (min-width:1100px){.game .gtext{font-size:calc(15.5px*var(--gz,1))}} @media (min-width:1500px){.game .gtext{font-size:calc(16.5px*var(--gz,1))}}
+/* text size: the answers are larger on wide screens; the visitor's choice in the settings (--gz) scales the whole game, the picker included */
+html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="xl"]{--gz:1.28}
+@media (max-width:720px),(max-height:700px){html[data-gsize="l"]{--gz:1.08} html[data-gsize="xl"]{--gz:1.16}}  /* less room: smaller steps */
+@media (max-width:380px),(max-height:600px){html[data-gsize="l"]{--gz:1.04} html[data-gsize="xl"]{--gz:1.08}}
+.gset>:not(.ghow,.ghowveil),.gstage>*{zoom:var(--gz,1)}
+@media (min-width:1100px){.game .gtext{font-size:calc(15.5px)}} @media (min-width:1500px){.game .gtext{font-size:calc(16.5px)}}
 .gcfg{display:none} .gpage .gcfg{display:block} .gpage .pop>.switch,.gpage .pop>p.small{display:none}
 .gsizes{display:flex;gap:6px;margin-top:8px} .gsizes button{flex:1;height:42px;border:1.5px solid var(--rule);background:var(--card);border-radius:9px;cursor:pointer;font-weight:600;color:var(--ink2);line-height:1}
 .gsizes button[aria-pressed="true"]{border-color:var(--blue-line);background:var(--blue-bg);color:var(--blue-ink)}
@@ -933,7 +936,7 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
 .gans header .muted{font-size:13px}
 .gname{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:16.5px;min-width:0} .gname .plogo{width:19px;height:19px} .gname .plogo.mono{font-size:18px}
 .gans header .chip{margin-left:auto;white-space:nowrap}
-.gtext{padding:12px 15px 16px;font-size:calc(14.5px*var(--gz,1));line-height:1.62;max-height:min(46vh,460px);overflow-y:auto;overscroll-behavior:contain;flex:1;-webkit-overflow-scrolling:touch}
+.gtext{padding:12px 15px 16px;font-size:calc(14.5px);line-height:1.62;max-height:min(46vh,460px);overflow-y:auto;overscroll-behavior:contain;flex:1;-webkit-overflow-scrolling:touch}
 .gchoose{border:0;border-top:2px solid var(--rule);background:var(--soft);padding:13px 12px;font-weight:600;font-size:15.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:auto;transition:background .15s,color .15s}
 .gans:has(.gchoose:focus-visible){border-color:var(--blue-line)} .gchoose:focus-visible,.gchoose:active{background:var(--blue-bg);color:var(--blue-ink)}
 @media (hover:hover){.gans:has(.gchoose:hover){border-color:var(--blue-line);transform:translateY(-2px);box-shadow:0 14px 26px -14px var(--shadow)} .gchoose:hover{background:var(--blue-bg);color:var(--blue-ink)}}
@@ -997,7 +1000,7 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
   .gplaying .ghelp:not(.flat){position:absolute;z-index:6;left:var(--gside,18px);right:var(--gside,18px);top:calc(var(--gbarh,80px) + 22px);max-height:60%;overflow-y:auto;box-shadow:0 16px 34px -12px var(--shadow)}
   .gplaying .gverdict{padding-block:10px}
 }
-@media (min-width:1100px) and (min-height:861px){.gplaying .gprompt{font-size:calc(17px*var(--gz,1));line-height:1.5;max-height:9.4em;padding:13px 18px 15px}}
+@media (min-width:1100px) and (min-height:861px){.gplaying .gprompt{font-size:calc(17px);line-height:1.5;max-height:9.4em;padding:13px 18px 15px}}
 /* choosing a model on a wider screen: one step per screen as on a phone; the lists scroll inside */
 @media (min-width:721px) and (min-height:540px){
   .gsetting,.gsetting body{overflow:hidden} .gsetting footer{display:none}
@@ -1045,7 +1048,7 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
   .ghelpbtn{padding:4px} .ghelpbtn span{display:none} .ghelpbtn i{width:26px;height:26px;font-size:16px}
   .gquit{width:34px;height:34px;padding:0;text-decoration:none;font-size:0;border:1.5px solid var(--rule);border-radius:50%;display:inline-flex;align-items:center;justify-content:center} .gquit::before{content:"✕";font-size:15px;color:var(--ink2)}
   .gramp{order:5;flex-basis:100%} .gends{display:none} .gtrack{gap:3px} .gtrack .gpip{height:7px;border-radius:4px;border-width:1px} .gtrack .gpip::before,.gtrack .gpip::after{display:none} .gtrack .gpip.now{background:var(--ink)}
-  .gprompt{font-size:calc(14.5px*var(--gz,1));padding:6px 10px 8px;max-height:5.9em;border-width:2px}
+  .gprompt{font-size:calc(14.5px);padding:6px 10px 8px;max-height:5.9em;border-width:2px}
   .gtabs{display:flex;border:2px solid var(--panel-line);border-radius:10px;overflow:hidden;background:var(--card)}
   .gtabs button{flex:1;min-width:0;border:0;background:none;padding:8px 6px;font-weight:500;font-size:14px;color:var(--ink2);display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;overflow:hidden}
   .gtabs button span{min-width:0;overflow:hidden;text-overflow:ellipsis} .gtabs .why{flex:none;padding:8px 16px}
@@ -1089,7 +1092,7 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
     <div class="settings">
       <button class="cog" id="cogbtn" aria-label="Settings" aria-expanded="false" aria-controls="cogpop"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.650 1.650 0 0 0 .330 1.820l.060.060a2 2 0 0 1 0 2.830 2 2 0 0 1-2.830 0l-.060-.060a1.650 1.650 0 0 0-1.820-.330 1.650 1.650 0 0 0-1 1.510V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.090A1.650 1.650 0 0 0 9 19.400a1.650 1.650 0 0 0-1.820.330l-.060.060a2 2 0 0 1-2.830 0 2 2 0 0 1 0-2.830l.060-.060a1.650 1.650 0 0 0 .330-1.820 1.650 1.650 0 0 0-1.510-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.090A1.650 1.650 0 0 0 4.600 9a1.650 1.650 0 0 0-.330-1.820l-.060-.060a2 2 0 0 1 0-2.830 2 2 0 0 1 2.830 0l.060.060a1.650 1.650 0 0 0 1.820.330H9a1.650 1.650 0 0 0 1-1.510V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.090a1.650 1.650 0 0 0 1 1.510 1.650 1.650 0 0 0 1.820-.330l.060-.060a2 2 0 0 1 2.830 0 2 2 0 0 1 0 2.830l-.060.060a1.650 1.650 0 0 0-.330 1.820V9a1.650 1.650 0 0 0 1.510 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.090a1.650 1.650 0 0 0-1.510 1z"/></svg></button>
       <div class="pop" id="cogpop" hidden><p class="label">Settings</p>
-        <div class="gcfg"><span>Text size of the prompt and the answers</span><div class="gsizes" role="group" aria-label="Text size"><button data-gsize="s" aria-label="Small" style="font-size:12px">A</button><button data-gsize="m" aria-label="Medium" style="font-size:15px">A</button><button data-gsize="l" aria-label="Large" style="font-size:18px">A</button><button data-gsize="xl" aria-label="Extra large" style="font-size:22px">A</button></div></div>
+        <div class="gcfg"><span>Text size of the game</span><div class="gsizes" role="group" aria-label="Text size"><button data-gsize="s" aria-label="Small" style="font-size:12px">A</button><button data-gsize="m" aria-label="Medium" style="font-size:15px">A</button><button data-gsize="l" aria-label="Large" style="font-size:18px">A</button><button data-gsize="xl" aria-label="Extra large" style="font-size:22px">A</button></div></div>
         <label class="switch">
       <input type="checkbox" id="hideLow" checked><i></i><span id="hideLowLabel">Hide low-agreement traits</span>
     </label>
@@ -2414,12 +2417,12 @@ document.addEventListener("click", e => {
 // The visitor may instead name the other model: then only the prompts get harder (see gDeal).
 const G = { phase: "setup", pane: 0, help: false, fam: null, model: null, ofam: null, vs: null, streak: 0, trail: [], seen: new Set(), round: null, next: null, why: true, best: {} };  // why: after a choice, the traits that told the two apart are shown until the visitor hides them
 try { G.best = JSON.parse(localStorage.getItem("ff-game-best")) || {}; } catch (e) {}
-// text size of the prompt and the answers, set in the game's settings and kept in the browser
+// text size of the game, set in the game's settings and kept in the browser
 function gSize(v, keep) {
   v = ["s", "m", "l", "xl"].includes(v) ? v : "m";
   document.documentElement.dataset.gsize = v;
   document.querySelectorAll("[data-gsize]").forEach(b => b.localName === "button" && b.setAttribute("aria-pressed", b.dataset.gsize === v));
-  if (keep) try { localStorage.setItem("ff-game-size", v); } catch (e) {}
+  if (keep) { try { localStorage.setItem("ff-game-size", v); } catch (e) {} if ($("#game")) gameFrame(); }
 }
 { let v; try { v = localStorage.getItem("ff-game-size"); } catch (e) {} gSize(v); }
 const GRAMP = 16;  // right answers until the other model is drawn from the most similar ones
@@ -2688,7 +2691,7 @@ const gameView = () => `<div class="game sec" id="game">${gameBody()}</div>`;
 function gameFrame() {
   const root = document.documentElement, on = !!$("#game");
   root.classList.toggle("gpage", on); root.classList.toggle("gplaying", on && G.phase !== "setup"); root.classList.toggle("gsetting", on && G.phase === "setup");
-  if (on) { const r = $(".top").getBoundingClientRect(); root.style.setProperty("--gtop", Math.round(r.bottom) + "px"); root.style.setProperty("--gside", Math.max(12, Math.round(r.left)) + "px"); root.style.setProperty("--gbarh", ($(".gbar")?.offsetHeight || 80) + "px"); }
+  if (on) { const r = $(".top").getBoundingClientRect(); root.style.setProperty("--gtop", Math.round(r.bottom) + "px"); root.style.setProperty("--gside", Math.max(12, Math.round(r.left)) + "px"); root.style.setProperty("--gbarh", Math.round(($(".gbar")?.getBoundingClientRect().height || 80) / (parseFloat(getComputedStyle(root).getPropertyValue("--gz")) || 1)) + "px"); }
 }
 addEventListener("resize", () => { if ($("#game")) gameFrame(); });
 // the tab of the pane in view
