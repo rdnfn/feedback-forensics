@@ -2319,10 +2319,10 @@ function weirdCards(rows, traits, among) {
   const names = xs => xs.map(x => `<b>${esc(x.t.name.toLowerCase())}</b>`).join(xs.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1");
   const sides = x => { const up = x.top.filter(y => y.net > 0), down = x.top.filter(y => y.net < 0); return [up.length ? "far more " + names(up) : "", down.length ? "far less " + names(down) : ""].filter(Boolean).join(", and "); };
   const of = among === "all" ? "all" : among;
-  const across = `${traits.length} <a href="${link({ page: "traits" })}">traits</a> we measure`;
+  const across = `${traits.length} <a href="${link({ page: "traits" })}">traits</a> we measure`, when = among === "all" ? "among all models" : "in " + among;
   return `<div class="wztop">
-      ${card(first, "Most weird of " + of, "weird", `Sits furthest from the middle of the pack across the ${across}.${first.top.length ? ` Most of all: ${sides(first)}.` : ""}`)}
-      ${card(last, "Least weird of " + of, "boring", `Sits closest to the middle of the pack across the ${across}: on a typical trait, about as many models show it more as show it less.`)}</div>`;
+      ${card(first, "Most “weird” of " + of, "weird", `Most unusual personality ${when}. Sits furthest from the middle of the pack across the ${across}.${first.top.length ? ` Most of all: ${sides(first)}.` : ""}`)}
+      ${card(last, "Least “weird” of " + of, "boring", `Least unusual personality ${when}. Sits closest to the middle of the pack across the ${across}: on a typical trait, about as many models show it more as show it less.`)}</div>`;
 }
 function weirdView(r) {
   const { all, of, years } = weirdYears();
