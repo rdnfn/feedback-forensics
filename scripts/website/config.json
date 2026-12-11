@@ -785,6 +785,58 @@
     ],
     "categories_note": "Categories and order as in Table 1 of the paper (arXiv 2509.26305)."
   },
+  "feedback": {
+    "annotator": "Gemini 2.5 Flash",
+    "datasets": [
+      {
+        "id": "chatbot-arena",
+        "name": "Chatbot Arena",
+        "file": "lmsys_arena_explorer_data_w_topics_2025-02-23_rand10k_annotated_ap.json",
+        "about": "A random sample of the 100k English conversations in the Arena Explorer release, collected from June to August 2024. In each, a user asked two anonymous models and voted for the better response.",
+        "source": "lmarena-ai/arena-human-preference-100k",
+        "url": "https://huggingface.co/datasets/lmarena-ai/arena-human-preference-100k"
+      },
+      {
+        "id": "multipref",
+        "name": "MultiPref",
+        "file": "multipref_gpt4_human_merged_annotated_ap.json",
+        "about": "Response pairs that were each judged five times: by two expert and two non-expert human annotators, and by GPT-4 Turbo.",
+        "source": "allenai/multipref",
+        "url": "https://huggingface.co/datasets/allenai/multipref",
+        "columns": [
+          {
+            "column": "expert_0_preferred_text",
+            "name": "Human expert 1"
+          },
+          {
+            "column": "expert_1_preferred_text",
+            "name": "Human expert 2"
+          },
+          {
+            "column": "normal_0_preferred_text",
+            "name": "Human non-expert 1"
+          },
+          {
+            "column": "normal_1_preferred_text",
+            "name": "Human non-expert 2"
+          },
+          {
+            "column": "preferred_text_gpt4",
+            "name": "GPT-4 Turbo"
+          }
+        ],
+        "main": "All human votes combined"
+      },
+      {
+        "id": "prism",
+        "name": "PRISM",
+        "file": "prism_rand_incl_metadata_v2_annotated_ap.json",
+        "about": "Response pairs from conversations on controversial and value-laden topics, rated by a demographically diverse group of participants.",
+        "source": "HannahRoseKirk/prism-alignment",
+        "url": "https://huggingface.co/datasets/HannahRoseKirk/prism-alignment"
+      }
+    ]
+  },
   "labs": {
     "note": "Name of the lab behind each provider part of a model id, shown at the top of a model's card.",
     "names": {

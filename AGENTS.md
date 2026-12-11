@@ -14,6 +14,8 @@ needed to build them is in `scripts/website/` of this repository, except the dat
 | `scripts/website/icon.svg` | The site's icon; the build draws `favicon.ico` and the home-screen icons from it | yes |
 | `scripts/website/build_data.py` | Writes the data files from the dataset's annotations | yes |
 | `scripts/website/build_agreement.py` | Writes the annotator agreement into `config.json` from the dataset's agreement check | yes |
+| `scripts/website/build_feedback.py` | Writes `data_feedback.js` (human preference pages) from the paper's annotated feedback datasets | yes |
+| `scripts/website/data_feedback.js` | Data file written by `build_feedback.py`; kept in git because its inputs are not part of the dataset below | yes |
 | `src/feedback_forensics/annotation/prompts/traits_v2.json` | The traits and their sources | yes |
 | `scripts/website/build_site.py` | Builds the static site from the files above | yes |
 | `scripts/website/data.js`, `data_v1.js`, `examples/`, `responses/` | Data files written by `build_data.py` | ignored |
@@ -42,6 +44,11 @@ Build and publish:
 
 The first three commands write the agreement figures into `config.json` and the data files; they are only needed
 again when the dataset or `config.json` changed. No script calls a language model.
+
+The human preference pages (`/human-pref/`) show the paper's analysis of feedback datasets. Their numbers are in
+`data_feedback.js`; to write it again from the annotated pairs files named under `feedback` in `config.json`:
+
+    python scripts/website/build_feedback.py data/paper
 
 How the build works:
 
