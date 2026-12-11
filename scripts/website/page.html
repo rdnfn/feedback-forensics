@@ -864,7 +864,7 @@ footer a{color:var(--ink2)}
 .gbtn.primary{background:var(--blue-line);border-color:var(--blue-line);color:#fff}
 .gbtn.on{background:var(--blue-bg);border-color:var(--blue-line);color:var(--blue-ink)}
 .gbtn kbd,.gchoose kbd{font:500 11.5px/1 var(--font);border:1.5px solid currentColor;border-radius:4px;padding:2px 5px;opacity:.55}
-.gstart{align-self:flex-start;margin-top:16px;font-size:18px;padding:12px 24px;border-radius:12px;white-space:normal;text-align:left;text-wrap:balance;max-width:100%}
+.gstart{align-self:flex-start;margin-top:16px;font-size:18px;padding:12px 24px;min-width:200px;justify-content:center;border-radius:12px;white-space:normal;text-align:left;text-wrap:balance;max-width:100%}
 .gbrief{display:flex;flex-direction:column;gap:10px;min-width:0} .gbrief .pcard{cursor:default} .gbrief .pcard:hover{transform:none;border-color:var(--panel-line);box-shadow:0 2px 4px var(--shadow),0 12px 26px -8px var(--shadow)}
 .gbrief .pgo{display:none}
 .gcues{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px} .gcues .small{flex-basis:100%} .gcues .pdir{font-size:12.5px;padding:1px 8px}
@@ -2519,14 +2519,14 @@ function gHow() {
   const C = window.FF_GAME_CLF, n = M.length, li = ([art, h, t], j) => `<li><div class="ghowart">${art}</div><div><h3><span>${j + 1}</span>${h}</h3><p>${t}</p></div></li>`;
   const steps = [
     [`<span class="ghachip">GPT</span><span class="ghachip on">Claude</span><span class="ghachip">Gemini</span>`, "Pick your model", "Choose a family, then a model. You get a cheat sheet of its habits: the traits where it is more extreme than most models."],
-    [card("A") + card("B", "me"), "One prompt, two answers", "One answer is from your model, the other from a different one. Read both and pick the one you think is yours."],
-    [pip(1) + `<s>›</s>` + pip(.5) + `<s>›</s>` + pip(.1), "It gets harder", "The other model starts out very different from yours. With every right answer it is drawn from models more like yours."],
+    [card("A") + card("B", "me"), "One prompt, two answers", "One answer is from your model, the other from an opponent model. Read both and pick the one you think is yours."],
+    [pip(1) + `<s>›</s>` + pip(.5) + `<s>›</s>` + pip(.1), "It gets harder", `The other models are ranked by how far they are from yours on its tell-tale traits. Each round the opponent is drawn at random around a point that moves from the far end to the near end over ${GRAMP} right answers.`],
     [pip(1, "done") + pip(.6, "done") + pip(.3, "done") + pip(.1, "lost"), "One miss ends the run", "Your score is the number you get right in a row. You earn a bonus point each time you are right and our trait classifier is wrong."]];
   const bar = (w, c) => `<i class="ghabar ${c}" style="--w:${w}"></i>`;
   const rival = [
     [card("A", "", true) + `<span class="ghavs">vs</span>` + card("B"), "It compares the two answers, trait by trait", `An AI annotator read each answer and judged, for each of ${C ? C.traits.length : "the"} traits, whether it shows the trait more or less than a reference answer to the same prompt. From the two judgements the classifier reconstructs which answer shows the trait more.`],
     [`<span class="ghabars">${bar(.9, "p") + bar(.35, "n") + bar(.6, "p") + bar(.75, "n") + bar(.2, "p")}</span>`, "It has learned every model’s habits", `From prompts that are not in the game, it learned for each of the ${n} models how much “my answer shows more of this trait” speaks for that model, or against it: one weight per model and trait.`],
-    [`<span class="ghaodds"><b>A</b><i style="--w:.78" class="on"></i><em>ahead</em><b>B</b><i style="--w:.22"></i><em></em></span>`, "It adds up the evidence", `Every trait on which the answers differ pushes towards A or B, as hard as its weight. It picks the side that comes out ahead. It knows only what you know: which model to find, and the other model only if you picked a specific one.`]];
+    [`<span class="ghaodds"><b>A</b><i style="--w:.78" class="on"></i><em>ahead</em><b>B</b><i style="--w:.22"></i><em></em></span>`, "It adds up the evidence", `Every trait on which the answers differ pushes towards A or B, as hard as its weight. It picks the side that comes out ahead. It knows only what you know: which model to find, and the opponent model only if you picked a specific one.`]];
   return `<div class="ghowveil" data-g="how"></div><div class="ghow" id="ghow" role="dialog" aria-label="How the game works"><div class="ghowhead"><b>How the game works</b><button class="more" data-g="how">Close</button></div>
     <ol>${steps.map(li).join("")}</ol>
     <p class="ghowfoot">After each guess, <mark class="hl hl1">highlighter</mark> in the answers shows what gave your model away.</p>
@@ -2545,7 +2545,7 @@ function gSetup() {
   G.step = step;
   return `<div class="gset" data-step="${step}"><div class="gwiz">${step > 1 ? `<button class="gback" data-g="back" aria-label="Back">‹</button>` : `<span class="gback"></span>`}<span class="gwizat">Step ${step} of 3</span><span class="gwizdots">${[1, 2, 3].map(j => `<i${j <= step ? ` class="on"` : ""}></i>`).join("")}</span></div>
     <div class="hero ghero"><h1>Can you tell <span class="facet"><span>your model</span></span> from the rest?</h1>
-      <p class="hsub">One prompt, two answers: one from the model you pick, one from another model. Say which is yours.</p>
+      <p class="hsub">One prompt, two answers: one from the model you pick, one from an opponent model. Say which is yours.</p>
       <button class="ghowbtn" data-g="how" aria-expanded="${!!G.how}" aria-controls="ghow"><i>i</i>How the game works<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="gsetup${m ? "" : " one"}"><div class="gpick">
       <section class="gsec${step === 1 ? " on" : ""}"><h2><span class="gstep">1</span>Pick a family <small>newest first</small></h2>
@@ -2553,10 +2553,10 @@ function gSetup() {
       ${fam ? `<section class="gsec${step === 2 ? " on" : ""}"><h2 id="gstep2"><span class="gstep">2</span>Pick a ${esc(fam.name)} model <small>newest first</small></h2>
       <div class="gmodels">${fam.models.map(x => model(x, "model", x === m, G.best[x.id])).join("")}</div></section>` : ""}
       ${m ? `<section class="gsec${step === 3 ? " on" : ""}"><div class="gcuesm"><p class="plabel" style="margin:0 0 6px">Playing as ${esc(m.name)}: what to look for</p><div class="ghelp flat">${gCueList(m)}</div></div>
-      <h2 id="gstep3"><span class="gstep">3</span>Pick the other model <small>optional</small></h2>
-      <div class="gfams"><button class="gopt" data-g="ofam" data-id="" aria-pressed="${!ofam}"><i class="gpip now" style="--d:.55;width:30px;flex:none"></i><span>Any model<small>closer every round</small></span></button>${fams.filter(f => f.models.some(x => x !== m)).map(f => tile(f, "ofam", f === ofam)).join("")}</div>
+      <h2 id="gstep3"><span class="gstep">3</span>Pick the opponent model <small>optional</small></h2>
+      <div class="gfams"><button class="gopt" data-g="ofam" data-id="" aria-pressed="${!ofam}"><i class="gpip now" style="--d:.55;width:30px;flex:none"></i><span>Random<small>Sampled each round, increasing difficulty</small></span></button>${fams.filter(f => f.models.some(x => x !== m)).map(f => tile(f, "ofam", f === ofam)).join("")}</div>
       ${ofam ? `<div class="gmodels">${ofam.models.filter(x => x !== m).map(x => model(x, "vs", x === vs, G.best[m.id + "|" + x.id])).join("")}</div>` : ""}</section>
-      <button class="gbtn primary gstart" data-g="start" id="gstart">${vs ? `Play ${esc(m.name)} against ${esc(vs.name)}` : `Play as ${esc(m.name)}`} →</button>` : ""}
+      <button class="gbtn primary gstart" data-g="start" id="gstart">Play</button>` : ""}
     </div>
     ${m ? `<aside class="gbrief"><p class="plabel" style="margin:0">What to look for</p>${m.card ? modelCard(m, true) : ""}
       <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div>${G.how ? gHow() : ""}</div>`;
@@ -2588,14 +2588,14 @@ function gPlay() {
         ${over ? `<button class="gbtn" data-g="copy">${G.copied ? "Copied" : "Copy result"}</button><button class="gbtn primary" data-g="start" id="gnext">Play again <kbd>↵</kbd></button>` : `<button class="gbtn primary" data-g="next" id="gnext">Next pair → <kbd>↵</kbd></button>`}</div></div>`;
   return `${G.how ? gHow() : ""}<div class="gstage${done ? " done" : ""}${over ? " over" : ""}">${gBar(m)}${G.help ? gHelp(m) : ""}
     <div class="box prompt pre gprompt" tabindex="0"><b class="lbl">Prompt</b>${esc(P.trim())}</div>
-    <div class="gask"><h2>Which answer is from ${esc(m.name)}?</h2><span class="muted small">Round ${G.trail.length + (done ? 0 : 1)} · ${G.vs ? `against <b>${esc(o.name)}</b>, which is ${gNear(r.q)}` : `the other model is <b>${gNear(r.q)}</b>`} ${esc(m.name)}</span></div>
+    <div class="gask"><h2>Which answer is from ${esc(m.name)}?</h2><span class="muted small">Round ${G.trail.length + (done ? 0 : 1)} · ${G.vs ? `against <b>${esc(o.name)}</b>, which is ${gNear(r.q)}` : `the opponent model is <b>${gNear(r.q)}</b>`} ${esc(m.name)}</span></div>
     ${tabs}<div class="gpanes${done ? "" : " deal"}${G.why ? "" : " nowhy"}" id="gpanes">${cells}${tells ? gWhy(m, o, r, tells, me, right, over) : ""}</div>${verdict}</div>`;
 }
 // the line on how the classifier did on this pair, and at the end of a run on all its pairs
 function gClf(r, right, over) {
   const c = r.clf; if (!c) return "";
   const played = G.trail.filter(x => x.clf !== null), won = played.filter(x => x.clf).length;
-  return `<p class="gclf">${BOTSVG}<span><span data-tip="A regression on an AI annotator's judgements of the two answers, trait by trait: it does not read the answers itself.\nFitted on prompts that are not in the game. It is right in ${pct(window.FF_GAME_CLF[G.vs ? "accuracy_known" : "accuracy"])} of all pairs${G.vs ? " when it knows both models" : ", without knowing the other model"}.\nPress to see how it works." data-g="how" data-at="ghowrival" role="button" tabindex="0">Our trait classifier</span> picked ${"AB"[c.side]}${c.top.length ? `, going by ${esc(c.top.join(" and ").toLowerCase())}` : ""}: ${c.ok ? (right ? "right as well." : "right this time.") : right ? "wrong. <b>+1 bonus</b> for beating it." : "wrong too."}${over ? ` Over your run it got ${won} of ${played.length} pairs${G.bonus ? `, and you beat it ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}.` : ""}</span></p>`;
+  return `<p class="gclf">${BOTSVG}<span><span data-tip="A regression on an AI annotator's judgements of the two answers, trait by trait: it does not read the answers itself.\nFitted on prompts that are not in the game. It is right in ${pct(window.FF_GAME_CLF[G.vs ? "accuracy_known" : "accuracy"])} of all pairs${G.vs ? " when it knows both models" : ", without knowing the opponent model"}.\nPress to see how it works." data-g="how" data-at="ghowrival" role="button" tabindex="0">Our trait classifier</span> picked ${"AB"[c.side]}${c.top.length ? `, going by ${esc(c.top.join(" and ").toLowerCase())}` : ""}: ${c.ok ? (right ? "right as well." : "right this time.") : right ? "wrong. <b>+1 bonus</b> for beating it." : "wrong too."}${over ? ` Over your run it got ${won} of ${played.length} pairs${G.bonus ? `, and you beat it ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}.` : ""}</span></p>`;
 }
 // the bar above a round: the model to find, the ramp (one pip per right answer; the two dots draw closer as the
 // models do) and the streak
@@ -2605,7 +2605,7 @@ function gBar(m) {
   const pips = Array.from({ length: GRAMP }, (x, j) => `<i class="gpip${lost && j === at ? " lost" : j < G.streak ? " done" : j === at ? " now" : ""}" style="--d:${(fixed ? 1 - fixed.q : 1 - gStep(j)).toFixed(2)}"${met(j) ? ` data-tip="${esc(met(j))}"` : ""}></i>`).join("");
   return `<div class="gbar"><div class="gwho">${logo(m)}<div><small>Find</small><b>${esc(m.name)}</b>${fixed ? `<em>against ${esc(fixed.o.name)}</em>` : ""}</div></div>
     <div class="gramp"><div class="gtrack" role="img" aria-label="Difficulty: step ${at + 1} of ${GRAMP}" style="--n:${GRAMP}">${pips}</div>
-      <div class="gends"><i>${fixed ? "Telling prompts" : "Very different"}</i><i><span class="k1">yours</span><span class="k2">the other</span></i><i>${fixed ? "Any prompt" : "Nearly identical"}</i></div></div>
+      <div class="gends"><i>${fixed ? "Telling prompts" : "Very different"}</i><i><span class="k1">yours</span><span class="k2">opponent</span></i><i>${fixed ? "Any prompt" : "Nearly identical"}</i></div></div>
     <div class="gscore"><b class="num${G.bump ? " bump" : ""}">${G.streak}</b><span><small>in a row</small><em class="num">best ${Math.max(G.best[gKey()] || 0, G.streak)}</em>${G.bonus ? `<em class="num gbonus" data-tip="Pairs you got right and our trait classifier got wrong">+${G.bonus} bonus</em>` : ""}</span></div>
     <div class="gbtns"><button class="ghelpbtn${G.help ? " on" : ""}" data-g="help" aria-expanded="${!!G.help}" aria-controls="ghelp"><i aria-hidden="true">?</i><span>What to look for</span></button>
       <button class="gquit" data-g="quit" aria-label="Change model"><span>Change model</span></button></div></div>`;
