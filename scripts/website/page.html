@@ -872,6 +872,17 @@ footer a{color:var(--ink2)}
 .ghowart{height:64px;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;gap:6px;flex:none} .ghowart s{text-decoration:none;color:var(--ink3);font-size:15px}
 .ghow li h3{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:8px;line-height:1.25} .ghow li h3 span{flex:none;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;display:inline-flex;align-items:center;justify-content:center}
 .ghow li p{font-size:13.5px;line-height:1.5;color:var(--ink2);margin:5px 0 0} .ghowfoot{font-size:13.5px;color:var(--ink2);text-align:center;margin:0} .ghowfoot b{color:var(--ink);font-weight:600}
+.gherobtns{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px} .gboardbtn{padding-left:11px} .ghowbtn svg,.glbbtn svg{flex:none} .glbbtn{display:inline-flex;align-items:center;gap:6px}
+@media (min-width:721px){.ghow.glb{width:min(600px,calc(100% - 32px))}} .glbsub{font-size:13.5px;color:var(--ink2);margin:0}
+.glbadd{background:var(--blue-bg);border:1.5px solid var(--blue-line);border-radius:11px;padding:11px 13px 12px;display:flex;flex-direction:column;gap:8px} .glbadd p{margin:0;font-size:14.5px} .glbadd>div{display:flex;gap:8px}
+.glbadd input{flex:1;min-width:0;font:inherit;font-size:16px;padding:8px 11px;border:1.5px solid var(--panel-line);border-radius:9px;background:var(--card);color:var(--ink)} .glbadd input:focus{outline:2px solid var(--blue-line);outline-offset:1px}
+.glbmsg{color:var(--red-ink);font-size:13.5px!important} .glbdone{margin:0;font-size:14.5px;background:var(--green-bg);border:1.5px solid var(--green-line);border-radius:10px;padding:8px 12px} .glbnote{margin:6px 0;color:var(--ink2);text-align:center}
+.glbfilter{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;color:var(--ink2)} .glbfilter select{font:inherit;font-size:15px;padding:5px 8px;border:1.5px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink);max-width:100%;min-width:0}
+.ghow ol.glblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px} .ghow .glblist li{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1.2fr) auto;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--rule);border-radius:9px;padding:7px 12px;font-size:15px}
+.glblist li.me{border-color:var(--blue-line);background:var(--blue-bg)} .glblist i{font-style:normal;color:var(--ink3);font-weight:600} .glblist b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.glblist span{display:flex;align-items:center;gap:6px;color:var(--ink2);font-size:14px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .glblist span svg,.glblist span img{flex:none;width:16px;height:16px}
+.glblist em{font-style:normal;font-weight:700;font-size:17px;text-align:right} .glblist em small{font-weight:500;font-size:12px;color:var(--ink3);margin-left:4px}
+.glblist li:nth-child(-n+3) i{color:var(--brand-ink)}
 .ghowtoggle{align-self:center;display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--rule);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:500;font-size:14px;color:var(--ink2);cursor:pointer}
 .ghowtoggle[aria-expanded="true"] svg{transform:rotate(180deg)} @media (hover:hover){.ghowtoggle:hover{border-color:var(--ink);color:var(--ink)}}
 .ghowdetail{display:flex;flex-direction:column;gap:inherit}
@@ -1083,7 +1094,7 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
   .gset .gsec{display:none} .gset .gsec.on{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:4px}
   .gset .gsec h2{margin:0} .gset .gsec>*{flex:none} .gset .gfams{grid-template-columns:1fr 1fr} .gset .gmodels{display:grid;grid-template-columns:1fr} .gset .gopt{padding:11px 13px}
   .gset .gsetup,.gset .gpick{align-items:stretch} .gset .gcuesm .gcuelist{gap:5px} .gset .gcuesm .gcuelist li{font-size:13px;padding:2px 7px 2px 3px;gap:5px} .gset .gcuesm .gcuelist small,.gset .gcuesm .ghelp>p{display:none}
-  .gset .ghowbtn{margin-top:8px;font-size:14px} .ghowveil{display:none}
+  .gset .ghowbtn{margin-top:8px;font-size:13.5px;padding:5px 10px 5px 6px;gap:6px;white-space:nowrap} .gset .ghowbtn[data-g="how"]>svg{display:none} .gset .gboardbtn{padding-left:9px} .ghowveil{display:none}
   .ghow{inset:var(--gtop,52px) 0 0 0;width:auto;height:auto;max-height:none;margin:0;border:0;border-radius:0;background:var(--bg);box-shadow:none;padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px));animation:none}
   .ghowhead{font-size:19px;top:-12px;margin:-12px -14px -4px;padding:10px 14px 8px;border-radius:0} .ghow ol,.ghow ol.three{grid-template-columns:1fr;gap:9px}
   .ghow li,.ghow ol.three li{flex-direction:row;align-items:center;gap:12px;padding:9px 11px} .ghowart,.ghow ol.three .ghowart{width:108px;height:62px;gap:4px} .ghowart .gpip{width:22px!important} .ghowart s{display:none} .ghachip{padding:1px 4px;font-size:10px}
@@ -1114,7 +1125,7 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
   .gverdict .gclf{display:none} .gkey{display:flex;flex-wrap:wrap;gap:5px 8px;font-size:13px!important;font-weight:500} .gkey mark.hl{margin:0} .gkey span{border:1.5px solid var(--rule);border-radius:5px;padding:0 5px}
   .gstage:not(.over) .gverdict p:not(.gkey){display:none}
   @media (max-height:700px){.gstage.over .gverdict .gkey{display:none}} @media (max-height:600px){.gverdict .gkey,.gstage.over .gprompt{display:none}}  /* on a short phone the traits stay in the Why tab, so the answer keeps some room */
-  .gacts [data-g="why"]{display:none} .gbtn{padding:10px 14px}
+  .gacts [data-g="why"]{display:none} .gbtn{padding:10px 14px} .glbbtn~.gcopy{display:none}
   .ghelp:not(.flat){position:absolute;z-index:6;left:12px;right:12px;top:calc(100% + 0px);box-shadow:0 14px 30px -10px var(--shadow)}
   .gplaying .ghelp:not(.flat){position:fixed;top:calc(var(--gtop,52px) + 64px);max-height:calc(100% - var(--gtop,52px) - 80px);overflow-y:auto}
   .gcuelist li{font-size:14.5px}
@@ -2604,6 +2615,7 @@ function gSize(v, keep) {
   if (keep) { try { localStorage.setItem("ff-game-size", v); } catch (e) {} if ($("#game")) gameFrame(); }
 }
 { let v; try { v = localStorage.getItem("ff-game-size"); } catch (e) {} gSize(v); }
+try { G.lbname = localStorage.getItem("ff-game-name") || ""; } catch (e) {}
 const GRAMP = 16;  // right answers until the other model is drawn from the most similar ones
 // how far along the ramp a streak is, 0 to 1: slow at first, so that the early rounds stay clearly apart
 const gStep = streak => Math.min(1, streak / (GRAMP - 1)) ** 1.6;
@@ -2612,6 +2624,74 @@ const gRecent = l => [...l].sort((a, b) => (b.released || "").localeCompare(a.re
 // the picker lists whole families (Claude, GPT, …), the one with the newest model first, and their models newest first
 const gFamilies = () => gFamilies.l ||= groups.map(g => ({ id: g.id, name: g.name, models: gRecent(g.models) })).sort((a, b) => (b.models[0].released || "").localeCompare(a.models[0].released || ""));
 // a run against one chosen model keeps its own best streak
+// ---- leaderboard -----------------------------------------------------------
+// The site has no server. A run is added by posting it to a Google Form, and the board is read back from the sheet
+// behind that form. Only runs against a random opponent count, and nothing is checked on the way in: what the
+// sheet holds is cleaned here before it is shown. Without both addresses the game shows no leaderboard.
+const LB = Object.assign({ form: "https://docs.google.com/forms/d/e/1FAIpQLSfcNBOlcVrVvGD92JF1N4uPgXdC2GCgpxS1g9yMd6EaYzY-Ww/formResponse",
+  fields: { name: "entry.1307923208", model: "entry.2139292151", streak: "entry.389226794", bonus: "entry.587390646" },
+  sheet: "https://docs.google.com/spreadsheets/d/1zkJ_HrSTo77DPb0tYTuw1rWEcuECIl1wKavREZHJD8U/gviz/tq?tqx=out:csv&gid=950757611" }, window.FF_LB);
+const lbOn = () => !!(LB.form && LB.sheet);
+const LBBAD = /fuck|shit|cunt|nigg|fagg|bitch|hitler|nazi|penis|vagina|porn|rape|whore|slut/i;
+const lbName = v => String(v == null ? "" : v).replace(/[^\p{L}\p{N} _.-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16);
+function lbCsv(text) {  // a CSV file as rows of cells
+  const rows = [[""]]; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], row = rows[rows.length - 1];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { row[row.length - 1] += '"'; i++; } else q = false; } else row[row.length - 1] += c; }
+    else if (c === '"') q = true; else if (c === ",") row.push(""); else if (c === "\n") rows.push([""]); else if (c !== "\r") row[row.length - 1] += c;
+  }
+  return rows.filter(r => r.some(x => x));
+}
+// the sheet's rows as entries worth showing: a known model, a streak a run can reach, a clean name; one entry per name and model
+function lbRows(text) {
+  const [head, ...rows] = lbCsv(text); if (!head) return [];
+  const col = re => head.findIndex(h => re.test(h)), at = { name: col(/name/i), model: col(/model/i), streak: col(/streak/i), bonus: col(/bonus/i) }, best = new Map();
+  rows.forEach((r, order) => {
+    const name = lbName(r[at.name]), m = byId[(r[at.model] || "").trim()], streak = +r[at.streak], bonus = Math.max(0, Math.floor(+r[at.bonus]) || 0);
+    if (!name || LBBAD.test(name) || !m || !Number.isInteger(streak) || streak < 1 || streak > 153 || bonus > streak) return;
+    const key = name.toLowerCase() + "|" + m.id, was = best.get(key);
+    if (!was || streak > was.streak || streak === was.streak && bonus > was.bonus) best.set(key, { name, model: m.id, streak, bonus, order });
+  });
+  return [...best.values()].sort((a, b) => b.streak - a.streak || b.bonus - a.bonus || a.order - b.order);
+}
+function lbLoad() {
+  if (!lbOn()) return;
+  G.lbfail = false;
+  fetch(LB.sheet + (LB.sheet.includes("?") ? "&" : "?") + "t=" + Date.now()).then(r => { if (!r.ok) throw 0; return r.text(); })
+    .then(t => { G.lb = lbRows(t); gameDraw(); }, () => { G.lbfail = true; gameDraw(); });
+}
+// the finished run can be added once, under a name
+const lbCan = () => lbOn() && G.phase === "over" && !G.vs && G.streak >= 1 && !G.sent;
+function lbSend() {
+  const name = lbName($("#glbname")?.value);
+  if (!lbCan()) return;
+  if (!name || LBBAD.test(name)) { G.lbmsg = name ? "Please pick another name." : "Enter a name: letters and digits, up to 16."; return gameDraw(el => el.querySelector("#glbname")?.focus()); }
+  const run = { name, model: G.model, streak: G.streak, bonus: G.bonus || 0 }, body = new URLSearchParams();
+  for (const k in LB.fields) body.set(LB.fields[k], run[k]);
+  G.sent = true; G.lbmsg = ""; G.lbname = name; G.lbmine = run; G.lbmodel = "";
+  try { localStorage.setItem("ff-game-name", name); } catch (e) {}
+  // the form's reply cannot be read from another site, so the run is shown at once and the sheet is read again a little later
+  fetch(LB.form, { method: "POST", mode: "no-cors", body }).then(() => setTimeout(lbLoad, 4000), () => { G.sent = false; G.lbmine = null; G.lbmsg = "That did not go through. Check your connection and try again."; gameDraw(); });
+  gameDraw();
+}
+function gBoard() {
+  let rows = G.lb ? [...G.lb] : null; const mine = G.lbmine;
+  if (rows && mine && !rows.some(r => r.model === mine.model && r.name.toLowerCase() === mine.name.toLowerCase() && r.streak >= mine.streak))
+    rows = [...rows.filter(r => !(r.model === mine.model && r.name.toLowerCase() === mine.name.toLowerCase())), { ...mine, order: 1e9 }].sort((a, b) => b.streak - a.streak || b.bonus - a.bonus || a.order - b.order);
+  const models = rows ? [...new Set(rows.map(r => r.model))].sort((a, b) => M.indexOf(byId[a]) - M.indexOf(byId[b])) : [];
+  if (G.lbmodel && !models.includes(G.lbmodel)) G.lbmodel = "";
+  const shown = rows ? rows.filter(r => !G.lbmodel || r.model === G.lbmodel).slice(0, 20) : [];
+  const me = (G.lbname || "").toLowerCase(), m = byId[G.model];
+  return `<div class="ghowveil" data-g="board"></div><div class="ghow glb" id="glb" role="dialog" aria-label="Leaderboard"><div class="ghowhead"><b>Leaderboard</b><button class="more" data-g="board">Close</button></div>
+    <p class="glbsub">Longest runs against a random opponent. Names and scores are as players entered them.</p>
+    ${lbCan() ? `<div class="glbadd"><p><b>${G.streak} in a row</b> with ${esc(m.name)}${G.bonus ? `, ${G.bonus} bonus` : ""}. Add it under a name:</p>
+      <div><input id="glbname" type="text" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Your name" aria-label="Your name" value="${esc(G.lbname || "")}"><button class="gbtn primary" data-g="lbadd">Add</button></div>
+      ${G.lbmsg ? `<p class="glbmsg" role="alert">${esc(G.lbmsg)}</p>` : ""}</div>` : G.sent && mine ? `<p class="glbdone">Added: <b>${esc(mine.name)}</b>, ${mine.streak} in a row with ${esc(byId[mine.model].name)}.</p>` : ""}
+    ${!rows ? `<p class="glbnote">${G.lbfail ? `The leaderboard could not be loaded. <button class="more" data-g="lbretry">Try again</button>` : "Loading…"}</p>` : `
+    <label class="glbfilter">Model <select id="glbmodel"><option value="">All models</option>${models.map(id => `<option value="${esc(id)}"${id === G.lbmodel ? " selected" : ""}>${esc(byId[id].name)}</option>`).join("")}</select></label>
+    ${shown.length ? `<ol class="glblist">${shown.map((r, j) => `<li${me && r.name.toLowerCase() === me ? ' class="me"' : ""}><i class="num">${j + 1}</i><b>${esc(r.name)}</b><span>${logo(byId[r.model])}${esc(byId[r.model].name)}</span><em class="num">${r.streak}${r.bonus ? `<small data-tip="Pairs the trait classifier got wrong">+${r.bonus}</small>` : ""}</em></li>`).join("")}</ol>` : `<p class="glbnote">No runs yet. Be the first.</p>`}`}</div>`;
+}
 // A link can carry a setting (/game/?find=model&vs=opponent). It opens the picker on that setting, ready to play, and the
 // visitor can still choose another. The address follows what is picked, so it can be shared as it stands.
 function gFromLink(r) {
@@ -2627,6 +2707,7 @@ function gSync() {
   try { history.replaceState(null, "", BASE ? toUrl(h) : h); } catch (e) {}
 }
 const gShareUrl = () => (BASE ? location.origin + BASE : "https://feedbackforensics.com/") + "game/" + (G.model ? "?" + new URLSearchParams(G.vs ? { find: G.model, vs: G.vs } : { find: G.model }) : "");
+const CUPSVG = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4.500 2.500h7v3.500a3.500 3.500 0 0 1-7 0zM4.500 3.500H2.500v1a2 2 0 0 0 2 2M11.500 3.500h2v1a2 2 0 0 1-2 2M8 9.500v2.500M5.500 13.500h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const gKey = () => G.vs ? G.model + "|" + G.vs : G.model;
 // The other models, least similar first. The visitor does not know which model the other one is, so what counts is how
 // far it is from theirs on the traits they look for: the model's own extreme traits (gCues). Distance: over these
@@ -2779,7 +2860,7 @@ function gSetup() {
   return `<div class="gset" data-step="${step}"><div class="gwiz">${step > 1 ? `<button class="gback" data-g="back" aria-label="Back">‹</button>` : `<span class="gback"></span>`}<span class="gwizat">Step ${step} of 3</span><span class="gwizdots">${[1, 2, 3].map(j => `<i${j <= step ? ` class="on"` : ""}></i>`).join("")}</span></div>
     <div class="hero ghero"><h1>Can you tell <span class="facet"><span>your model</span></span> from the rest?</h1>
       <p class="hsub">One prompt, two answers: one from the model you pick, one from an opponent model. Identify yours correctly, or start again.</p>
-      <button class="ghowbtn" data-g="how" aria-expanded="${!!G.how}" aria-controls="ghow"><i>i</i>How the game works<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="gherobtns"><button class="ghowbtn" data-g="how" aria-expanded="${!!G.how}" aria-controls="ghow"><i>i</i>How the game works<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${lbOn() ? ` <button class="ghowbtn gboardbtn" data-g="board">${CUPSVG}Leaderboard</button>` : ""}</div></div>
     <div class="gsetup${m ? "" : " one"}"><div class="gpick">
       ${G.shared && m && step === 3 ? `<p class="gshared"><b>You were sent this setting:</b> find ${esc(m.name)} against ${vs ? esc(vs.name) : "a random opponent"}. Press Play, or <button class="more" data-g="other">choose another</button>.</p>` : ""}
       <section class="gsec${step === 1 ? " on" : ""}"><h2><span class="gstep">1</span>Pick a family <small>newest first</small></h2>
@@ -2793,7 +2874,7 @@ function gSetup() {
       <div class="gstartrow"><button class="gbtn primary gstart" data-g="start" id="gstart">Play</button><button class="ghowbtn gshare" data-g="share" data-tip="Copy a link that opens the game on this setting"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.500l1.200-1.200a3 3 0 0 1 4.300 4.300L11.300 8.800M9 11.500l-1.200 1.200a3 3 0 0 1-4.300-4.300L4.700 7.200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${G.linked ? "Copied" : "Copy link"}</button></div>` : ""}
     </div>
     ${m ? `<aside class="gbrief"><p class="plabel" style="margin:0">What to look for</p>${m.card ? modelCard(m, true) : ""}
-      <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div>${G.how ? gHow() : ""}</div>`;
+      <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div>${G.how ? gHow() : ""}${G.board ? gBoard() : ""}</div>`;
 }
 function gPlay() {
   const m = byId[G.model], r = G.round, o = byId[r.opp], done = r.pick !== null, over = G.phase === "over";
@@ -2819,8 +2900,8 @@ function gPlay() {
       <div><h3>${right ? `Correct: ${"AB"[me]} is ${esc(m.name)}` : `No: ${"AB"[me]} is ${esc(m.name)}`}</h3>${key}
         <p>${right ? "The other answer is from" : "You picked"} <b>${esc(o.name)}</b>, ${where}.${over ? ` Your run ends at <b>${G.streak} in a row</b>${G.streak ? `: ${gTitle(G.streak)}` : ""}.${G.record ? " That is your new best." : G.best[gKey()] > G.streak ? ` Your best ${G.vs ? "in this pairing" : "with " + esc(m.name)}: ${G.best[gKey()]}.` : ""}` : G.record ? ` <b>${G.streak} in a row</b>, your new best.` : ""}</p>${gClf(r, right, over)}</div>
       <div class="gacts"><button class="gbtn${G.why ? " on" : ""}" data-g="why" aria-expanded="${G.why}">${G.why ? "Hide what gave it away" : "What gave it away?"} <kbd>W</kbd></button>
-        ${over ? `<button class="gbtn" data-g="copy">${G.copied ? "Copied" : "Copy result"}</button><button class="gbtn primary" data-g="start" id="gnext">Play again <kbd>↵</kbd></button>` : `<button class="gbtn primary" data-g="next" id="gnext">Next pair → <kbd>↵</kbd></button>`}</div></div>`;
-  return `${G.how ? gHow() : ""}<div class="gstage${done ? " done" : ""}${over ? " over" : ""}">${gBar(m)}${G.help ? gHelp(m) : ""}
+        ${over && lbOn() && !G.vs ? `<button class="gbtn glbbtn${lbCan() ? " call" : ""}" data-g="board">${CUPSVG}${lbCan() ? "Add to leaderboard" : "Leaderboard"}</button>` : ""}${over ? `<button class="gbtn gcopy" data-g="copy">${G.copied ? "Copied" : "Copy result"}</button><button class="gbtn primary" data-g="start" id="gnext">Play again <kbd>↵</kbd></button>` : `<button class="gbtn primary" data-g="next" id="gnext">Next pair → <kbd>↵</kbd></button>`}</div></div>`;
+  return `${G.how ? gHow() : ""}${G.board ? gBoard() : ""}<div class="gstage${done ? " done" : ""}${over ? " over" : ""}">${gBar(m)}${G.help ? gHelp(m) : ""}
     <div class="box prompt pre gprompt" tabindex="0"><b class="lbl">Prompt</b>${esc(P.trim())}</div>
     <div class="gask"><h2>Which answer is from ${esc(m.name)}?</h2><span class="muted small">Round ${G.trail.length + (done ? 0 : 1)} · ${G.vs ? `against <b>${esc(o.name)}</b>, which is ${gNear(r.q)}` : `the opponent model is <b>${gNear(r.q)}</b>`} ${esc(m.name)}</span></div>
     ${tabs}<div class="gpanes${done ? "" : " deal"}${G.why ? "" : " nowhy"}" id="gpanes">${cells}${tells ? gWhy(m, o, r, tells, me, right, over) : ""}</div>${verdict}</div>`;
@@ -2906,13 +2987,16 @@ function gameAct(act, b) {
     return gameDraw(show("#gstart"));
   }
   if (act === "vs") { G.vs = b.dataset.id; gSync(); return gameDraw(show("#gstart")); }
+  if (act === "board") { G.board = !G.board; G.lbmsg = ""; if (G.board) lbLoad(); return gameDraw(el => { if (G.board && lbCan() && matchMedia("(hover:hover)").matches) el.querySelector("#glbname")?.focus(); }); }
+  if (act === "lbadd") return lbSend();
+  if (act === "lbretry") { lbLoad(); return gameDraw(); }
   if (act === "other") { G.shared = false; G.step = 1; return gameDraw(); }
   if (act === "share") return navigator.clipboard?.writeText(gShareUrl()).then(() => { G.linked = true; gameDraw(); }, () => {});
   if (act === "quit") { G.phase = "setup"; G.help = false; G.step = 3; return gameDraw(() => scrollTo(0, 0)); }
   if (act === "help") { G.help = !G.help; return gameDraw(); }
   if (act === "pane") { const x = $("#gpanes")?.children[+b.dataset.i]; return x?.scrollIntoView({ inline: "start", block: "nearest", behavior: "smooth" }); }
   if (act === "retry") { G.failed = false; return gameDraw(); }
-  if (act === "start") { Object.assign(G, { phase: "play", streak: 0, bonus: 0, trail: [], record: false, copied: false, failed: false, prev: G.best[gKey()] || 0 }); G.pane = 0; G.round = gNewRound(); return gameDraw(top); }
+  if (act === "start") { Object.assign(G, { phase: "play", streak: 0, bonus: 0, trail: [], record: false, copied: false, failed: false, sent: false, board: false, lbmsg: "", prev: G.best[gKey()] || 0 }); G.pane = 0; G.round = gNewRound(); return gameDraw(top); }
   if (act === "next" && G.phase === "reveal") { G.phase = "play"; G.pane = 0; G.round = G.next || gNewRound(); G.next = null; G.record = false; return gameDraw(top); }
   if (act === "why" && r && r.pick !== null) { G.why = !G.why; return gameDraw(el => { if (G.why) el.querySelector("#gwhy")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); }
   if (act === "copy") {
@@ -3269,6 +3353,7 @@ document.addEventListener("click", e => {
   if ((b = el("[data-go]"))) visit(b.dataset.go);
 });
 document.addEventListener("change", e => {
+  if (e.target.id === "glbmodel") { G.lbmodel = e.target.value; return gameDraw(); }
   if (e.target.dataset.range) { const v = e.target.value; return go({ [e.target.dataset.range]: v === e.target.dataset.def ? null : v, trait: null }); }
   if (e.target.id === "tmsplit") return go({ split: e.target.checked ? "1" : null, trait: null });
   if (e.target.id === "tmlines") { S.timeLines = e.target.checked; render.keep = true; return render(); }
@@ -3299,6 +3384,8 @@ function finderGo(input, id) {
 }
 document.addEventListener("focusin", e => { if (isFinder(e.target)) { finder.at = 0; finderList(e.target); } });
 document.addEventListener("focusout", e => { if (isFinder(e.target)) { const i = e.target; setTimeout(() => finderClose(i), 150); } });
+document.addEventListener("input", e => { if (e.target.id === "glbname") { G.lbname = e.target.value; G.lbmsg = ""; $(".glbmsg")?.remove(); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "glbname") { e.preventDefault(); lbSend(); } else if (e.key === "Escape" && G.board && $("#glb")) gameAct("board"); });
 document.addEventListener("input", e => { if (isFinder(e.target)) { finder.at = 0; finderList(e.target); } });
 document.addEventListener("mousedown", e => { const li = e.target.closest?.("[data-pick]"); if (li) { e.preventDefault(); finderGo(li.parentElement.previousElementSibling, li.dataset.pick); } });
 document.addEventListener("keydown", e => {

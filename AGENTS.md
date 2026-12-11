@@ -62,5 +62,8 @@ How the build works:
   when a link is shared; its font is fetched from Google Fonts, the only network access of the build).
 - `/game/` is a guessing game with a button of its own in the menu. It is built like the other pages, but marked
   `noindex` and left out of `sitemap.xml` (`HIDDEN` in `build_site.py`). Its answers come from `game/`, loaded one model at a time.
+- The game's leaderboard has no server: a run against a random opponent is posted to a Google Form, and the board is
+  read back from the sheet behind it (`LB` in `page.html` holds both addresses). Nothing is checked on the way in; the
+  page drops rows with an unknown model, an impossible streak or a bad name. Delete rows in the sheet to moderate.
 - It also writes `sitemap.xml`, `robots.txt`, `CNAME`, `404.html`, `llms.txt` and the data as files under `data/`.
 - Never edit files in `website/` by hand: the next build overwrites them. Change `page.html` or the build script.
