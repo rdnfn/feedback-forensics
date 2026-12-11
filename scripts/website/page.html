@@ -872,6 +872,9 @@ footer a{color:var(--ink2)}
 .ghowart{height:64px;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;gap:6px;flex:none} .ghowart s{text-decoration:none;color:var(--ink3);font-size:15px}
 .ghow li h3{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:8px;line-height:1.25} .ghow li h3 span{flex:none;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;display:inline-flex;align-items:center;justify-content:center}
 .ghow li p{font-size:13.5px;line-height:1.5;color:var(--ink2);margin:5px 0 0} .ghowfoot{font-size:13.5px;color:var(--ink2);text-align:center;margin:0} .ghowfoot b{color:var(--ink);font-weight:600}
+.ghowtoggle{align-self:center;display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--rule);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:500;font-size:14px;color:var(--ink2);cursor:pointer}
+.ghowtoggle[aria-expanded="true"] svg{transform:rotate(180deg)} @media (hover:hover){.ghowtoggle:hover{border-color:var(--ink);color:var(--ink)}}
+.ghowdetail{display:flex;flex-direction:column;gap:inherit}
 .ghowmore{background:var(--card);border:1.5px solid var(--rule);border-radius:11px;padding:12px 14px 13px} .ghowmore h3{font-size:14.5px;font-weight:600;margin-bottom:8px}
 .ghowmore dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 16px;margin:0;font-size:13.5px;line-height:1.5} .ghowmore dt{font-weight:600;color:var(--ink)} .ghowmore dd{margin:0;color:var(--ink2)}
 @media (max-width:720px){.ghowmore dl{grid-template-columns:1fr;gap:2px} .ghowmore dd{margin-bottom:7px;font-size:13px}}
@@ -2743,7 +2746,8 @@ function gHow() {
     [`<span class="ghaodds"><b>A</b><i style="--w:.78" class="on"></i><em>ahead</em><b>B</b><i style="--w:.22"></i><em></em></span>`, "It adds up the evidence", `Every trait on which the answers differ pushes towards A or B, as hard as its weight. It picks the side that comes out ahead. It knows only what you know: which model to find, and the opponent model only if you picked a specific one.`]];
   return `<div class="ghowveil" data-g="how"></div><div class="ghow" id="ghow" role="dialog" aria-label="How the game works"><div class="ghowhead"><b>How the game works</b><button class="more" data-g="how">Close</button></div>
     <ol>${steps.map(li).join("")}</ol>
-    <p class="ghowfoot">After each guess, <mark class="hl hl1">highlighter</mark> in the answers shows what gave your model away.</p>
+    <button class="ghowtoggle" data-g="howmore" aria-expanded="${!!G.howmore}" aria-controls="ghowdetail">${G.howmore ? "Hide further details" : "Further details"}<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    ${G.howmore ? `<div class="ghowdetail" id="ghowdetail"><p class="ghowfoot">After each guess, <mark class="hl hl1">highlighter</mark> in the answers shows what gave your model away.</p>
     <div class="ghowmore"><h3>In detail: how each round is drawn</h3><dl>
       <dt>Opponent, Random</dt><dd>The other models are ranked by how far they are from yours on its tell-tale traits. The opponent is drawn at random around a point in that ranking. The point starts at the least similar models and reaches the most similar after ${GRAMP} right answers, slowly at first. A model you have just met is unlikely to come back.</dd>
       <dt>Opponent, picked</dt><dd>Always the model you picked, so the models never get closer. The prompts still get harder.</dd>
@@ -2751,7 +2755,7 @@ function gHow() {
       <dt>A or B</dt><dd>Which answer is shown as A is a coin flip.</dd></dl></div>
     <div class="ghowrival" id="ghowrival"><h3>${BOTSVG}Your rival: our trait classifier</h3><p>It plays every pair alongside you. It does not read the answers itself: it works from an AI annotator’s judgement of each trait.</p></div>
     <ol class="three">${rival.map(li).join("")}</ol>
-    ${C ? `<p class="ghowfoot">It is right in <b>${pct(C.accuracy)}</b> of all the game’s pairs, and in ${pct(C.accuracy_known)} when it knows both models. Beat it for a bonus point.</p>` : ""}</div>`;
+    ${C ? `<p class="ghowfoot">It is right in <b>${pct(C.accuracy)}</b> of all the game’s pairs, and in ${pct(C.accuracy_known)} when it knows both models. Beat it for a bonus point.</p>` : ""}</div>` : ""}</div>`;
 }
 function gSetup() {
   const fams = gFamilies(), fam = fams.find(f => f.id === G.fam), m = fam?.models.find(x => x.id === G.model) || null;
@@ -2884,7 +2888,8 @@ function gameAct(act, b) {
   const show = id => el => { if (getComputedStyle(el.querySelector(".gset")).position !== "fixed") el.querySelector(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
   if (act === "fam") { G.fam = b.dataset.id; G.model = null; G.step = 2; gSync(); return gameDraw(show(".gmodels")); }
   if (act === "model") { G.model = b.dataset.id; G.step = 3; gSync(); return gameDraw(show("#gstart")); }
-  if (act === "how") { G.how = !G.how; const at = b.dataset.at; return gameDraw(el => { if (G.how) { const box = el.querySelector("#ghow"); box.scrollTop = at ? el.querySelector("#" + at).offsetTop - 12 : 0; } }); }
+  if (act === "howmore") { G.howmore = !G.howmore; const y = $("#ghow")?.scrollTop || 0; return gameDraw(el => { const box = el.querySelector("#ghow"); box.scrollTop = y; if (G.howmore) box.scrollTo({ top: Math.max(0, el.querySelector(".ghowtoggle").offsetTop - 64), behavior: "smooth" }); }); }  // the button moves up under the box's title, the details follow it
+  if (act === "how") { G.how = !G.how; const at = b.dataset.at; G.howmore = !!at; return gameDraw(el => { if (G.how) { const box = el.querySelector("#ghow"); box.scrollTop = at ? el.querySelector("#" + at).offsetTop - 12 : 0; } }); }
   if (act === "back") { G.step = Math.max(1, G.step - 1); return gameDraw(); }
   if (act === "ofam") {  // the other model's family; its newest model is taken until the visitor picks one
     G.ofam = b.dataset.id || null; G.vs = gFamilies().find(f => f.id === G.ofam)?.models.find(x => x.id !== G.model)?.id || null; gSync();
