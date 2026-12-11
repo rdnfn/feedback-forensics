@@ -817,6 +817,9 @@ footer a{color:var(--ink2)}
    white answers, blue explanation; your model is the first series colour, the other model the second */
 .game{gap:22px}
 .ghero{padding-bottom:0} .ghero .hsub{max-width:58ch} .gwiz,.gcuesm{display:none} .gsec{display:contents}
+.gstartrow{display:flex;align-items:center;gap:10px;margin-top:16px;flex:none} .gstartrow .gstart{margin:0} .gstartrow .gshare{margin:0;padding-left:11px;white-space:nowrap}
+.gshared{margin:0;flex:none;font-size:14.5px;line-height:1.45;padding:8px 12px;border:1.5px solid var(--blue-line);background:var(--blue-bg);border-radius:10px;color:var(--ink)} .gshared .more{font:inherit;font-weight:600;border:0;background:none;padding:0;margin:0;color:var(--blue-ink);text-decoration:underline;cursor:pointer}
+.gplaying body,.gsetting body{min-height:100vh;min-height:100dvh}  /* the page does not scroll here; the body still has to reach down the screen, or it would cut off the settings */
 .ghowbtn{display:inline-flex;align-items:center;gap:8px;margin-top:6px;border:1.5px solid var(--rule);background:var(--card);border-radius:999px;padding:6px 14px 6px 7px;font-weight:500;font-size:14.5px;color:var(--ink2);cursor:pointer;transition:border-color .15s,color .15s}
 .ghowbtn i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:Georgia,serif}
 .ghowbtn svg{transition:transform .2s} .ghowbtn[aria-expanded="true"]{border-color:var(--ink);color:var(--ink)} .ghowbtn[aria-expanded="true"] svg{transform:rotate(180deg)}
@@ -896,13 +899,19 @@ footer a{color:var(--ink2)}
 .gpage .fair{display:none} .gpage .top{padding-top:8px;padding-bottom:7px;gap:6px 18px} .gpage .tagline{display:none}
 .gpage .logo{width:36px;height:27px} .gpage .wordmark{flex-direction:row;gap:5px;font-size:15px} .gpage{scroll-padding-top:70px}
 .gpage .brand::after{content:"Game";font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-ink);border:1.5px solid var(--brand);border-radius:5px;padding:0 6px;line-height:1.6}
-.gpage .menubtn,.gpage .settings{display:none} .gpage .nav{display:flex;margin-left:auto;flex:none;width:auto;order:0}
+.gpage .menubtn{display:none} .gpage .settings{margin-left:0;order:1} .gpage .cog{width:34px;height:30px} .gpage .nav{display:flex;margin-left:auto;flex:none;width:auto;order:0}
 .gpage .nav a.navback{display:inline-flex;align-items:center;gap:3px;padding:4px 10px 4px 6px;font-size:14px;color:var(--ink2);white-space:nowrap}
 @media (max-width:350px){.gpage .logo,.gpage .brand::after{display:none}}
-@media (max-width:720px){.gpage .top{column-gap:8px} .gpage .nav a.navback{padding-right:2px}}
+@media (max-width:720px){.gpage .top{column-gap:4px} .gpage .nav a.navback{padding-inline:4px} .gpage .brand::after{display:none}}
 .gquit:hover{color:var(--ink)}
-.gprompt{font-size:15.5px;padding:10px 14px 12px;border-radius:10px;max-height:15.2em;overflow-y:auto}
+.gprompt{font-size:calc(15.5px*var(--gz,1));padding:10px 14px 12px;border-radius:10px;max-height:15.2em;overflow-y:auto}
 @media (max-height:900px){.gprompt{max-height:9.4em}}
+/* text size of the prompt and the answers: larger on wide screens, and the visitor's choice in the settings on top (--gz) */
+html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="xl"]{--gz:1.3}
+@media (min-width:1100px){.game .gtext{font-size:calc(15.5px*var(--gz,1))}} @media (min-width:1500px){.game .gtext{font-size:calc(16.5px*var(--gz,1))}}
+.gcfg{display:none} .gpage .gcfg{display:block} .gpage .pop>.switch,.gpage .pop>p.small{display:none}
+.gsizes{display:flex;gap:6px;margin-top:8px} .gsizes button{flex:1;height:42px;border:1.5px solid var(--rule);background:var(--card);border-radius:9px;cursor:pointer;font-weight:600;color:var(--ink2);line-height:1}
+.gsizes button[aria-pressed="true"]{border-color:var(--blue-line);background:var(--blue-bg);color:var(--blue-ink)}
 .gask{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 20px}
 .gask h2{font-size:clamp(21px,2.6vw,26px);font-weight:700;letter-spacing:-.01em}
 /* a round: one grid; the answers and the explanation are children of .gpanes, which only becomes a box on phones */
@@ -924,7 +933,7 @@ footer a{color:var(--ink2)}
 .gans header .muted{font-size:13px}
 .gname{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:16.5px;min-width:0} .gname .plogo{width:19px;height:19px} .gname .plogo.mono{font-size:18px}
 .gans header .chip{margin-left:auto;white-space:nowrap}
-.gtext{padding:12px 15px 16px;font-size:14.5px;line-height:1.62;max-height:min(46vh,460px);overflow-y:auto;overscroll-behavior:contain;flex:1;-webkit-overflow-scrolling:touch}
+.gtext{padding:12px 15px 16px;font-size:calc(14.5px*var(--gz,1));line-height:1.62;max-height:min(46vh,460px);overflow-y:auto;overscroll-behavior:contain;flex:1;-webkit-overflow-scrolling:touch}
 .gchoose{border:0;border-top:2px solid var(--rule);background:var(--soft);padding:13px 12px;font-weight:600;font-size:15.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:auto;transition:background .15s,color .15s}
 .gans:has(.gchoose:focus-visible){border-color:var(--blue-line)} .gchoose:focus-visible,.gchoose:active{background:var(--blue-bg);color:var(--blue-ink)}
 @media (hover:hover){.gans:has(.gchoose:hover){border-color:var(--blue-line);transform:translateY(-2px);box-shadow:0 14px 26px -14px var(--shadow)} .gchoose:hover{background:var(--blue-bg);color:var(--blue-ink)}}
@@ -988,7 +997,7 @@ footer a{color:var(--ink2)}
   .gplaying .ghelp:not(.flat){position:absolute;z-index:6;left:var(--gside,18px);right:var(--gside,18px);top:calc(var(--gbarh,80px) + 22px);max-height:60%;overflow-y:auto;box-shadow:0 16px 34px -12px var(--shadow)}
   .gplaying .gverdict{padding-block:10px}
 }
-@media (min-width:1100px) and (min-height:861px){.gplaying .gprompt{font-size:17px;line-height:1.5;max-height:9.4em;padding:13px 18px 15px}}
+@media (min-width:1100px) and (min-height:861px){.gplaying .gprompt{font-size:calc(17px*var(--gz,1));line-height:1.5;max-height:9.4em;padding:13px 18px 15px}}
 /* choosing a model on a wider screen: one step per screen as on a phone; the lists scroll inside */
 @media (min-width:721px) and (min-height:540px){
   .gsetting,.gsetting body{overflow:hidden} .gsetting footer{display:none}
@@ -1002,7 +1011,7 @@ footer a{color:var(--ink2)}
   .gsetting .gpick{min-height:0;height:100%;gap:14px}
   .gsetting .gsec{display:none} .gsetting .gsec.on{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:3px 3px 8px} .gsetting .gsec>*{flex:none} .gsetting .gsec>h2{margin:0}
   .gsetting .gbrief{min-height:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 10px 2px}
-  .gsetting .gstart{flex:none;margin-top:0} .gsetting .gset:not([data-step="3"]) .gstart{display:none}
+  .gsetting .gstartrow{margin-top:0} .gsetting .gset:not([data-step="3"]) .gstartrow{display:none} .gsetting .gset:not([data-step="3"]) .gstart{display:none}
 }
 @media (min-width:721px) and (min-height:540px) and (max-height:760px){.gsetting .ghero h1{font-size:clamp(28px,4.4vw,40px)} .gsetting .ghero{padding-top:0}}
 @media (min-width:721px) and (min-height:540px) and (max-height:860px){.gplaying .gask h2{font-size:20px} .gplaying .gstage{gap:10px;padding-top:10px} .gplaying .gprompt{max-height:4.9em}}
@@ -1025,7 +1034,8 @@ footer a{color:var(--ink2)}
   .ghowhead{font-size:19px;top:-12px;margin:-12px -14px -4px;padding:10px 14px 8px;border-radius:0} .ghow ol,.ghow ol.three{grid-template-columns:1fr;gap:9px}
   .ghow li,.ghow ol.three li{flex-direction:row;align-items:center;gap:12px;padding:9px 11px} .ghowart,.ghow ol.three .ghowart{width:108px;height:62px;gap:4px} .ghowart .gpip{width:22px!important} .ghowart s{display:none} .ghachip{padding:1px 4px;font-size:10px}
   .ghow li p{font-size:13px;margin-top:3px} .ghaodds{grid-template-columns:auto 46px auto} .ghaodds i{width:calc(var(--w)*46px)}
-  .gset .gcuesm{display:block} .gset .gstart{flex:none;margin:0;padding-block:15px;font-size:17px} .gset:not([data-step="3"]) .gstart{display:none}
+  .gset .gcuesm{display:flex;flex-direction:column} .gset .gsec.on>.gcuesm{flex:0 1 auto;min-height:92px} .gset .gcuesm>.ghelp{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}  /* when step 3 is too tall, the list of what to look for scrolls first, not the choice of opponent */
+  .gset .gstartrow{margin:0} .gset:not([data-step="3"]) .gstartrow{display:none} .gset .gstart{flex:1;min-width:0;margin:0;padding-block:15px;font-size:17px} .gset:not([data-step="3"]) .gstart{display:none}
   .gplaying .gstage{position:fixed;left:0;right:0;top:var(--gtop,52px);bottom:0;z-index:5;display:flex;flex-direction:column;gap:8px;background:var(--bg);
     padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
   .gstage>*{flex:none} .gask{display:none}
@@ -1035,7 +1045,7 @@ footer a{color:var(--ink2)}
   .ghelpbtn{padding:4px} .ghelpbtn span{display:none} .ghelpbtn i{width:26px;height:26px;font-size:16px}
   .gquit{width:34px;height:34px;padding:0;text-decoration:none;font-size:0;border:1.5px solid var(--rule);border-radius:50%;display:inline-flex;align-items:center;justify-content:center} .gquit::before{content:"✕";font-size:15px;color:var(--ink2)}
   .gramp{order:5;flex-basis:100%} .gends{display:none} .gtrack{gap:3px} .gtrack .gpip{height:7px;border-radius:4px;border-width:1px} .gtrack .gpip::before,.gtrack .gpip::after{display:none} .gtrack .gpip.now{background:var(--ink)}
-  .gprompt{font-size:14.5px;padding:6px 10px 8px;max-height:5.9em;border-width:2px}
+  .gprompt{font-size:calc(14.5px*var(--gz,1));padding:6px 10px 8px;max-height:5.9em;border-width:2px}
   .gtabs{display:flex;border:2px solid var(--panel-line);border-radius:10px;overflow:hidden;background:var(--card)}
   .gtabs button{flex:1;min-width:0;border:0;background:none;padding:8px 6px;font-weight:500;font-size:14px;color:var(--ink2);display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;overflow:hidden}
   .gtabs button span{min-width:0;overflow:hidden;text-overflow:ellipsis} .gtabs .why{flex:none;padding:8px 16px}
@@ -1079,6 +1089,7 @@ footer a{color:var(--ink2)}
     <div class="settings">
       <button class="cog" id="cogbtn" aria-label="Settings" aria-expanded="false" aria-controls="cogpop"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.650 1.650 0 0 0 .330 1.820l.060.060a2 2 0 0 1 0 2.830 2 2 0 0 1-2.830 0l-.060-.060a1.650 1.650 0 0 0-1.820-.330 1.650 1.650 0 0 0-1 1.510V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.090A1.650 1.650 0 0 0 9 19.400a1.650 1.650 0 0 0-1.820.330l-.060.060a2 2 0 0 1-2.830 0 2 2 0 0 1 0-2.830l.060-.060a1.650 1.650 0 0 0 .330-1.820 1.650 1.650 0 0 0-1.510-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.090A1.650 1.650 0 0 0 4.600 9a1.650 1.650 0 0 0-.330-1.820l-.060-.060a2 2 0 0 1 0-2.830 2 2 0 0 1 2.830 0l.060.060a1.650 1.650 0 0 0 1.820.330H9a1.650 1.650 0 0 0 1-1.510V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.090a1.650 1.650 0 0 0 1 1.510 1.650 1.650 0 0 0 1.820-.330l.060-.060a2 2 0 0 1 2.830 0 2 2 0 0 1 0 2.830l-.060.060a1.650 1.650 0 0 0-.330 1.820V9a1.650 1.650 0 0 0 1.510 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.090a1.650 1.650 0 0 0-1.510 1z"/></svg></button>
       <div class="pop" id="cogpop" hidden><p class="label">Settings</p>
+        <div class="gcfg"><span>Text size of the prompt and the answers</span><div class="gsizes" role="group" aria-label="Text size"><button data-gsize="s" aria-label="Small" style="font-size:12px">A</button><button data-gsize="m" aria-label="Medium" style="font-size:15px">A</button><button data-gsize="l" aria-label="Large" style="font-size:18px">A</button><button data-gsize="xl" aria-label="Extra large" style="font-size:22px">A</button></div></div>
         <label class="switch">
       <input type="checkbox" id="hideLow" checked><i></i><span id="hideLowLabel">Hide low-agreement traits</span>
     </label>
@@ -1191,7 +1202,7 @@ const plain = h => h.replace(/\./g, "--").replace(/&/g, "__").replace(/=/g, "_")
 const unplain = h => /^\w[\w-]*$/.test(h) && h.includes("_") ? h.split("__").map(kv => kv.replace("_", "=")).join("&").replace(/--/g, ".") : h;
 function route() {
   const q = BASE ? fromUrl() : new URLSearchParams(unplain(location.hash.slice(1)) || location.search.slice(1));
-  return { model: q.get("model"), only: q.get("only"), split: q.get("split"), from: q.get("from"), to: q.get("to"), page: q.get("page"), trait: q.get("trait"), vs: q.get("vs"), set: q.get("set") === "v1" && V1 ? "v1" : null,
+  return { model: q.get("model"), only: q.get("only"), split: q.get("split"), from: q.get("from"), to: q.get("to"), page: q.get("page"), find: q.get("find"), trait: q.get("trait"), vs: q.get("vs"), set: q.get("set") === "v1" && V1 ? "v1" : null,
     metric: ["strength", "rank"].includes(q.get("metric")) ? q.get("metric") : null, view: q.get("view"), among: q.get("among") };
 }
 const link = o => "#" + new URLSearchParams(Object.entries(o).filter(([k, v]) => v && !(k === "metric" && v === (o.model ? "strength" : "rank")))).toString();
@@ -2403,6 +2414,14 @@ document.addEventListener("click", e => {
 // The visitor may instead name the other model: then only the prompts get harder (see gDeal).
 const G = { phase: "setup", pane: 0, help: false, fam: null, model: null, ofam: null, vs: null, streak: 0, trail: [], seen: new Set(), round: null, next: null, why: true, best: {} };  // why: after a choice, the traits that told the two apart are shown until the visitor hides them
 try { G.best = JSON.parse(localStorage.getItem("ff-game-best")) || {}; } catch (e) {}
+// text size of the prompt and the answers, set in the game's settings and kept in the browser
+function gSize(v, keep) {
+  v = ["s", "m", "l", "xl"].includes(v) ? v : "m";
+  document.documentElement.dataset.gsize = v;
+  document.querySelectorAll("[data-gsize]").forEach(b => b.localName === "button" && b.setAttribute("aria-pressed", b.dataset.gsize === v));
+  if (keep) try { localStorage.setItem("ff-game-size", v); } catch (e) {}
+}
+{ let v; try { v = localStorage.getItem("ff-game-size"); } catch (e) {} gSize(v); }
 const GRAMP = 16;  // right answers until the other model is drawn from the most similar ones
 // how far along the ramp a streak is, 0 to 1: slow at first, so that the early rounds stay clearly apart
 const gStep = streak => Math.min(1, streak / (GRAMP - 1)) ** 1.6;
@@ -2411,6 +2430,21 @@ const gRecent = l => [...l].sort((a, b) => (b.released || "").localeCompare(a.re
 // the picker lists whole families (Claude, GPT, …), the one with the newest model first, and their models newest first
 const gFamilies = () => gFamilies.l ||= groups.map(g => ({ id: g.id, name: g.name, models: gRecent(g.models) })).sort((a, b) => (b.models[0].released || "").localeCompare(a.models[0].released || ""));
 // a run against one chosen model keeps its own best streak
+// A link can carry a setting (/game/?find=model&vs=opponent). It opens the picker on that setting, ready to play, and the
+// visitor can still choose another. The address follows what is picked, so it can be shared as it stands.
+function gFromLink(r) {
+  const key = (r.find || "") + "|" + (r.vs || "");
+  if (key === G.link) return;
+  G.link = key;
+  const fams = gFamilies(), of = id => fams.find(f => f.models.some(x => x.id === id)), fam = of(r.find), ofam = r.vs && r.vs !== r.find ? of(r.vs) : null;
+  if (fam) Object.assign(G, { phase: "setup", fam: fam.id, model: r.find, ofam: ofam ? ofam.id : null, vs: ofam ? r.vs : null, step: 3, shared: true, help: false, how: false });
+}
+function gSync() {
+  const h = link({ page: "game", find: G.model, vs: G.model && G.vs });
+  G.link = (G.model || "") + "|" + (G.model && G.vs || ""); G.shared = G.linked = false;
+  try { history.replaceState(null, "", BASE ? toUrl(h) : h); } catch (e) {}
+}
+const gShareUrl = () => (BASE ? location.origin + BASE : "https://feedbackforensics.com/") + "game/" + (G.model ? "?" + new URLSearchParams(G.vs ? { find: G.model, vs: G.vs } : { find: G.model }) : "");
 const gKey = () => G.vs ? G.model + "|" + G.vs : G.model;
 // The other models, least similar first. The visitor does not know which model the other one is, so what counts is how
 // far it is from theirs on the traits they look for: the model's own extreme traits (gCues). Distance: over these
@@ -2564,6 +2598,7 @@ function gSetup() {
       <p class="hsub">One prompt, two answers: one from the model you pick, one from an opponent model. Identify yours correctly, or start again.</p>
       <button class="ghowbtn" data-g="how" aria-expanded="${!!G.how}" aria-controls="ghow"><i>i</i>How the game works<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="gsetup${m ? "" : " one"}"><div class="gpick">
+      ${G.shared && m && step === 3 ? `<p class="gshared"><b>You were sent this setting:</b> find ${esc(m.name)} against ${vs ? esc(vs.name) : "a random opponent"}. Press Play, or <button class="more" data-g="other">choose another</button>.</p>` : ""}
       <section class="gsec${step === 1 ? " on" : ""}"><h2><span class="gstep">1</span>Pick a family <small>newest first</small></h2>
       <div class="gfams">${fams.map(f => tile(f, "fam", f === fam)).join("")}</div></section>
       ${fam ? `<section class="gsec${step === 2 ? " on" : ""}"><h2 id="gstep2"><span class="gstep">2</span>Pick a ${esc(fam.name)} model <small>newest first</small></h2>
@@ -2572,7 +2607,7 @@ function gSetup() {
       <h2 id="gstep3"><span class="gstep">3</span>Pick the opponent model <small>optional</small></h2>
       <div class="gfams"><button class="gopt" data-g="ofam" data-id="" aria-pressed="${!ofam}"><i class="gpip now" style="--d:.55;width:30px;flex:none"></i><span>Random<small>Sampled each round, increasing difficulty</small></span></button>${fams.filter(f => f.models.some(x => x !== m)).map(f => tile(f, "ofam", f === ofam)).join("")}</div>
       ${ofam ? `<div class="gmodels">${ofam.models.filter(x => x !== m).map(x => model(x, "vs", x === vs, G.best[m.id + "|" + x.id])).join("")}</div>` : ""}</section>
-      <button class="gbtn primary gstart" data-g="start" id="gstart">Play</button>` : ""}
+      <div class="gstartrow"><button class="gbtn primary gstart" data-g="start" id="gstart">Play</button><button class="ghowbtn gshare" data-g="share" data-tip="Copy a link that opens the game on this setting"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.500l1.200-1.200a3 3 0 0 1 4.300 4.300L11.300 8.800M9 11.500l-1.200 1.200a3 3 0 0 1-4.300-4.300L4.700 7.200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${G.linked ? "Copied" : "Copy link"}</button></div>` : ""}
     </div>
     ${m ? `<aside class="gbrief"><p class="plabel" style="margin:0">What to look for</p>${m.card ? modelCard(m, true) : ""}
       <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div>${G.how ? gHow() : ""}</div>`;
@@ -2678,15 +2713,17 @@ function gameAct(act, b) {
   // a new pair starts with the bar under the page's header; on a short screen where the answers' buttons would then be cut off, with the prompt there
   const top = el => { if (getComputedStyle(el.querySelector(".gstage")).position === "fixed") return; el.querySelector(".gbar")?.scrollIntoView({ block: "start" }); const pair = el.querySelector(".gpair"); if (pair && pair.getBoundingClientRect().bottom > innerHeight) el.querySelector(".gprompt").scrollIntoView({ block: "start" }); };
   const show = id => el => { if (getComputedStyle(el.querySelector(".gset")).position !== "fixed") el.querySelector(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
-  if (act === "fam") { G.fam = b.dataset.id; G.model = null; G.step = 2; return gameDraw(show(".gmodels")); }
-  if (act === "model") { G.model = b.dataset.id; G.step = 3; return gameDraw(show("#gstart")); }
+  if (act === "fam") { G.fam = b.dataset.id; G.model = null; G.step = 2; gSync(); return gameDraw(show(".gmodels")); }
+  if (act === "model") { G.model = b.dataset.id; G.step = 3; gSync(); return gameDraw(show("#gstart")); }
   if (act === "how") { G.how = !G.how; const at = b.dataset.at; return gameDraw(el => { if (G.how) { const box = el.querySelector("#ghow"); box.scrollTop = at ? el.querySelector("#" + at).offsetTop - 12 : 0; } }); }
   if (act === "back") { G.step = Math.max(1, G.step - 1); return gameDraw(); }
   if (act === "ofam") {  // the other model's family; its newest model is taken until the visitor picks one
-    G.ofam = b.dataset.id || null; G.vs = gFamilies().find(f => f.id === G.ofam)?.models.find(x => x.id !== G.model)?.id || null;
+    G.ofam = b.dataset.id || null; G.vs = gFamilies().find(f => f.id === G.ofam)?.models.find(x => x.id !== G.model)?.id || null; gSync();
     return gameDraw(show("#gstart"));
   }
-  if (act === "vs") { G.vs = b.dataset.id; return gameDraw(show("#gstart")); }
+  if (act === "vs") { G.vs = b.dataset.id; gSync(); return gameDraw(show("#gstart")); }
+  if (act === "other") { G.shared = false; G.step = 1; return gameDraw(); }
+  if (act === "share") return navigator.clipboard?.writeText(gShareUrl()).then(() => { G.linked = true; gameDraw(); }, () => {});
   if (act === "quit") { G.phase = "setup"; G.help = false; G.step = 3; return gameDraw(() => scrollTo(0, 0)); }
   if (act === "help") { G.help = !G.help; return gameDraw(); }
   if (act === "pane") { const x = $("#gpanes")?.children[+b.dataset.i]; return x?.scrollIntoView({ inline: "start", block: "nearest", behavior: "smooth" }); }
@@ -2695,7 +2732,7 @@ function gameAct(act, b) {
   if (act === "next" && G.phase === "reveal") { G.phase = "play"; G.pane = 0; G.round = G.next || gNewRound(); G.next = null; G.record = false; return gameDraw(top); }
   if (act === "why" && r && r.pick !== null) { G.why = !G.why; return gameDraw(el => { if (G.why) el.querySelector("#gwhy")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); }
   if (act === "copy") {
-    const text = `I told ${m.name} from ${G.vs ? byId[G.vs].name : "other AI models"} ${G.streak} time${G.streak === 1 ? "" : "s"} in a row${G.bonus ? ` and beat its trait classifier ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}. Can you? ${BASE ? location.origin + BASE : "https://feedbackforensics.com/"}game/`;
+    const text = `I told ${m.name} from ${G.vs ? byId[G.vs].name : "other AI models"} ${G.streak} time${G.streak === 1 ? "" : "s"} in a row${G.bonus ? ` and beat its trait classifier ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}. Can you? ${gShareUrl()}`;
     return navigator.clipboard?.writeText(text).then(() => { G.copied = true; gameDraw(); }, () => {});
   }
   if (act === "pick" && G.phase === "play" && r && r.k !== null && r.pick === null) {
@@ -2899,7 +2936,7 @@ function render() {
   if (r.model && !byId[r.model]) r.model = null;
   const page = r.model ? "model" : r.page === "models" ? "models" : r.page === "trait" ? ((r.set === "v1" ? V1.traits : T).some(x => x.id === r.trait) ? "trait" : "traits") : r.page || "home";
   const y = scrollY, xs = $("#xscroll"), xkeep = xs && render.xkey === page + "/" + r.trait ? xs.scrollLeft : null;
-  if (page !== "game") document.documentElement.classList.remove("gpage", "gplaying", "gsetting");
+  if (page !== "game") document.documentElement.classList.remove("gpage", "gplaying", "gsetting"); else gFromLink(r);
   view.innerHTML = page === "model" ? modelView(r) : page === "time" ? timeView(r) : page === "trait" ? (r.set === "v1" ? traitViewV1(r) : traitView(r)) : page === "traits" ? (r.set === "v1" ? traitsViewV1() : traitsView(r)) : page === "how" ? howView() : page === "annotator" ? annotatorView() : page === "feedback" ? feedbackView() : page === "weirdness" ? weirdView(r) : page === "game" ? gameView() : page === "models" ? homeView() : landingView();
   watchScenes();
   if (page === "game") requestAnimationFrame(gameFrame);
@@ -2979,6 +3016,7 @@ document.addEventListener("click", e => {
   if ((b = el("[data-pvgo]"))) S.pv = b.dataset.pvgo;  // a link to the annotator page that opens it on one version
   if (el("#menubtn")) { const open = $(".top").classList.toggle("open"); $("#menubtn").setAttribute("aria-expanded", open); return; }
   if (el("#nav a")) $(".top").classList.remove("open");
+  if (el("button[data-gsize]")) return gSize(el("button[data-gsize]").dataset.gsize, true);
   if (el("#cogbtn")) { const pop = $("#cogpop"); pop.hidden = !pop.hidden; $("#cogbtn").setAttribute("aria-expanded", !pop.hidden); return; }
   if (!el("#cogpop") && !$("#cogpop").hidden) { $("#cogpop").hidden = true; $("#cogbtn").setAttribute("aria-expanded", "false"); }
   if (el("#cogpop")) return;
