@@ -100,12 +100,12 @@ html{scroll-padding-top:120px}
 
 /* second level: the pages inside a section, as text tabs whose marker sits on the header rule */
 .top{transition:padding-bottom .3s cubic-bezier(.2,.8,.2,1)}
-.sub{order:5;width:100%;display:flex;gap:24px;overflow:hidden;max-height:0;opacity:0;visibility:hidden;margin-top:-10px;translate:0 -6px;
+.sub{order:5;width:100%;display:flex;gap:24px;overflow:auto hidden;scrollbar-width:none;max-height:0;opacity:0;visibility:hidden;margin-top:-10px;translate:0 -6px;
   transition:max-height .3s cubic-bezier(.2,.8,.2,1),margin .3s cubic-bezier(.2,.8,.2,1),opacity .2s,translate .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s}
 .sub.open{max-height:36px;opacity:1;visibility:visible;margin-top:2px;margin-bottom:-2px;translate:0;transition-delay:0s,0s,.08s,0s,0s}
 .top:has(.sub.open){padding-bottom:0}
 @media (prefers-reduced-motion:reduce){.top,.sub{transition:none}}
-.sub a{position:relative;text-decoration:none;color:var(--ink2);font-weight:500;font-size:14px;padding:4px 0 10px;transition:color .15s}
+.sub a{white-space:nowrap;flex:none;position:relative;text-decoration:none;color:var(--ink2);font-weight:500;font-size:14px;padding:4px 0 10px;transition:color .15s}
 .sub a:hover,.sub a.on{color:var(--ink)}
 .sub a.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:2px;background:var(--brand);view-transition-name:seg-thumb}
 ::view-transition-group(seg-thumb){animation-duration:.3s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
@@ -657,6 +657,43 @@ table.heat{border-collapse:separate;border-spacing:3px;font-size:13px}
 .heat .cell{display:block;min-width:100px;border-width:1.5px}
 .heat tr.c th{font-size:13px;color:var(--ink3);padding-top:12px;cursor:default}
 .note{border:2px dashed var(--panel-line);border-radius:9px;padding:12px 14px;color:var(--ink2)}
+/* human preference: dataset cards, and trait rows on a value track with a mark and its 95% error bar per preference column */
+.fdeck{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px}
+.fdeck .pcard{color:var(--ink)} .fdeck .pcard>p{color:var(--ink2);font-size:14px;line-height:1.5;margin:0}
+.fdeck .pstats{grid-template-columns:auto minmax(0,1fr) auto} .fdeck .pstats .pname{font-size:14.5px;line-height:1.3} .fdeck .phead .num{letter-spacing:.02em}
+.fpanel{background:var(--card);border:1.5px solid var(--panel-line);border-radius:18px;padding:22px 26px 24px;box-shadow:0 2px 4px var(--shadow),0 12px 26px -8px var(--shadow);display:flex;flex-direction:column;gap:16px;min-width:0}
+.fpanel h2{font-size:21px;font-weight:600;letter-spacing:0} .fpanel .fnum small{display:none} .fpanel .fnum{min-width:48px} .fpanel>p{max-width:76ch;margin:0}
+.fpair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:8px 40px}
+.frows{display:grid;grid-template-columns:minmax(170px,300px) minmax(150px,1fr) auto;column-gap:22px}
+.frows .mrow{cursor:default} .frows .mrow.key{font-size:13px;color:var(--ink3);font-weight:500;padding-block:0 6px}
+.frows .pname{font-size:15.5px;font-weight:600;line-height:1.3;flex-direction:row;align-items:center} .frows .pname a{text-decoration:none;color:inherit} .frows .pname a:hover{text-decoration:underline}
+.faxis{position:relative;display:flex;justify-content:space-between;gap:8px;white-space:nowrap} .faxis .mid{position:absolute;transform:translateX(-50%)}
+.flanes{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0}
+.ftrack{position:relative;display:block;height:12px;border-radius:6px;background:var(--soft) repeating-linear-gradient(90deg,transparent 0 calc(var(--g,10%) - 1px),color-mix(in srgb,var(--rule) 70%,var(--soft)) 0 var(--g,10%))}
+.ftrack .zero{position:absolute;top:-4px;bottom:-4px;width:1.5px;margin-left:-.75px;background:var(--ink3);border-radius:1px}
+.ftrack .fill{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--c);opacity:.85}
+.ftrack .err{position:absolute;top:50%;height:2px;margin-top:-1px;min-width:1px;background:var(--e);z-index:1}
+.ftrack .err::before,.ftrack .err::after{content:"";position:absolute;top:-4px;width:2px;height:10px;border-radius:1px;background:var(--e)} .ftrack .err::before{left:-1px} .ftrack .err::after{right:-1px}
+.ftrack b{position:absolute;top:50%;width:4px;height:14px;margin:-7px 0 0 -2px;border-radius:2px;background:var(--c);z-index:2}
+.ftrack{--c:var(--ink3);--e:var(--ink)} .ftrack.up{--c:var(--blue-line)} .ftrack.down{--c:var(--red-line)} .ftrack.ns{--c:color-mix(in srgb,var(--ink3) 55%,var(--soft));--e:var(--ink3)}
+.ftrack.lane{height:8px;border-radius:4px} .ftrack.lane .err{top:0;height:100%;margin:0;min-width:4px;border-radius:4px;background:var(--c);opacity:.38} .ftrack.lane .err::before,.ftrack.lane .err::after{content:none}
+.ftrack.lane.ns .err{opacity:.18} .ftrack.lane.ns b{opacity:.4}
+.fnum{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;white-space:nowrap;min-width:92px} .fnum b{font-size:15px;font-weight:700} .fnum small{font-size:12px;color:var(--ink3)} .fnum.ns b{font-weight:500;color:var(--ink3)}
+.fmap{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink3)} .fmap a{color:var(--ink2)}
+.ffine{border-top:1px solid var(--rule);padding-top:14px;gap:8px} .ffine h2{font-size:13px;font-weight:600;letter-spacing:0;color:var(--ink3)} .ffine p{font-size:13px;color:var(--ink3);max-width:86ch;margin:0}
+.frows.tight .mrow{padding-block:6px} .frows.tight .pname{font-size:14.5px} .frows.tight .flanes{gap:2px} .frows.tight .ftrack.lane{height:6px} .frows.tight .ftrack.lane b{width:3px;height:10px;margin:-5px 0 0 -1.5px}
+.frows.tight .ftrack .zero{top:-2px;bottom:-2px}
+.frows .mrow:hover .ftrack{background-color:var(--bg)} .frows .mrow:hover .ftrack.lane .err{opacity:.5} .flanes,.fnums{cursor:default}
+.fnums{display:flex;gap:12px;font-size:12.5px;font-weight:700;white-space:nowrap} .fnums b{color:var(--c);min-width:38px;text-align:right} .fnums b.ns{color:var(--ink3);font-weight:500}
+.fpanel.tight{padding:16px 22px 16px;gap:10px} @media (max-width:720px){.fnums{gap:8px}}
+.fkey{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px;font-weight:600} .fkey span{display:inline-flex;align-items:center;gap:7px} .fkey i{width:11px;height:11px;border-radius:50%;background:var(--c)}
+.fmetric{font-size:14.5px;color:var(--ink2);max-width:76ch;margin:0;border-left:3px solid var(--blue-line);padding:2px 0 2px 12px}
+.heat.fb tbody th{white-space:normal;min-width:150px;max-width:300px;font-weight:500;cursor:default} .heat.fb tbody th a{text-decoration:none;color:inherit} .heat.fb tbody th a:hover{text-decoration:underline}
+.heat.fb td.num{text-align:center;padding:0 10px;color:var(--ink2);white-space:nowrap} .heat.fb .cell{min-width:86px;padding-inline:4px}
+@media (max-width:720px){.frows{grid-template-columns:minmax(0,1fr) auto;column-gap:10px} .frows .mrow>.flanes,.frows .mrow>.ftrack,.frows .mrow.key>.faxis{grid-column:1/-1;grid-row:2;margin-top:7px} .frows .mrow.key>span:last-child{display:none}
+  .frows .mrow.key>span.faxis{display:flex}
+  .frows.many .mrow>.pname{grid-column:1/-1} .frows.many .mrow>.fnums{grid-column:1/-1;grid-row:3;justify-content:space-between;margin-top:5px} .frows.many .fnums b{min-width:0}
+  .fpanel{padding:16px 14px 18px;border-radius:14px} .fnum{min-width:0}}
 
 /* how it works: numbered steps on a rail, each with one sentence and one small picture built from the
    site's own pieces (yellow prompt, white answer bubbles, grey model chips, blue annotator, the trait strip) */
@@ -805,6 +842,8 @@ table.heat{border-collapse:separate;border-spacing:3px;font-size:13px}
 
 #tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12.5px;line-height:1.35;
   padding:5px 9px;border-radius:6px;max-width:260px;white-space:pre-line}
+#tip:has(.tgrid){max-width:340px;padding:9px 12px} #tip .tgrid{display:grid;grid-template-columns:auto 1fr auto auto;gap:3px 10px;margin:6px 0;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+#tip .tgrid>span{display:contents} #tip .tgrid i{width:8px;height:8px;border-radius:50%} #tip .tgrid b{text-align:right} #tip .tgrid .ns>*{opacity:.55} #tip small{opacity:.7;font-size:11.5px}
 footer{color:var(--ink3);font-size:13px;border-top:2px solid var(--rule);padding-top:14px;text-align:center}
 footer a{color:var(--ink2)}
 
@@ -1109,6 +1148,7 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
 
 <script src="data.js"></script>
 <script src="data_v1.js"></script>
+<script src="data_feedback.js"></script>
 <script>
 (() => {
 const D = window.FF_DATA, $ = (s, r = document) => r.querySelector(s);
@@ -1140,6 +1180,8 @@ const SCALE = Math.ceil(Math.max(...M.flatMap(m => m.ci.flat().map(Math.abs))) *
 const pos = x => (50 + 50 * Math.max(-1, Math.min(1, x / SCALE))).toFixed(2) + "%";
 // v1 traits (the ones used in the paper), measured on an earlier version of the dataset: counts and statistics only
 const V1 = window.FF_V1 || null;
+// human feedback datasets, annotated with the v1 traits: per preference column the strength, 95% interval and significance of every trait
+const FB = window.FF_FEEDBACK || null;
 if (V1) {
   V1.traits.forEach((t, i) => { t.i = i; t.name = t.does[0].toUpperCase() + t.does.slice(1); t.hue = ["f1-bg", "f2-bg", "hl1", "hl3", "hl2"][V1.categories.indexOf(t.category) % 5]; });
   V1.models.forEach(m => { m.s = m.counts.map(c => (c[0] - c[1]) / m.n); m.sig = m.p.map(p => p < 0.05 / V1.traits.length); });
@@ -1173,7 +1215,7 @@ const distinct = st => st.lead > 0.5;
 const order = (a, b) => b.st.lead - a.st.lead || Math.abs(b.st.gap) - Math.abs(a.st.gap);
 
 // ---- state & routing -----------------------------------------------------
-const S = { introDone: !!window.FF_PRERENDER, hideLow: true, shown: {}, side: {}, famSort: "change", timeLines: true, famAll: false, ex: {}, homeAll: false, vsFit: true, vsAll: false, ans: {} };
+const S = { fbMetric: "s", fbView: "chart", fbVotes: "each", introDone: !!window.FF_PRERENDER, hideLow: true, shown: {}, side: {}, famSort: "change", timeLines: true, famAll: false, ex: {}, homeAll: false, vsFit: true, vsAll: false, ans: {} };
 // Addresses. Here the whole route lives in the hash (#model=x&vs=y). On the static site (FF_BASE, set by build_site.py)
 // the same route is a real path plus a query (/model/x/?vs=y), so every model and trait has a page of its own.
 const BASE = window.FF_BASE || null;
@@ -1184,6 +1226,7 @@ function toUrl(hash) {
   let path = "";
   if (q.get("model")) { path = "models/" + encodeURIComponent(take("model")) + "/"; q.delete("page"); }
   else if (q.get("page") === "trait" && q.get("trait")) { q.delete("page"); path = "how/traits/" + encodeURIComponent(take("trait")) + "/"; }
+  else if (q.get("page") === "feedback" && q.get("data")) { q.delete("page"); path = PATHS.feedback + "/" + encodeURIComponent(take("data")) + "/"; }
   else if (q.get("page")) { const page = take("page"); path = (PATHS[page] || encodeURIComponent(page)) + "/"; }
   return BASE + path + (q.size ? "?" + q : "");
 }
@@ -1193,6 +1236,7 @@ function fromUrl() {
   if (page) q.set("page", page);
   else if (parts[0] === "models" && parts[1]) q.set("model", parts[1]);
   else if (path.startsWith("how/traits/")) { q.set("page", "trait"); q.set("trait", parts[2]); }
+  else if (parts[0] === PATHS.feedback && parts[1]) { q.set("page", "feedback"); q.set("data", parts[1]); }
   else if (parts[0] && !parts[0].endsWith(".html")) q.set("page", parts[0]);
   return q;
 }
@@ -1206,14 +1250,14 @@ const unplain = h => /^\w[\w-]*$/.test(h) && h.includes("_") ? h.split("__").map
 function route() {
   const q = BASE ? fromUrl() : new URLSearchParams(unplain(location.hash.slice(1)) || location.search.slice(1));
   return { model: q.get("model"), only: q.get("only"), split: q.get("split"), from: q.get("from"), to: q.get("to"), page: q.get("page"), find: q.get("find"), trait: q.get("trait"), vs: q.get("vs"), set: q.get("set") === "v1" && V1 ? "v1" : null,
-    metric: ["strength", "rank"].includes(q.get("metric")) ? q.get("metric") : null, view: q.get("view"), among: q.get("among") };
+    metric: ["strength", "rank"].includes(q.get("metric")) ? q.get("metric") : null, view: q.get("view"), among: q.get("among"), data: q.get("data") };
 }
 const link = o => "#" + new URLSearchParams(Object.entries(o).filter(([k, v]) => v && !(k === "metric" && v === (o.model ? "strength" : "rank")))).toString();
 const visible = () => T.filter(t => !S.hideLow || !t.low);
 
 // ---- pieces --------------------------------------------------------------
-function tint(x) {
-  const a = Math.min(100, Math.abs(x) / SCALE * 100 + (x ? 8 : 0)).toFixed(0);
+function tint(x, scale = SCALE) {
+  const a = Math.min(100, Math.abs(x) / scale * 100 + (x ? 8 : 0)).toFixed(0);
   return `background:color-mix(in srgb,var(--${x >= 0 ? "pos" : "neg"}) ${a}%,var(--card))`;
 }
 function cell(m, i) {
@@ -1633,7 +1677,7 @@ function landingView() {
       <a class="fan" href="#page=models" aria-label="Look at the traits of recent models"><span class="fanstage" aria-hidden="true">${[0, 1, 2].map(k => recent[k] ? modelCard(recent[k], true) : "").join("")}</span><span class="fansign">Look at the traits of recent models →</span></a></div></div>
     <div class="sec lsec"><h2>Look at experimental results</h2><div class="doors">
       ${door(illModels(), "#page=models", "Model personalities", "How each model's style, tone and character compare, and how they changed between releases", "Explore models →")}
-      ${door(illFeedback(), "#page=feedback", "Human preference", "Which personality traits human feedback datasets encourage", "Coming soon →")}
+      ${door(illFeedback(), "#page=feedback", "Human preference", "Which personality traits human feedback datasets encourage", "Explore datasets →")}
     </div></div>
     <div class="sec lsec"><h2>Learn more</h2><div class="doors three">
       ${door("github", "https://github.com/rdnfn/feedback-forensics", "GitHub", "The open-source toolkit: run the analysis on your own models and data", "rdnfn/feedback-forensics ↗")}
@@ -1641,10 +1685,132 @@ function landingView() {
       ${door("data", "https://huggingface.co/datasets/rdnfn/ff-model-personality", "Dataset", "Responses from ~47 models (ranging from 2023 to 2026) to the same 445 prompts, plus personality annotations", "rdnfn/ff-model-personality ↗")}
     </div></div>`;
 }
-function feedbackView() {
+// ---- human preference: which traits feedback datasets encourage (the paper's analysis, on the v1 traits)
+// The metrics, each from the votes of a trait against one preference column: a = pairs where the preferred
+// response shows the trait more, d = pairs where the rejected one does, n = all pairs.
+const FBM = {
+  s: { name: "Strength", fmt: f2, zero: 0, val: (a, d, n) => (a - d) / n,
+    about: "<b>Strength</b> is the share of pairs where the preferred response shows the trait more, minus the share where the rejected response does (−1 to +1). Above 0 the feedback encourages the trait, below 0 it discourages it. It is relevance × Cohen’s kappa." },
+  rel: { name: "Relevance", fmt: pct, val: (a, d, n) => (a + d) / n,
+    about: "<b>Relevance</b> is the share of pairs where the trait tells the two responses apart: one response shows it more than the other. It says how often a trait comes up, not whether it is preferred." },
+  kappa: { name: "Cohen’s kappa", fmt: f2, zero: 0, val: (a, d) => a + d ? (a - d) / (a + d) : null,
+    about: "<b>Cohen’s kappa</b> looks only at the pairs where the trait is relevant: +1 if the preferred response always shows it more, −1 if the rejected one always does, 0 if both are equally likely. It is 2 × the share of agreeing pairs − 1, with chance agreement fixed at 50%." },
+};
+// the paper's figures each page reproduces
+const FBFIG = { "chatbot-arena": [["Figure 6", "Most and least encouraged traits in Chatbot Arena", "s,each"], ["Figure 25", "The extended list for Chatbot Arena", "s,each"]],
+  multipref: [["Figure 7", "Traits encouraged by expert, non-expert and AI annotators in MultiPref", "s,each"], ["Figure 26", "Most and least encouraged traits in MultiPref, all human votes combined", "s,main"]],
+  prism: [["Figure 27", "Most and least encouraged traits in PRISM", "s,each"]],
+  compare: [["Figures 21–22", "The three datasets compared by strength", "s,each"], ["Figure 23", "The three datasets compared by relevance", "rel,each"], ["Figure 24", "The three datasets compared by Cohen’s kappa", "kappa,each"]] };
+const fbData = r => FB && (r.data === "compare" ? fbCompare() : FB.datasets.find(d => d.id === r.data));
+const fbCols = d => d.cols.length && !(S.fbVotes === "main" && !d.compare) ? d.cols : [d.main];
+// the three datasets side by side, as one more table: each dataset's own preference is a column
+const fbCompare = () => ({ id: "compare", name: "Compare datasets", cols: FB.datasets.map(d => ({ ...d.main, name: d.name })), compare: true,
+  about: `The own preference of each dataset, side by side: ${FB.datasets.map(d => d.name + (d.cols.length ? " (" + d.main.name.toLowerCase() + ")" : "")).join(", ")}.` });
+const fbVal = (c, i, k) => FBM[k].val(c.counts[i][0], c.counts[i][1], c.n);
+const fbLow = k => FBM[k].name.replace(/^[A-Z](?!ohen)/, x => x.toLowerCase());
+const fbSig = (c, i, tests) => c.p[i] < 0.05 / tests;
+const fbN = x => x.toLocaleString("en-US");
+const fbPairs = d => { const n = fbCols(d).map(c => c.n), lo = Math.min(...n), hi = Math.max(...n); return lo === hi ? fbN(lo) : `${fbN(lo)} to ${fbN(hi)}`; };
+const fbTraitOf = i => V1 && V1.traits.find(x => x.does === FB.traits[i]);
+const fbName = i => { const t = fbTraitOf(i), n = FB.traits[i][0].toUpperCase() + FB.traits[i].slice(1); return t ? `${ticon(t)}<a href="${link({ page: "trait", set: "v1", trait: t.id })}">${esc(n)}</a>` : esc(n); };
+// how clearly the columns differ on a trait: the distance between the 95% intervals of the two furthest apart (0 where all overlap)
+const fbGap = (cols, i, k) => Math.max(0, Math.max(...cols.map(c => c.ci[k][i][0])) - Math.min(...cols.map(c => c.ci[k][i][1])));
+const fbSpread = (cols, i, k) => { const v = cols.map(c => fbVal(c, i, k)).filter(x => x !== null); return v.length ? Math.max(...v) - Math.min(...v) : 0; };
+const fbGapText = (cols, i, k) => { const g = fbGap(cols, i, k); return g <= 0 ? "overlap" : k === "rel" ? Math.max(1, Math.round(g * 100)) + " pts" : g < .005 ? "<0.01" : g.toFixed(2); };
+// a strength that rounds to 0.00 but is significant (a rare trait) reads "<0.01"
+const fbFmt = (k, v, sig) => v === null ? "–" : k === "s" && sig && Math.abs(v) < .005 && v ? (v > 0 ? "<0.01" : ">−0.01") : FBM[k].fmt(v);
+// rows of a table in its order: by the value of one column (`by`), else by how clearly the columns differ
+const fbOrder = (cols, k, by = cols.length === 1 ? cols[0] : null) => FB.traits.map((_, i) => i).sort(by ? (a, b) => (fbVal(by, b, k) ?? -9) - (fbVal(by, a, k) ?? -9) : (a, b) => fbGap(cols, b, k) - fbGap(cols, a, k) || fbSpread(cols, b, k) - fbSpread(cols, a, k));
+// the value axis of a metric over some columns and rows: strength fits the data, the others have fixed ends
+function fbAxis(cols, rows, k) {
+  if (k === "rel") return { lo: 0, hi: 1 };
+  if (k === "kappa") return { lo: -1, hi: 1, zero: 0, grid: .2 };
+  const m = Math.max(.05, ...cols.flatMap(c => rows.flatMap(i => c.ci.s[i].map(Math.abs)))), hi = Math.ceil(m * 10 - 1e-9) / 10;
+  return { lo: -hi, hi, zero: 0, grid: .1 };  // gridlines at every 0.1
+}
+const fbTip = (c, i, k, sig) => { const [a, d] = c.counts[i], v = fbVal(c, i, k), [lo, hi] = c.ci[k][i], f = FBM[k].fmt;
+  return esc(`${c.name}: ${FB.traits[i]}\n${FBM[k].name} ${v === null ? "–" : f(v)}\n95% interval ${f(lo)} to ${f(hi)}${sig || k === "rel" ? "" : "\nNot significant"}\nPreferred response shows it more in ${fbN(a)} of ${fbN(c.n)} pairs, rejected response in ${fbN(d)}`); };
+// one column of one trait on the track: its error bar, and a bar from the neutral value (one column) or a dot (a lane of several)
+function fbMark(c, i, k, ax, tests, lane) {
+  const v = fbVal(c, i, k), [lo, hi] = c.ci[k][i], at = x => ((Math.max(ax.lo, Math.min(ax.hi, x)) - ax.lo) / (ax.hi - ax.lo) * 100).toFixed(2) + "%";
+  const sig = fbSig(c, i, tests), z = ax.zero ?? ax.lo, tone = k === "rel" ? "up" : !sig ? "ns" : v >= z ? "up" : "down";
+  const zero = ax.zero === undefined ? "" : `<i class="zero" style="left:${at(ax.zero)}"></i>`;
+  if (v === null) return `<span class="ftrack${lane ? " lane" : ""} ns"${lane ? ` style="--c:var(--s${lane})"` : ` data-tip="${fbTip(c, i, k, sig)}"`}>${zero}</span>`;
+  const err = `<i class="err" style="left:${at(lo)};width:calc(${at(hi)} - ${at(lo)})"></i>`;
+  return lane ? `<span class="ftrack lane${sig || k === "rel" ? "" : " ns"}" style="--c:var(--s${lane})">${zero}${err}<b style="left:${at(v)}"></b></span>`
+    : `<span class="ftrack ${tone}" data-tip="${fbTip(c, i, k, sig)}">${zero}<i class="fill" style="left:${at(Math.min(v, z))};width:calc(${at(Math.max(v, z))} - ${at(Math.min(v, z))})"></i>${err}</span>`;
+}
+// the note of a row of several columns: each column's value and 95% interval
+const fbRowTip = (cols, i, k, tests) => esc(`<b>${esc(FB.traits[i][0].toUpperCase() + FB.traits[i].slice(1))}</b><span class="tgrid">${cols.map((c, j) => { const v = fbVal(c, i, k), f = FBM[k].fmt, sig = k === "rel" || fbSig(c, i, tests);
+  return `<span${sig ? "" : ' class="ns"'}><i style="background:var(--s${j + 1})"></i><span>${esc(c.name)}</span><b>${fbFmt(k, v, sig)}</b><span>${f(c.ci[k][i][0])} to ${f(c.ci[k][i][1])}</span></span>`; }).join("")}</span><small>${FBM[k].name} and its 95% interval${k === "rel" ? "" : "; greyed: not significant"}</small>`);
+const fbNum = (c, i, k, tests) => { const v = fbVal(c, i, k), f = FBM[k].fmt, sig = k === "rel" || fbSig(c, i, tests);
+  return `<span class="fnum num${sig ? "" : " ns"}"><b>${fbFmt(k, v, sig)}</b><small>${f(c.ci[k][i][0])} to ${f(c.ci[k][i][1])}</small></span>`; };
+const fbKeyRow = (ax, k, label, ends, last = FBM[k].name) => `<div class="mrow key"><span>${label}</span><span class="faxis num"><span>${FBM[k].fmt(ax.lo)}${ends ? " " + ends[0] : ""}</span>${ax.zero === undefined ? "" : `<span class="mid" style="left:${(ax.zero - ax.lo) / (ax.hi - ax.lo) * 100}%">${ax.zero ? FBM[k].fmt(ax.zero) : "0"}</span>`}<span>${ends ? ends[1] + " " : ""}${FBM[k].fmt(ax.hi)}</span></span><span class="right">${last}</span></div>`;
+const fbEnds = k => k === "s" ? ["discouraged", "encouraged"] : null;
+// trait rows of one or several preference columns; several end in how clearly they differ, or (`tight`) in each column's value on slimmer lanes
+function fbRows(cols, rows, k, { tests = FB.traits.length * cols.length, tight, ax = fbAxis(cols, rows, k), groups } = {}) {
+  const one = cols.length === 1, c0 = cols[0];
+  const row = (i, faded) => `<div class="mrow${faded ? " faded" : ""}"><span class="pname">${fbName(i)}</span>${one ? fbMark(c0, i, k, ax, tests) + fbNum(c0, i, k, tests)
+    : `<span class="flanes" data-tiph="${fbRowTip(cols, i, k, tests)}">${cols.map((c, j) => fbMark(c, i, k, ax, tests, j + 1)).join("")}</span>` + (tight ? `<span class="fnums num" data-tiph="${fbRowTip(cols, i, k, tests)}">${cols.map((c, j) => { const sig = k === "rel" || fbSig(c, i, tests); return `<b style="--c:var(--s${j + 1})"${sig ? "" : ' class="ns"'}>${fbFmt(k, fbVal(c, i, k), sig)}</b>`; }).join("")}</span>`
+      : `<span class="fnum num${fbGap(cols, i, k) > 0 ? "" : " ns"}"><b>${fbGapText(cols, i, k)}</b></span>`)}</div>`;
+  let body;
+  if (groups) {
+    const g = (label, dir, list, faded) => list.length ? `<h3 class="mgroup ${dir}"><i></i>${label}<span class="num">${list.length}</span></h3>` + list.map(i => row(i, faded)).join("") : "";
+    const sig = i => fbSig(c0, i, tests), v = i => fbVal(c0, i, "s");
+    body = g("Encouraged by the feedback", "up", rows.filter(i => sig(i) && v(i) > 0)) + g("Discouraged by the feedback", "down", rows.filter(i => sig(i) && v(i) < 0).reverse()) + g("No significant effect", "", rows.filter(i => !sig(i)), true);
+  } else body = rows.map(i => row(i)).join("");
+  return `<div class="frows${tight ? " tight" : ""}${tight && cols.length > 3 ? " many" : ""}" style="--g:${(ax.grid || .1) / (ax.hi - ax.lo) * 100}%">${fbKeyRow(ax, k, "Response that …", fbEnds(k), one ? undefined : tight ? FBM[k].name : "Clear gap")}${body}</div>`;
+}
+const fbKey = cols => cols.length > 1 ? `<div class="fkey">${cols.map((c, j) => `<span><i style="--c:var(--s${j + 1})"></i>${esc(c.name)}</span>`).join("")}</div>` : "";
+// the same numbers as a table of cells, one per column, tinted by the value against the metric's neutral value
+function fbTable(cols, rows, k, tests) {
+  const ax = fbAxis(cols, rows, k), z = ax.zero ?? 0, f = FBM[k].fmt, scale = Math.max(ax.hi - z, z - ax.lo);
+  return `<div class="scroll"><table class="heat fb"><thead><tr><th style="text-align:left">Response that …</th>${cols.map(c => `<th>${esc(c.name)}</th>`).join("")}${cols.length > 1 ? "<th>Clear gap</th>" : ""}</tr></thead><tbody>
+    ${rows.map(i => `<tr><th>${fbName(i)}</th>${cols.map(c => { const v = fbVal(c, i, k), sig = k === "rel" || fbSig(c, i, tests);
+      return `<td><span class="cell${sig ? "" : " ns"}" style="${v === null ? "" : tint(v - z, scale)}" data-tip="${fbTip(c, i, k, sig)}">${fbFmt(k, v, sig)}<small>${f(c.ci[k][i][0])} to ${f(c.ci[k][i][1])}</small></span></td>`; }).join("")}${cols.length > 1 ? `<td class="num">${fbGapText(cols, i, k)}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+}
+const fbSeg = (attr, cur, opts) => `<span class="seg">${opts.map(([k, l]) => `<button ${attr}="${k}" aria-pressed="${cur === k}">${l}</button>`).join("")}</span>`;
+const fbMetricSeg = k => `<label>Metric ${fbSeg("data-fbm", k, Object.entries(FBM).map(([id, m]) => [id, m.name]))}</label>`;
+const fbSource = tests => `${tests ? `Significance: one-tailed binomial test on whether preferred or rejected responses show the trait more (direction chosen from the data), p < 0.05 after Bonferroni correction for ${tests} tests · ` : ""}Analysis from our <a href="https://arxiv.org/abs/2509.26305" target="_blank" rel="noopener">NeurIPS 2026 paper</a> · traits: the <a href="#page=traits&set=v1">${FB.traits.length} v1 traits</a> · labelled by ${esc(FB.annotator)} with the <a href="#page=annotator" data-pvgo="v1">v1 annotator</a> · error bars and intervals: 95%, bootstrapped`;
+// a dataset as a card: who gave the feedback, and the traits it encourages and discourages most
+function fbCard(d) {
+  const c = d.main, o = fbOrder([c], "s").filter(i => fbSig(c, i, FB.traits.length)), up = o.filter(i => fbVal(c, i, "s") > 0).slice(0, 3), down = o.filter(i => fbVal(c, i, "s") <= -.02).reverse().slice(0, 2);
+  const li = (i, dir) => `<li><span class="pdir ${dir}">${dir === "up" ? "more" : "less"}</span><span class="pname">${esc(FB.traits[i].replace(/^(is|has|uses|provides|makes) (a )?(more )?/, ""))}</span><span class="prank num">${f2(fbVal(c, i, "s"))}</span></li>`;
+  return `<a class="pcard" href="${link({ page: "feedback", data: d.id })}"><div class="phead"><span class="num">${fbN(c.n)} pairs</span></div><h2>${esc(d.name)}</h2>
+    <p>${esc(d.about)}</p><div class="plabel">Most encouraged and discouraged (strength)</div><ul class="pstats">${up.map(i => li(i, "up")).join("")}${down.map(i => li(i, "down")).join("")}</ul><span class="pgo">All ${FB.traits.length} traits →</span></a>`;
+}
+function feedbackView(r) {
+  if (!FB) return `<div class="hero"><h1>Human preference</h1><p class="hsub">Which personality traits do human feedback datasets encourage?</p></div>`;
+  const d = fbData(r), k = FBM[S.fbMetric] ? S.fbMetric : "s", N = FB.traits.length;
+  if (d) {
+    const cols = fbCols(d), one = cols.length === 1, each = !one && !d.compare, tight = each, rows = fbOrder(cols, k, each ? d.main : undefined), tests = N * cols.length, table = S.fbView === "table";
+    return `<div class="mtop mnarrow"><div><p class="crumb"><a href="#page=feedback">← Human preference</a></p><h1>Dataset inspector</h1></div></div>
+    <article class="pcard big mnarrow">
+      <div><div class="phead" style="justify-content:flex-start;gap:10px;margin-bottom:6px"><span class="num">${fbPairs(d)} pairs${one || d.compare ? "" : " per annotator"}</span></div>
+        <h1>${esc(d.name)}</h1><p class="muted" id="fbabout" style="max-width:76ch;margin-top:10px;font-size:16px">${esc(d.about)}${d.url ? ` Source: <a href="${d.url}" target="_blank" rel="noopener">${esc(d.source)}</a>.` : ""}</p></div>
+      <section class="sec"><h2>${d.compare ? "Differences across datasets" : one ? "Which traits the feedback encourages" : "Which traits each annotator encourages"}</h2>
+        <div class="controls">${d.cols.length && !d.compare ? `<label>Votes ${fbSeg("data-fbs", one ? "main" : "each", [["each", "Each annotator"], ["main", esc(d.main.name)]])}</label>` : ""}${fbMetricSeg(k)}<label>Show as ${fbSeg("data-fbv", table ? "table" : "chart", [["chart", "Chart"], ["table", "Table"]])}</label></div>
+        <p class="fmetric" id="fbhow">${FBM[k].about}</p>
+        <p class="muted small" id="fbread" style="max-width:76ch;margin:0">${one ? `Traits are sorted by ${fbLow(k)}.` : each ? `Traits are sorted by the ${fbLow(k)} of ${esc(d.main.name.toLowerCase())}.` : `Traits are sorted by the clear gap.`}${one || each ? "" : ` Clear gap: the distance between the 95% intervals of the two ${d.compare ? "datasets" : "annotators"} furthest apart, “overlap” where all intervals overlap.`} ${table ? "Below each value is its 95% interval" : `${one ? "Error bars" : "Bands"} show the 95% interval`}${k === "rel" ? "." : "; greyed values are not significant."}${one && k === "s" ? " A rare trait can be significant with a strength near 0: Cohen’s kappa shows how strongly it is preferred where it occurs." : ""}</p>
+        ${table ? "" : fbKey(cols)}
+        ${table ? fbTable(cols, rows, k, tests) : fbRows(cols, rows, k, { tests, tight, groups: one && k === "s" })}</section>
+      <p class="msrc small muted">Reproduces ${FBFIG[d.id].map(x => x[0]).join(", ").replace(/, ([^,]*)$/, " and $1")} of the paper. ${fbSource(k === "rel" ? 0 : tests)}${each ? " · pairs without a preference of an annotator are left out for that annotator" : ""}</p>
+    </article>`;
+  }
+  const all = fbCompare();
+  const more = (x, text) => `<div><a class="more" style="text-decoration:none" href="${link({ page: "feedback", data: x.id })}">${text} →</a></div>`;
   return `<div class="hero"><h1>Human preference</h1>
-      <p class="hsub">Which personality traits do human feedback datasets encourage?</p></div>
-    <div class="door soon" style="align-self:center;align-items:center;text-align:center;max-width:420px;width:100%"><h2>Coming soon</h2><p>We will be migrating this data to the new website soon. Until then, the human feedback datasets can be explored in the <a href="https://classic.feedbackforensics.com" target="_blank" rel="noopener">classic app</a>.</p></div>`;
+      <p class="hsub">Which personality traits do human feedback datasets encourage?</p>
+      <p class="muted" id="fbnote" style="max-width:64ch;font-size:15px">Results from our <a href="https://arxiv.org/abs/2509.26305" target="_blank" rel="noopener">NeurIPS 2026 paper</a>. They use the <a href="#page=traits&set=v1">v1 traits</a>, labelled by ${esc(FB.annotator)} with the <a href="#page=annotator" data-pvgo="v1">v1 annotator</a>.</p></div>
+    <div class="sec"><h2>Feedback datasets</h2>
+      <p class="muted" id="fbintro" style="max-width:76ch;margin-top:-6px">A trait is encouraged when the preferred response of a pair shows it more often than the rejected one. Numbers are strength: the share of pairs where the preferred response shows the trait more, minus the share where the rejected one does (−1 to +1).</p><div class="fdeck">${FB.datasets.map(fbCard).join("")}</div></div>
+    <section class="fpanel tight"><h2>Differences across datasets</h2>
+      <p class="muted small" id="fbcompare">The five traits whose strength differs most clearly between the datasets; bands show the 95% interval. MultiPref: ${esc(FB.datasets.find(x => x.cols.length).main.name.toLowerCase())}.</p>
+      ${fbKey(all.cols)}${fbRows(all.cols, fbOrder(all.cols, "s").slice(0, 5), "s", { tight: true })}
+      ${more(all, `All ${N} traits across the datasets`)}</section>
+    <div class="sec ffine"><h2>Mapping from the paper</h2>
+      <p id="fbrepro">These pages reproduce the human feedback results of the paper, recomputed from the same annotated data. All values match the published figures; the 95% intervals are bootstrapped, so a bound can differ by 0.01 from the paper’s.</p>
+      <ul class="fmap" id="fbmap">${[...FB.datasets, all].flatMap(x => FBFIG[x.id].map(([f, what, view]) => `<li>${f}: <a href="${link({ page: "feedback", data: x.id })}" data-fbgo="${view}">${what}</a></li>`)).join("")}</ul></div>`;
 }
 function homeView() {
   const recent = [...M].sort((a, b) => (b.released || "").localeCompare(a.released || "") || b.version - a.version);
@@ -2768,6 +2934,8 @@ function pageMeta(page, r) {
     return [`${m.name} personality: style, tone & character | ${site}`, `How ${m.name} differs from other AI models in style, tone and character, with example answers.`];
   }
   if (page === "trait" && r.set !== "v1") { const t = T.find(x => x.id === r.trait); return [`${t.name}: Measured across AI models | ${site}`, `${t.name} (${t.does}): which AI models show this trait most and least, with example answers.`]; }
+  if (page === "feedback" && fbData(r)) { const d = fbData(r); return d.compare ? [`Compare feedback datasets | ${site}`, `Where ${FB.datasets.map(x => x.name).join(", ").replace(/, ([^,]*)$/, " and $1")} differ in the personality traits their preferences encourage in AI model responses.`]
+    : [`${d.name}: Personality traits encouraged by human feedback | ${site}`, `Which personality traits the preferences in ${d.name} encourage and discourage in AI model responses: all ${FB.traits.length} traits of the paper.`]; }
   return ({
     models: [`Model personalities overview | ${site}`, `Overview of differences in style, tone and character across AI models.`],
     time: [`AI model personalities over time | ${site}`, `How the style, tone and character of AI model families changed from release to release.`],
@@ -2776,7 +2944,7 @@ function pageMeta(page, r) {
     annotator: [`The AI annotator | ${site}`, `The settings and the prompt of the AI annotator that compares two model answers on personality traits.`],
     traits: [`Personality traits of AI models | ${site}`, `The traits of style, tone and character that Feedback Forensics measures in AI model answers, each with its definition.`],
     game: [`Which model wrote this? A guessing game | ${site}`, `Pick an AI model, then tell its answers from those of other models. The other model gets more similar with every right answer.`],
-    feedback: [`Human preference | ${site}`, `Which personality traits human feedback datasets encourage in AI models.`],
+    feedback: [`Human preference | ${site}`, `Which personality traits human feedback datasets (Chatbot Arena, MultiPref, PRISM) encourage in AI models.`],
   })[page] || [`${site}: Style, tone & character of AI models`, `Feedback Forensics is a toolkit to measure non-capability personality traits of AI models (style, tone & character). Presented at NeurIPS 2026.`];
 }
 // BUILD ONLY: from here to END BUILD ONLY is used by build_site.py while it draws the pages, and left out of the published script
@@ -2815,7 +2983,7 @@ if (BASE) window.FF_CARD = () => {
 };
 // what build_site.py needs to write the static site: the pages there are, and the data as files
 if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, endpoint: m.endpoint, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, reference: !!m.ref })),
-  traits: T.map(t => ({ id: t.id, name: t.name, category: t.category, definition: t.does, low_agreement: !!t.low })), reference: REF, csv: csvFor(M) });
+  traits: T.map(t => ({ id: t.id, name: t.name, category: t.category, definition: t.does, low_agreement: !!t.low })), reference: REF, csv: csvFor(M), feedback: FB ? [...FB.datasets.map(d => d.id), "compare"] : [] });
 // The page as Markdown, for language models: build_site.py writes it next to each page as index.md. Models, traits and the
 // lists are written from the data, with the numbers the page shows; prose (method, annotator, explanations) is converted
 // from what was drawn. Links go to the Markdown of other pages, under `root`.
@@ -2913,6 +3081,24 @@ if (BASE) window.FF_MARKDOWN = root => {
       `${rows.filter(x => x.clear).length} of ${rows.length} traits clearly changed between models.${sc.undated.length ? ` ${sc.undated.length} models have no release date and are not shown.` : ""}${sc.early ? ` ${sc.early} earlier models are not shown.` : ""} Traits are listed by how much they changed. Strengths and intervals for every model: [CSV](${root}data/model-personalities.csv).`,
       "## Models in each group, in order of release\n\n" + sc.series.map(s => `- ${s.name}: ` + s.models.map(m => `${a(short(m, s), link({ model: m.id }))} (${m.released})`).join(", ")).join("\n"),
       ...rows.map(x => `## ${x.t.name}${x.clear ? " (clearly changed)" : ""}\n\nThe answer ${x.t.does}.\n\n` + sc.series.map(s => `- ${s.name}: ` + s.models.map(m => { const v = val(m, x.t.i, "rank"); return `${short(m, s)} ${v.v}${v.lo === v.hi ? "" : ` (${v.lo}–${v.hi})`}`; }).join(", ")).join("\n"))];
+  } else if (page === "feedback" && FB) {
+    const d = fbData(r), N = FB.traits.length, tr = i => FB.traits[i];  // v1 traits have no Markdown page
+    const val = (c, i, k, tests) => { const sig = k === "rel" || fbSig(c, i, tests); return fbFmt(k, fbVal(c, i, k), sig) + (sig ? "" : " (n.s.)"); }, civ = (c, i, k) => `${FBM[k].fmt(c.ci[k][i][0])} to ${FBM[k].fmt(c.ci[k][i][1])}`;
+    const full = (cols, rows, tests = N * cols.length) => cols.length === 1 ? table(["Response that …", "Strength", "95% interval", "Relevance", "Cohen’s kappa"], rows.map(i => [tr(i), val(cols[0], i, "s", tests), civ(cols[0], i, "s"), ...["rel", "kappa"].map(k => val(cols[0], i, k, tests))]))
+      : table(["Response that …", ...cols.map(c => c.name), "Clear gap"], rows.map(i => [tr(i), ...cols.map(c => `${val(c, i, "s", tests)} (${civ(c, i, "s")})`), fbGapText(cols, i, "s")]));
+    const metrics = Object.values(FBM).map(m => "- " + m.about.replace(/<b>(.*?)<\/b>/, "**$1**")).join("\n"), src = md($(".msrc") || $("#fbnote"));
+    const NSF = t => `n.s. = not significant (one-tailed binomial test, direction chosen from the data, p < 0.05 after Bonferroni correction for ${t} tests).`;
+    if (d) { const cols = fbCols(d);
+      body = [md($("#fbabout")), `${fbPairs(d)} pairs${cols.length > 1 && !d.compare ? " per annotator" : ""}. ${src}`, "## Metrics", metrics,
+        `## All ${N} traits`, cols.length === 1 ? `Sorted by strength. ${NSF(N)}` : `Strength of each trait per ${d.compare ? "dataset" : "annotator"}, with its 95% interval. ${cols.length > 1 && !d.compare ? `Sorted by the strength of ${d.main.name.toLowerCase()}.` : "Sorted by the clear gap."} Clear gap: the distance between the 95% intervals of the two furthest apart. ${NSF(N * cols.length)}`,
+        full(cols, fbOrder(cols, "s", cols.length > 1 && !d.compare ? d.main : undefined)), `See also: ${a("the other feedback datasets", "#page=feedback")}.`];
+    } else {
+      const all = fbCompare();
+      body = [src,
+        "## Feedback datasets\n\n" + [...FB.datasets, all].map(x => `- ${a(x.name, link({ page: "feedback", data: x.id }))}: ${x.about}${x.main ? ` ${fbN(x.main.n)} pairs.` : ""}`).join("\n"),
+        "## Differences across datasets", md($("#fbcompare")), full(all.cols, fbOrder(all.cols, "s").slice(0, 5)),
+        "## Mapping from the paper", md($("#fbrepro")), [...FB.datasets, all].flatMap(x => FBFIG[x.id].map(([f, what]) => `- ${f}: ${a(what, link({ page: "feedback", data: x.id }))}`)).join("\n")];
+    }
   } else if (page === "annotator") body = [prose()];
   else if (page === "how") {  // the formula is drawn as a picture: in words here, with the example the picture uses
     const m = recent[0], top = [...traits].sort((x, y) => m.s[y.i] - m.s[x.i])[0], c = m.counts[top.i];
@@ -2923,13 +3109,13 @@ if (BASE) window.FF_MARKDOWN = root => {
     body = [`A toolkit for measuring non-capability personality traits in AI models: their style (how an answer is written and laid out), tone (how it sounds) and character (how it engages the user). Introduced in our [NeurIPS 2026 paper](https://arxiv.org/abs/2509.26305).`,
       "Helpful AI models need the right style, tone and character, not just capabilities. But getting these traits right has proven surprisingly hard:\n\n" + NEWS.map(([, who, when, head, , u]) => `- ${who}, ${when}: [${head}](${u})`).join("\n"),
       "## Results", [door("Model personalities", "#page=models", "how each model’s style, tone and character compare"), door("Models over time", "#page=time", "how they changed between releases"),
-        door("Weirdness ranking", "#page=weirdness", "which models’ traits sit furthest from other models’"), "- Human preference: which personality traits human feedback datasets encourage (coming soon)"].join("\n"),
+        door("Weirdness ranking", "#page=weirdness", "which models’ traits sit furthest from other models’"), door("Human preference", "#page=feedback", "which personality traits human feedback datasets encourage")].join("\n"),
       "## Recent models", recentList(recent.slice(0, 3)),
       "## Learn more", [door("How it works", "#page=how", "the method"), door("The AI annotator", "#page=annotator", "its settings and prompt"), door("Traits", "#page=traits", `the ${T.length} traits and their definitions`),
         "- [GitHub](https://github.com/rdnfn/feedback-forensics): the open-source toolkit, to run the analysis on your own models and data", "- [Paper](https://arxiv.org/abs/2509.26305): the method, its validation and the full results",
         "- [Dataset](https://huggingface.co/datasets/rdnfn/ff-model-personality): responses from ~47 models (2023 to 2026) to the same 445 prompts, plus personality annotations"].join("\n")];
   }
-  return [`# ${title.replace(/ | Feedback Forensics$/, "")}`, `> ${desc.replace(/[.,] [Ww]ith example answers\./, ".")}`, ...body].filter(Boolean).join("\n\n") + "\n";
+  return [`# ${title.replace(/ \| Feedback Forensics$/, "")}`, `> ${desc.replace(/[.,] [Ww]ith example answers\./, ".")}`, ...body].filter(Boolean).join("\n\n") + "\n";
 };
 // END BUILD ONLY
 function render() {
@@ -2940,7 +3126,7 @@ function render() {
   const page = r.model ? "model" : r.page === "models" ? "models" : r.page === "trait" ? ((r.set === "v1" ? V1.traits : T).some(x => x.id === r.trait) ? "trait" : "traits") : r.page || "home";
   const y = scrollY, xs = $("#xscroll"), xkeep = xs && render.xkey === page + "/" + r.trait ? xs.scrollLeft : null;
   if (page !== "game") document.documentElement.classList.remove("gpage", "gplaying", "gsetting"); else gFromLink(r);
-  view.innerHTML = page === "model" ? modelView(r) : page === "time" ? timeView(r) : page === "trait" ? (r.set === "v1" ? traitViewV1(r) : traitView(r)) : page === "traits" ? (r.set === "v1" ? traitsViewV1() : traitsView(r)) : page === "how" ? howView() : page === "annotator" ? annotatorView() : page === "feedback" ? feedbackView() : page === "weirdness" ? weirdView(r) : page === "game" ? gameView() : page === "models" ? homeView() : landingView();
+  view.innerHTML = page === "model" ? modelView(r) : page === "time" ? timeView(r) : page === "trait" ? (r.set === "v1" ? traitViewV1(r) : traitView(r)) : page === "traits" ? (r.set === "v1" ? traitsViewV1() : traitsView(r)) : page === "how" ? howView() : page === "annotator" ? annotatorView() : page === "feedback" ? feedbackView(r) : page === "weirdness" ? weirdView(r) : page === "game" ? gameView() : page === "models" ? homeView() : landingView();
   watchScenes();
   if (page === "game") requestAnimationFrame(gameFrame);
   const latest = M.at(-1);
@@ -2951,8 +3137,9 @@ function render() {
     + `<a href="#page=game" class="navgame${page === "game" ? " on" : ""}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>Game</a>`;  // the game is not a section like the others: a button of its own
   const inModels = page === "models" || page === "time" || page === "model" || page === "weirdness", inTraits = page === "how" || page === "annotator" || page === "traits" || page === "trait";
   if (page === "trait") S[r.set === "v1" ? "lastTraitV1" : "lastTrait"] = r.trait;
-  $("#subnav").classList.toggle("open", inModels || inTraits);
-  if (inModels || inTraits) $("#subnav").innerHTML = (inModels ? [["Overview", "#page=models", page === "models"],
+  const inFeedback = page === "feedback" && !!FB;
+  $("#subnav").classList.toggle("open", inModels || inTraits || inFeedback);
+  if (inModels || inTraits || inFeedback) $("#subnav").innerHTML = (inFeedback ? [["Overview", "#page=feedback", !fbData(r)], ...FB.datasets.map(d => [esc(d.name), link({ page: "feedback", data: d.id }), d.id === r.data]), ["Compare", "#page=feedback&data=compare", r.data === "compare"]] : inModels ? [["Overview", "#page=models", page === "models"],
     ["Inspector", link({ model: r.model || (byId[S.lastModel] ? S.lastModel : [...M].sort((a, b) => (b.released || "").localeCompare(a.released || ""))[0].id) }), page === "model"],
     ["Over time", "#page=time", page === "time"], ["Weirdness", "#page=weirdness", page === "weirdness"]]
     : [["Method", "#page=how", page === "how"], ["Annotator", "#page=annotator", page === "annotator"], ["Traits", r.set === "v1" ? "#page=traits&set=v1" : "#page=traits", page === "traits"], ["Trait inspector", r.set === "v1" ? link({ page: "trait", set: "v1", trait: page === "trait" ? r.trait : S.lastTraitV1 || V1.traits[0].id }) : link({ page: "trait", trait: page === "trait" ? r.trait : S.lastTrait || visible()[0].id }), page === "trait"]])
@@ -3002,11 +3189,12 @@ function tipTarget(e) {
     if (d < bd) { bd = d; best = c; }
   }
   if (tipTarget.on !== best) { tipTarget.on?.classList.remove("on"); best?.classList.add("on"); tipTarget.on = best; }
-  return svg ? best : e.target.closest?.("[data-tip]");
+  return svg ? best : e.target.closest?.("[data-tip],[data-tiph]");
 }
 const tipAt = (t, e) => { if (!t.matches("svg.trend circle")) return showTip(t, e.clientX, e.clientY); const r = t.getBoundingClientRect(); showTip(t, r.left + r.width / 2, r.top + r.height / 2); };
 function showTip(target, x, y) {
-  tip.textContent = target.dataset.tip; tip.hidden = false;
+  if (target.dataset.tiph) tip.innerHTML = target.dataset.tiph; else tip.textContent = target.dataset.tip;
+  tip.hidden = false;
   const w = tip.offsetWidth, h = tip.offsetHeight;
   tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, x - w / 2)) + "px";
   tip.style.top = (y - h - 14 < 6 ? y + 18 : y - h - 14) + "px";
@@ -3016,6 +3204,10 @@ document.addEventListener("click", e => {
   let b;
   { const d = $(".pvsel[open]"); if (d && !el(".pvsel")) d.open = false; }
   if ((b = el("[data-pv]"))) { S.pv = b.dataset.pv; render.keep = true; return render(); }
+  if ((b = el("[data-fbm]"))) { S.fbMetric = b.dataset.fbm; render.keep = true; return render(); }
+  if ((b = el("[data-fbs]"))) { S.fbVotes = b.dataset.fbs; render.keep = true; return render(); }
+  if ((b = el("[data-fbv]"))) { S.fbView = b.dataset.fbv; render.keep = true; return render(); }
+  if ((b = el("[data-fbgo]"))) [S.fbMetric, S.fbVotes, S.fbView] = [...b.dataset.fbgo.split(","), "chart"];  // a link to a dataset page that opens it on one view
   if ((b = el("[data-pvgo]"))) S.pv = b.dataset.pvgo;  // a link to the annotator page that opens it on one version
   if (el("#menubtn")) { const open = $(".top").classList.toggle("open"); $("#menubtn").setAttribute("aria-expanded", open); return; }
   if (el("#nav a")) $(".top").classList.remove("open");

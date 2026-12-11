@@ -29,7 +29,7 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).parent  # the source: page.html, copy.json and the data files of build_data.py
 ROOT = HERE.parent.parent
 ORIGIN = "http://site.local"  # only used inside the headless browser
-PAGES = ["models", "models/time", "models/weirdness", "how", "how/annotator", "how/traits"]  # besides the home page, models and traits
+PAGES = ["models", "models/time", "models/weirdness", "how", "how/annotator", "how/traits", "human-pref"]  # besides the home page, models and traits
 HIDDEN = ["game"]  # built like the other pages, but kept out of the sitemap and of search engines
 # what the artifact host adds around page.html
 RESET = (":root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}"
@@ -53,7 +53,7 @@ def split_page(base, out):
     assert "<title>" not in head and not tail.strip() and "<script>" not in body and all(p in body for p in PLACEHOLDERS.values()) and BRAND in body, "page.html no longer has the expected skeleton"
     (out / "app.css").write_text(css)
     (out / "app.js").write_text(js)
-    for name in ("data.js", "data_v1.js"):
+    for name in ("data.js", "data_v1.js", "data_feedback.js"):
         assert f'<script src="{name}">' in body, name
         body = body.replace(f'<script src="{name}">', f'<script src="{base}{name}">')
     body = body.replace(BRAND, BRAND.replace("#", base)) + f'\n<script src="{base}app.js"></script>\n'
@@ -197,9 +197,9 @@ def main():
     copy = json.loads((HERE / "copy.json").read_text())
 
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("models", "how", "examples", "responses", "game"):  # pages and files of models and traits that no longer exist must not stay
+    for name in ("models", "how", "human-pref", "examples", "responses", "game"):  # pages and files of models and traits that no longer exist must not stay
         shutil.rmtree(out / name, ignore_errors=True)
-    for name in ("data.js", "data_v1.js"):
+    for name in ("data.js", "data_v1.js", "data_feedback.js"):
         shutil.copy2(HERE / name, out / name)
     for name in ("examples", "responses", "game"):
         shutil.copytree(HERE / name, out / name, dirs_exist_ok=True)
@@ -224,7 +224,7 @@ def main():
 
         tab.goto(ORIGIN + base + "404.html")
         data = tab.evaluate("window.FF_EXPORT()")
-        paths = [""] + [p + "/" for p in PAGES + HIDDEN] + [f"models/{m['id']}/" for m in data["models"]] + [f"how/traits/{t['id']}/" for t in data["traits"]]
+        paths = [""] + [p + "/" for p in PAGES + HIDDEN] + [f"models/{m['id']}/" for m in data["models"]] + [f"how/traits/{t['id']}/" for t in data["traits"]] + [f"human-pref/{d}/" for d in data["feedback"]]
         for path in paths:
             tab.goto("about:blank")
             tab.goto(ORIGIN + base + path)
@@ -305,6 +305,7 @@ page also links to it with <link rel="alternate" type="text/markdown">. The link
 - [Weirdness ranking]({at("models/weirdness/index.md")}): which models' traits sit furthest from other models'
 - [How it works]({at("how/index.md")}) and [the AI annotator]({at("how/annotator/index.md")})
 - [Traits]({at("how/traits/index.md")})
+- [Human preference]({at("human-pref/index.md")}): which traits human feedback datasets encourage, with one page per dataset
 - One page per model: {at("models/<id>/index.md")}, for example [{models[-1]["name"]}]({at("models/" + models[-1]["id"] + "/index.md")})
 - One page per trait: {at("how/traits/<id>/index.md")}, for example [{data["traits"][0]["name"]}]({at("how/traits/" + data["traits"][0]["id"] + "/index.md")})
 """
