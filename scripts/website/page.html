@@ -830,6 +830,9 @@ footer a{color:var(--ink2)}
 .ghowart{height:64px;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;gap:6px;flex:none} .ghowart s{text-decoration:none;color:var(--ink3);font-size:15px}
 .ghow li h3{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:8px;line-height:1.25} .ghow li h3 span{flex:none;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;display:inline-flex;align-items:center;justify-content:center}
 .ghow li p{font-size:13.5px;line-height:1.5;color:var(--ink2);margin:5px 0 0} .ghowfoot{font-size:13.5px;color:var(--ink2);text-align:center;margin:0} .ghowfoot b{color:var(--ink);font-weight:600}
+.ghowmore{background:var(--card);border:1.5px solid var(--rule);border-radius:11px;padding:12px 14px 13px} .ghowmore h3{font-size:14.5px;font-weight:600;margin-bottom:8px}
+.ghowmore dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 16px;margin:0;font-size:13.5px;line-height:1.5} .ghowmore dt{font-weight:600;color:var(--ink)} .ghowmore dd{margin:0;color:var(--ink2)}
+@media (max-width:720px){.ghowmore dl{grid-template-columns:1fr;gap:2px} .ghowmore dd{margin-bottom:7px;font-size:13px}}
 .ghowrival{margin-top:8px;padding-top:15px;border-top:2px dashed var(--panel-line)} .ghowrival h3{font-size:18px;font-weight:700;display:flex;align-items:center;gap:9px} .ghowrival svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ghowrival svg .s{fill:currentColor;stroke:none} .ghowrival p{font-size:14px;color:var(--ink2);margin:3px 0 0}
 .ghacard u.h1{background:var(--hl1)} .ghacard u.h3{background:var(--hl3)} .ghacard b:empty{display:none} .ghacard:has(b:empty){justify-content:center}
@@ -957,6 +960,18 @@ footer a{color:var(--ink2)}
   .gpip.now::before,.gpip.now::after{animation:gpulse 1.6s ease-in-out infinite}
   .gpanes.deal .gans{animation:gdeal .34s ease-out both} .gpanes.deal .gans+.gans{animation-delay:.07s}
 }
+/* where to press next: the start button and "Next pair" send out a ring and a glint, the two "This is ..." buttons light up in turn */
+@media (prefers-reduced-motion:no-preference){
+  .gstart,.gacts .gbtn.primary{position:relative;overflow:hidden;animation:gcall 2s ease-out infinite}
+  .gstart::after,.gacts .gbtn.primary::after,.gchoose::after{content:"";position:absolute;inset:0;pointer-events:none;transform:translateX(-100%);animation:gshine 2.6s ease-in-out infinite;
+    background:linear-gradient(105deg,transparent 35%,rgb(255 255 255/.38) 50%,transparent 65%)}
+  .gchoose{position:relative;overflow:hidden;animation:gnudge 2.6s ease-in-out infinite} .gchoose::after{background:linear-gradient(105deg,transparent 35%,color-mix(in srgb,var(--blue-line) 22%,transparent) 50%,transparent 65%)}
+  .gans+.gans .gchoose,.gans+.gans .gchoose::after{animation-delay:1.3s}
+  .gchoose:hover,.gchoose:focus-visible,.gchoose:active{animation:none}
+}
+@keyframes gcall{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--blue-line) 60%,transparent)}70%,100%{box-shadow:0 0 0 14px transparent}}
+@keyframes gshine{0%,50%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@keyframes gnudge{0%,60%,100%{background:var(--soft);color:var(--ink)}30%{background:var(--blue-bg);color:var(--blue-ink)}}
 @keyframes gin{from{opacity:0;transform:translateY(8px) scale(.985)}}
 @keyframes gname{from{opacity:0;transform:translateX(-8px)}}
 @keyframes gbump{40%{transform:scale(1.32);color:var(--green-ink)}}
@@ -2520,7 +2535,7 @@ function gHow() {
   const steps = [
     [`<span class="ghachip">GPT</span><span class="ghachip on">Claude</span><span class="ghachip">Gemini</span>`, "Pick your model", "Choose a family, then a model. You get a cheat sheet of its habits: the traits where it is more extreme than most models."],
     [card("A") + card("B", "me"), "One prompt, two answers", "One answer is from your model, the other from an opponent model. Read both and pick the one you think is yours."],
-    [pip(1) + `<s>›</s>` + pip(.5) + `<s>›</s>` + pip(.1), "It gets harder", `The other models are ranked by how far they are from yours on its tell-tale traits. Each round the opponent is drawn at random around a point that moves from the far end to the near end over ${GRAMP} right answers.`],
+    [pip(1) + `<s>›</s>` + pip(.5) + `<s>›</s>` + pip(.1), "It gets harder", "The opponent model starts out very different from yours. With every right answer it is drawn from models more like yours, and the prompts get less telling."],
     [pip(1, "done") + pip(.6, "done") + pip(.3, "done") + pip(.1, "lost"), "One miss ends the run", "Your score is the number you get right in a row. You earn a bonus point each time you are right and our trait classifier is wrong."]];
   const bar = (w, c) => `<i class="ghabar ${c}" style="--w:${w}"></i>`;
   const rival = [
@@ -2530,6 +2545,11 @@ function gHow() {
   return `<div class="ghowveil" data-g="how"></div><div class="ghow" id="ghow" role="dialog" aria-label="How the game works"><div class="ghowhead"><b>How the game works</b><button class="more" data-g="how">Close</button></div>
     <ol>${steps.map(li).join("")}</ol>
     <p class="ghowfoot">After each guess, <mark class="hl hl1">highlighter</mark> in the answers shows what gave your model away.</p>
+    <div class="ghowmore"><h3>In detail: how each round is drawn</h3><dl>
+      <dt>Opponent, Random</dt><dd>The other models are ranked by how far they are from yours on its tell-tale traits. The opponent is drawn at random around a point in that ranking. The point starts at the least similar models and reaches the most similar after ${GRAMP} right answers, slowly at first. A model you have just met is unlikely to come back.</dd>
+      <dt>Opponent, picked</dt><dd>Always the model you picked, so the models never get closer. The prompts still get harder.</dd>
+      <dt>Prompt</dt><dd>The prompts are ranked by how clearly the two answers differ on those traits. The first round draws from the clearest eighth, and the pool widens with every right answer until any prompt can come up. No prompt comes twice in a run.</dd>
+      <dt>A or B</dt><dd>Which answer is shown as A is a coin flip.</dd></dl></div>
     <div class="ghowrival" id="ghowrival"><h3>${BOTSVG}Your rival: our trait classifier</h3><p>It plays every pair alongside you. It does not read the answers itself: it works from an AI annotator’s judgement of each trait.</p></div>
     <ol class="three">${rival.map(li).join("")}</ol>
     ${C ? `<p class="ghowfoot">It is right in <b>${pct(C.accuracy)}</b> of all the game’s pairs, and in ${pct(C.accuracy_known)} when it knows both models. Beat it for a bonus point.</p>` : ""}</div>`;
