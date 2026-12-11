@@ -195,56 +195,63 @@ CLASSIFIER_C = 0.1  # strength of the classifier's L2 penalty, as scikit-learn's
 
 
 def train_classifier(models, raws, use, held_out):
-    """The game's own player: a softmax regression that names the model from the annotations of one answer alone.
-    Its features are, for each trait in `use`, the annotator's vote against the reference answer (none, reference,
-    model, both, inconsistent) and whether the answer has marks for it. It is fitted on the answers to the prompts
-    NOT in `held_out` (the game's prompts), so in the game it meets only answers it has never seen.
-    Returns ({model id: [bias, weights]} and the share of the game's pairs in which it picks the right answer, first
-    without knowing the other model (the more likely answer among all models), then knowing it)."""
+    """The game's own player. It is given two answers to one prompt and the model to find, and reads, per trait in
+    `use`, a transitive vote: each answer stands below, level with or above the reference answer on the trait (the
+    annotator's vote; the reference answer itself is level), and the difference of the two is which answer shows the
+    trait more. With it goes the difference of "has marks for the trait". Per model it has one weight for each of
+    the two per trait: how much "my answer shows more of this" speaks for the model. It is a logistic regression
+    without intercept, fitted for every model on its answers against every other model's, on the prompts NOT in
+    `held_out` (the game's prompts), so in the game it meets only pairs it has never seen.
+    Returns ({model id: [a weight per trait for the vote, then one per trait for the marks]} and the share of the
+    game's pairs in which it picks the right answer, first without knowing the other model, then knowing it: then
+    it goes by the difference of the two models' weights)."""
     from scipy.optimize import minimize
 
-    def features(codes):
-        x = np.zeros(1 + 6 * len(use), dtype=np.float32)
-        x[0] = 1
-        for j, i in enumerate(use):
-            x[1 + 6 * j + codes[i] // 2] = 1
-            x[1 + 6 * j + 5] = codes[i] % 2
-        return x
+    ids = [m["id"] for m in models]
+    ref = next((k for k, m in enumerate(models) if m.get("ref")), None)
+    level, marked, ref_marked = np.array([0, -1, 1]), {}, {}
+    seen = {}  # (model, prompt): the answer's level per trait, its marks, and the reference answer's marks beside it
+    for k, raw in enumerate(raws):
+        for prompt, *_, codes in raw:
+            if codes:
+                c = np.array([codes[i] for i in use])
+                seen[k, prompt] = level[c >> 2].astype(np.float32), (c >> 1 & 1).astype(np.float32), (c & 1).astype(np.float32)
 
-    players = [(m["id"], raw) for m, raw in zip(models, raws) if not m.get("ref")]
-    X = np.array([features(c) for _, raw in players for prompt, *_, c in raw if prompt not in held_out])
-    y = np.array([k for k, (_, raw) in enumerate(players) for prompt, *_ in raw if prompt not in held_out])
-    n, d, k = len(y), X.shape[1], len(players)
-    onehot = np.eye(k, dtype=np.float32)[y]
+    def gap(a, b, prompt):
+        """Answer of model a minus answer of model b; None if one of them is missing."""
+        if a == ref or b == ref:
+            other = seen.get((b if a == ref else a, prompt))
+            if other is None:
+                return None
+            x = np.concatenate([other[0], other[1] - other[2]])  # the other model's answer minus the reference's
+            return -x if a == ref else x
+        one, two = seen.get((a, prompt)), seen.get((b, prompt))
+        return None if one is None or two is None else np.concatenate([one[0] - two[0], one[1] - two[1]])
 
-    def loss(w):
-        w = w.reshape(k, d)
-        z = X @ w.T
-        z -= z.max(1, keepdims=True)
-        logp = z - np.log(np.exp(z).sum(1, keepdims=True))
-        grad = (np.exp(logp) - onehot).T @ X
-        grad[:, 1:] += w[:, 1:] / CLASSIFIER_C  # the bias is not penalised
-        return -logp[np.arange(n), y].sum() + (w[:, 1:] ** 2).sum() / (2 * CLASSIFIER_C), grad.ravel().astype(np.float64)
+    prompts = sorted({prompt for _, prompt in seen})
+    weights = []
+    for a in range(len(models)):
+        X = np.array([x for p in prompts if p not in held_out for b in range(len(models)) if b != a for x in [gap(a, b, p)] if x is not None])
 
-    w = minimize(loss, np.zeros(k * d), jac=True, method="L-BFGS-B", options={"maxiter": 500}).x.reshape(k, d)
-    # the game on the held-out prompts: for every pair of models and every prompt, is the target's answer the one that
-    # looks more like the target than like the other model?
-    seen = {(a, prompt): features(c) @ w.T for a, (_, raw) in enumerate(players) for prompt, *_, c in raw if prompt in held_out}
-    lse = lambda z: z.max() + np.log(np.exp(z - z.max()).sum())
-    blind, known = [], []  # not told which model the other one is (as the visitor in the usual game), and told
-    for (a, prompt), za in seen.items():
-        for b in range(k):
-            zb = seen.get((b, prompt))
-            if b != a and zb is not None:
-                for out, mine, other in ((blind, za[a] - lse(za), zb[a] - lse(zb)), (known, za[a] - za[b], zb[a] - zb[b])):
-                    out.append(0.5 if mine == other else float(mine > other))
-    return {mid: [round(float(v), 3) for v in w[c]] for c, (mid, _) in enumerate(players)}, float(np.mean(blind)), float(np.mean(known))
+        def loss(w):  # each pair counts twice, once from each side; the two losses are equal
+            z = X @ w
+            return 2 * np.logaddexp(0, -z).sum() + (w**2).sum() / (2 * CLASSIFIER_C), (-2 * X.T @ (1 / (1 + np.exp(z))) + w / CLASSIFIER_C).astype(np.float64)
+
+        weights.append(minimize(loss, np.zeros(X.shape[1]), jac=True, method="L-BFGS-B", options={"maxiter": 500}).x)
+    blind, known = [], []
+    for a in range(len(models)):
+        for b in range(len(models)):
+            for p in prompts:
+                if a != b and p in held_out and (x := gap(a, b, p)) is not None:
+                    for out, lean in ((blind, weights[a] @ x), (known, (weights[a] - weights[b]) @ x)):
+                        out.append(0.5 if lean == 0 else float(lean > 0))
+    return {mid: [round(float(v), 3) for v in w] for mid, w in zip(ids, weights)}, float(np.mean(blind)), float(np.mean(known))
 
 
 def write_game(models, raws, prompt_index, traits, min_side_agreement):
     """game/: for the guessing game, the full answers of every model to the prompts that suit it, with the marks
-    of each trait as [start, end] ("*" = the whole answer) and the features the game's classifier reads (one digit
-    per trait it uses: vote * 2 + marked). Kept are short prompts that nearly every model
+    of each trait as [start, end] ("*" = the whole answer) and what the game's classifier reads (one character
+    per trait it uses, see build_model). Kept are short prompts that nearly every model
     answered at a length that reads quickly: the median answer within GAME_WORDS and nine in ten within
     GAME_MAX_WORDS. Longer answers are left out one by one. classifier.js holds the classifier's weights."""
     words = {}
@@ -268,7 +275,7 @@ def write_game(models, raws, prompt_index, traits, min_side_agreement):
     size = 0
     for m, raw in zip(models, raws):
         answers = {
-            prompt_index[prompt]: [text, {i: s if s == "*" else [list(x) for x in s] for i, s in spans.items()}] + (["".join(str(codes[i]) for i in use)] if codes else [])
+            prompt_index[prompt]: [text, {i: s if s == "*" else [list(x) for x in s] for i, s in spans.items()}] + (["".join("0123456789ab"[codes[i]] for i in use)] if codes else [])
             for prompt, text, spans, _, codes in raw
             if prompt in keep and len(text.split()) <= GAME_MAX_WORDS and "�" not in text  # marks are positions in the text, so a broken text is left out whole
         }
@@ -332,7 +339,9 @@ def build_model(path, trait_keys, families, rng, prompt_index, ref_answers):
         ref_text, ref_spans, ref_voted = ref_answers.setdefault(comp["prompt"], (comp[f"response_{ref}"]["text"], {}, set()))
         shown = responses[prompt_index[comp["prompt"]]] = {"h": clip(text, HEAD_CHARS), "w": [words[tgt], words[ref]], "t": {}}
         spans, voted = {}, set()  # marks of the model's answer per trait; traits voted for the model
-        codes = []  # per trait, for the game's classifier: the vote and whether the answer has marks, as one digit
+        # per trait, for the game's classifier: 4 * (0 level with the reference answer, 1 below it, 2 above it)
+        # + 2 * (the answer has marks) + (the reference answer has marks in this comparison)
+        codes = []
         raw.append((comp["prompt"], text, spans, voted, codes))
         for i, key in enumerate(trait_keys):
             ann = comp["annotations"].get(key, {})
@@ -343,7 +352,8 @@ def build_model(path, trait_keys, families, rng, prompt_index, ref_answers):
                 spans[i] = [(m["start"], m["end"]) for m in ann["marks"][tgt] if isinstance(m, dict) and m.get("start") is not None]
             elif marked == "*" and vote == "t":
                 spans[i] = "*"  # judged on the whole answer (e.g. length): present, nothing to quote
-            codes.append({"": 0, "r": 1, "t": 2, "b": 3, "i": 4}[vote] * 2 + bool(marked))
+            beside = (ann.get("marks") or {}).get(ref)
+            codes.append({"r": 4, "t": 8}.get(vote, 0) + 2 * bool(marked) + bool(beside == "*" or isinstance(beside, list) and any(isinstance(m, dict) and m.get("start") is not None for m in beside)))
             if vote or marked:
                 shown["t"][i] = [vote, marked]
             if vote == "t":

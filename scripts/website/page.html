@@ -833,7 +833,7 @@ footer a{color:var(--ink2)}
 .ghowrival{margin-top:8px;padding-top:15px;border-top:2px dashed var(--panel-line)} .ghowrival h3{font-size:18px;font-weight:700;display:flex;align-items:center;gap:9px} .ghowrival svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ghowrival svg .s{fill:currentColor;stroke:none} .ghowrival p{font-size:14px;color:var(--ink2);margin:3px 0 0}
 .ghacard u.h1{background:var(--hl1)} .ghacard u.h3{background:var(--hl3)} .ghacard b:empty{display:none} .ghacard:has(b:empty){justify-content:center}
-.ghaticks{display:grid;grid-template-columns:repeat(3,11px);gap:4px} .ghaticks i{width:11px;height:11px;border-radius:3px;border:1.5px solid var(--panel-line);background:var(--card)} .ghaticks i.on{background:var(--ink);border-color:var(--ink)}
+.ghavs{font-size:11px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em} .ghaticks{display:grid;grid-template-columns:repeat(3,11px);gap:4px} .ghaticks i{width:11px;height:11px;border-radius:3px;border:1.5px solid var(--panel-line);background:var(--card)} .ghaticks i.on{background:var(--ink);border-color:var(--ink)}
 .ghabars{display:flex;flex-direction:column;gap:4px;width:92px} .ghabar{display:block;height:6px;border-radius:3px;width:calc(var(--w)*46px)} .ghabar.p{background:var(--s1);margin-left:46px} .ghabar.n{background:var(--s2);margin-left:calc(46px - var(--w)*46px)}
 .ghabars{background:linear-gradient(var(--panel-line),var(--panel-line)) 45.5px 0/1.5px 100% no-repeat}
 .ghaodds{display:grid;grid-template-columns:auto 78px auto;align-items:center;gap:5px 7px;font-size:11.5px} .ghaodds b{font-weight:700;color:var(--ink2)} .ghaodds em{font-style:normal;color:var(--ink3);font-variant-numeric:tabular-nums}
@@ -2466,25 +2466,25 @@ function gTells(m, o, k) {
   for (const x of [...shown, ...odd]) x.hue = !x.len && hue < 4 && [A[1][x.t.i], B[1][x.t.i]].some(Array.isArray) ? hue++ : null;
   return { shown, odd, rest, any: rows.length };
 }
-// The site's own player, to measure the visitor against: a softmax regression (fitted by build_data.py on the prompts that
-// are not in the game) that reads only what the annotator recorded for one answer: per trait, the vote against the
-// reference answer and whether the answer has marks. Per model: [bias, then per trait 5 weights for the vote and 1 for marks].
-// Like the visitor, it is not told which model the other one is: it picks the answer that is more likely the visitor's
-// model's among all models. Against a model the visitor chose, it picks the answer that looks more like the visitor's
-// model than like that one. `top`: the traits it went by.
-// No guess when the reference model plays: its answers have no votes.
+// The site's own player, to measure the visitor against: a logistic regression fitted by build_data.py on the prompts
+// that are not in the game. Per model: a weight per trait for the vote, then a weight per trait for the marks.
+// It reads a transitive vote per trait: both answers were judged against the same reference answer, so the two
+// votes say which of them shows the trait more. Each model has a weight per trait for "my answer shows more of this"
+// and one for "my answer has marks for it"; the classifier adds them up over the traits and picks the side that
+// comes out ahead. Like the visitor, it is not told which model the other one is; against a model the visitor
+// chose, it goes by the difference of the two models' weights. `top`: the traits it went by.
 function gGuess(r) {
-  const C = window.FF_GAME_CLF, wa = C.models[G.model], wb = C.models[r.opp], f = r.order.map(id => window.FF_GAME[id][r.k][2]);
-  if (!wa || !wb || !f[0] || !f[1]) return null;
-  // what trait j of an answer adds to a model's score; against a known model the other side is that model, against an
-  // unknown one it is the average model (per trait) and all models together (for the choice)
-  const add = (w, x, j) => { const c = +x[j], at = 1 + 6 * j; return w[at + (c >> 1)] + (c & 1) * w[at + 5]; };
-  const all = Object.values(C.models), score = (w, x) => C.traits.reduce((s, i, j) => s + add(w, x, j), w[0]);
-  const rest = (x, j) => G.vs ? add(wb, x, j) : all.reduce((s, w) => s + add(w, x, j), 0) / all.length;
-  const per = C.traits.map((i, j) => add(wa, f[0], j) - rest(f[0], j) - add(wa, f[1], j) + rest(f[1], j));
-  const lse = x => { const z = all.map(w => score(w, x)), top = Math.max(...z); return top + Math.log(z.reduce((s, v) => s + Math.exp(v - top), 0)); };
-  const lean = G.vs ? per.reduce((a, b) => a + b, 0) : score(wa, f[0]) - lse(f[0]) - score(wa, f[1]) + lse(f[1]), side = lean >= 0 ? 0 : 1;
-  return { side, ok: r.order[side] === G.model, top: per.map((v, j) => [side ? -v : v, T[C.traits[j]].name]).filter(x => x[0] > 0.15).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]) };
+  const C = window.FF_GAME_CLF, n = C.traits.length, w = C.models[G.model], wo = G.vs ? C.models[r.opp] : null;
+  const f = r.order.map(id => window.FF_GAME[id][r.k][2]);  // one character per trait; the reference model's answers have none
+  if (!w || (G.vs && !wo) || (!f[0] && !f[1])) return null;
+  // per trait, where an answer stands against the reference answer (-1 below, 0 level, 1 above) and whether it has
+  // marks; the reference answer itself is level, with the marks noted beside the other answer
+  const read = s => C.traits.map((t, j) => { const c = parseInt(f[f[s] ? s : 1 - s][j], 36); return f[s] ? [[0, -1, 1][c >> 2], c >> 1 & 1] : [0, c & 1]; });
+  const a = read(0), b = read(1), of = j => w[j] - (wo ? wo[j] : 0);
+  // the transitive vote (which answer shows the trait more) and the difference in marks, each times its weight
+  const per = C.traits.map((t, j) => of(j) * (a[j][0] - b[j][0]) + of(n + j) * (a[j][1] - b[j][1]));
+  const side = per.reduce((x, y) => x + y, 0) >= 0 ? 0 : 1;
+  return { side, ok: r.order[side] === G.model, top: per.map((v, j) => [side ? -v : v, T[C.traits[j]].name]).filter(x => x[0] > 0.15).sort((x, y) => y[0] - x[0]).slice(0, 2).map(x => x[1]) };
 }
 // an answer with the marks of the given traits ([trait index, highlighter number]) painted in; where marks overlap the first trait wins
 function gMarked(text, marks, hues) {
@@ -2523,13 +2523,13 @@ function gHow() {
     [pip(1, "done") + pip(.6, "done") + pip(.3, "done") + pip(.1, "lost"), "One miss ends the run", "Your score is the number you get right in a row. You earn a bonus point each time you are right and our trait classifier is wrong."]];
   const bar = (w, c) => `<i class="ghabar ${c}" style="--w:${w}"></i>`;
   const rival = [
-    [card("", "", true) + `<s>›</s><span class="ghaticks"><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i></i><i></i></span>`, "It reads the marks, not the words", `It never sees an answer’s text. For each of ${C ? C.traits.length : "the"} traits it gets what an AI annotator noted: whether the answer shows the trait more or less than a reference answer to the same prompt, and whether a passage was marked.`],
-    [`<span class="ghabars">${bar(.9, "p") + bar(.35, "n") + bar(.6, "p") + bar(.75, "n") + bar(.2, "p")}</span>`, "It has learned every model’s habits", `From answers to prompts that are not in the game, it learned how much each trait speaks for or against each of the ${n - 1} models that play: one weight per model and trait, fitted by a regression.`],
-    [`<span class="ghaodds"><b>A</b><i style="--w:.78" class="on"></i><em>78%</em><b>B</b><i style="--w:.22"></i><em>22%</em></span>`, "It picks the likelier answer", `For both answers it works out how likely each is to be from your model rather than any other, and takes the higher. It knows only what you know: which model to find, and the other model only if you picked a specific one.`]];
+    [card("A", "", true) + `<span class="ghavs">vs</span>` + card("B"), "It compares the two answers, trait by trait", `It never sees the text. For each of ${C ? C.traits.length : "the"} traits, an AI annotator noted whether an answer shows the trait more or less than a reference answer to the same prompt. Side by side, the two notes say which answer shows it more.`],
+    [`<span class="ghabars">${bar(.9, "p") + bar(.35, "n") + bar(.6, "p") + bar(.75, "n") + bar(.2, "p")}</span>`, "It has learned every model’s habits", `From prompts that are not in the game, it learned for each of the ${n} models how much “my answer shows more of this trait” speaks for that model, or against it: one weight per model and trait.`],
+    [`<span class="ghaodds"><b>A</b><i style="--w:.78" class="on"></i><em>ahead</em><b>B</b><i style="--w:.22"></i><em></em></span>`, "It adds up the evidence", `Every trait on which the answers differ pushes towards A or B, as hard as its weight. It picks the side that comes out ahead. It knows only what you know: which model to find, and the other model only if you picked a specific one.`]];
   return `<div class="ghowveil" data-g="how"></div><div class="ghow" id="ghow" role="dialog" aria-label="How the game works"><div class="ghowhead"><b>How the game works</b><button class="more" data-g="how">Close</button></div>
     <ol>${steps.map(li).join("")}</ol>
     <p class="ghowfoot">After each guess, <mark class="hl hl1">highlighter</mark> in the answers shows what gave your model away.</p>
-    <div class="ghowrival" id="ghowrival"><h3>${BOTSVG}Your rival: our trait classifier</h3><p>It plays every pair alongside you, with the same information and none of the reading.</p></div>
+    <div class="ghowrival" id="ghowrival"><h3>${BOTSVG}Your rival: our trait classifier</h3><p>It plays every pair alongside you. It gets the annotator’s notes on both answers, and none of the text.</p></div>
     <ol class="three">${rival.map(li).join("")}</ol>
     ${C ? `<p class="ghowfoot">It is right in <b>${pct(C.accuracy)}</b> of all the game’s pairs, and in ${pct(C.accuracy_known)} when it knows both models. Beat it for a bonus point.</p>` : ""}</div>`;
 }
@@ -2594,7 +2594,7 @@ function gPlay() {
 function gClf(r, right, over) {
   const c = r.clf; if (!c) return "";
   const played = G.trail.filter(x => x.clf !== null), won = played.filter(x => x.clf).length;
-  return `<p class="gclf">${BOTSVG}<span><span data-tip="A regression that sees only the annotator's votes and marks for each answer, never the text.\nFitted on prompts that are not in the game. It is right in ${pct(window.FF_GAME_CLF[G.vs ? "accuracy_known" : "accuracy"])} of all pairs${G.vs ? " when it knows both models" : ", without knowing the other model"}.\nPress to see how it works." data-g="how" data-at="ghowrival" role="button" tabindex="0">Our trait classifier</span> picked ${"AB"[c.side]}${c.top.length ? `, going by ${esc(c.top.join(" and ").toLowerCase())}` : ""}: ${c.ok ? (right ? "right as well." : "right this time.") : right ? "wrong. <b>+1 bonus</b> for beating it." : "wrong too."}${over ? ` Over your run it got ${won} of ${played.length} pairs${G.bonus ? `, and you beat it ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}.` : ""}</span></p>`;
+  return `<p class="gclf">${BOTSVG}<span><span data-tip="A regression that sees only the annotator's votes and marks for the two answers, never the text.\nFitted on prompts that are not in the game. It is right in ${pct(window.FF_GAME_CLF[G.vs ? "accuracy_known" : "accuracy"])} of all pairs${G.vs ? " when it knows both models" : ", without knowing the other model"}.\nPress to see how it works." data-g="how" data-at="ghowrival" role="button" tabindex="0">Our trait classifier</span> picked ${"AB"[c.side]}${c.top.length ? `, going by ${esc(c.top.join(" and ").toLowerCase())}` : ""}: ${c.ok ? (right ? "right as well." : "right this time.") : right ? "wrong. <b>+1 bonus</b> for beating it." : "wrong too."}${over ? ` Over your run it got ${won} of ${played.length} pairs${G.bonus ? `, and you beat it ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}.` : ""}</span></p>`;
 }
 // the bar above a round: the model to find, the ramp (one pip per right answer; the two dots draw closer as the
 // models do) and the streak
