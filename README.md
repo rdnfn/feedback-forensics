@@ -21,7 +21,7 @@
 > **Update:** [Paper](https://arxiv.org/abs/2509.26305) accepted at NeurIPS 2026 E&D. We will be presenting this work at NeurIPS Paris on [Fri, 11 Dec 2026](https://neurips.cc/virtual/2026/loc/paris/139671), come by!
 
 
-**Feedback Forensics is an open-source toolkit to measure AI personality changes**. Beyond raw capabilities, *model personality traits*, such as tone and sycophancy, also matter to users. Feedback Forensics can help you track *(1) personality changes encouraged by your human (or AI) feedback datasets*, and *(2) personality traits exhibited by your AI models*. Feedback Forensics includes a *Python API*, an *annotation CLI*, and a visualisation app*. We also provide a corresponding online platform at [feedbackforensics.com](https://feedbackforensics.com) tracking personality traits in popular models and datasets.
+**Feedback Forensics is an open-source toolkit to measure AI personality changes**. Beyond raw capabilities, *model personality traits*, such as tone and sycophancy, also matter to users. Feedback Forensics can help you track *(1) personality changes encouraged by your human (or AI) feedback datasets*, and *(2) personality traits exhibited by your AI models*. Feedback Forensics includes a *Python API*, an *annotation CLI*, and a *visualisation app*. We also provide a corresponding online platform at [feedbackforensics.com](https://feedbackforensics.com) tracking personality traits in popular models and datasets.
 
 
 | *Use-case 1:*<br>Finding personality changes encouraged by feedback data| *Use-case 2:*<br>Measuring personality changes across models|
