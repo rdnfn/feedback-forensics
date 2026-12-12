@@ -1,12 +1,12 @@
 <p align="center">
   <a href="https://feedbackforensics.com/">
-  <img src="src/feedback_forensics/assets/feedback_forensics_logo.png" alt="Feebdack Forensics Logo" width="330px"></a>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/logo_dark.png"><img src="docs/img/logo_light.png" alt="Feedback Forensics Logo" width="330px"></picture></a>
   <br>
   <a href="https://feedbackforensics.com/">
-  <img src="docs/img/demo_v4.gif" alt="" width="650px"></a>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/demo_v5_dark.png"><img src="docs/img/demo_v5_light.png" alt="" width="650px"></picture></a>
   <br>
   <a href="https://feedbackforensics.com/">
-  <img src="docs/img/button_demo_v2.png" alt="Run demo" width="170px"></a>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/button_app_dark.png"><img src="docs/img/button_app_light.png" alt="Go to app" width="140px"></picture></a>
   <br>
   <a href="https://pypi.org/project/feedback-forensics/">
   <img alt="PyPI" src="https://img.shields.io/pypi/v/feedback-forensics?logo=python&logoColor=f59e0d&labelColor=black&color=52525b"></a>
@@ -21,14 +21,14 @@
 > **Update:** [Paper](https://arxiv.org/abs/2509.26305) accepted at NeurIPS 2026 E&D. We will be presenting this work at NeurIPS Paris on [Fri, 11 Dec 2026](https://neurips.cc/virtual/2026/loc/paris/139671), come by!
 
 
-**Feedback Forensics is an open-source toolkit to measure AI personality changes**. Beyond raw capabilities, *model personality traits*, such as tone and sycophancy, also matter to users. Feedback Forensics can help you track *(1) personality changes encouraged by your human (or AI) feedback datasets* ([tutorial](https://docs.feedbackforensics.com/en/latest/guide/feedback.html)), and *(2) personality traits exhibited by your AI models* ([tutorial](https://docs.feedbackforensics.com/en/latest/guide/models.html)). Feedback Forensics includes a *Python API*, an *annotation CLI*, and a *[Gradio](https://www.gradio.app/) visualisation app*. We also provide a corresponding online platform at [feedbackforensics.com](https://feedbackforensics.com) tracking personality traits in popular models and datasets.
+**Feedback Forensics is an open-source toolkit to measure AI personality changes**. Beyond raw capabilities, *model personality traits*, such as tone and sycophancy, also matter to users. Feedback Forensics can help you track *(1) personality changes encouraged by your human (or AI) feedback datasets*, and *(2) personality traits exhibited by your AI models*. Feedback Forensics includes a *Python API*, an *annotation CLI*, and a visualisation app*. We also provide a corresponding online platform at [feedbackforensics.com](https://feedbackforensics.com) tracking personality traits in popular models and datasets.
 
 
 | *Use-case 1:*<br>Finding personality changes encouraged by feedback data| *Use-case 2:*<br>Measuring personality changes across models|
 |:---:|:---:|
-|*What personality traits is Chatbot Arena encouraging?*|*What personality traits changed between Llama 3 and Llama 4?*|
-|<img src="docs/img/example_feedback_v1.png" alt="example_feedback" width="350px">|<img src="docs/img/example_models_v1.png" alt="example_models" width="350px">|
-<a href="https://classic.feedbackforensics.com/?data=chatbot_arena"><img src="docs/img/button_demo_v2.png" alt="Run demo" width="110px"></a>  <a href="https://docs.feedbackforensics.com/en/latest/guide/feedback.html"><img src="docs/img/button_tutorial.png" alt="Open tutorial" width="110px"></a>|<a href="https://classic.feedbackforensics.com/?data=model_comparison&ann_cols=model_metallamallama370binstruct,model_metallamallama4maverick"><img src="docs/img/button_demo_v2.png" alt="Run demo" width="110px"></a>  <a href="https://docs.feedbackforensics.com/en/latest/guide/models.html"><img src="docs/img/button_tutorial.png" alt="Open tutorial" width="110px"></a>|
+|*What personality traits is Chatbot Arena encouraging?*|*What personality traits changed between GPT-5 and GPT-6.2?*|
+|<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/example_feedback_v2_dark.png"><img src="docs/img/example_feedback_v2_light.png" alt="example_feedback" width="350px"></picture>|<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/example_models_v2_dark.png"><img src="docs/img/example_models_v2_light.png" alt="example_models" width="350px"></picture>|
+<a href="https://feedbackforensics.com/human-pref/chatbot-arena/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/button_example_dark.png"><img src="docs/img/button_example_light.png" alt="View example in app" width="185px"></picture></a>|<a href="https://feedbackforensics.com/models/gpt-6.2-astra/?vs=gpt-5"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/button_example_dark.png"><img src="docs/img/button_example_light.png" alt="View example in app" width="185px"></picture></a>|
 
 ## Docs 📖
 
@@ -68,10 +68,6 @@ This will start the Gradio interface on localhost port 7860 (e.g. http://localho
 
 > [!NOTE]
 > To load more pre-annotated results, run `feedback-forensics --load-web-datasets`. This will load datasets from [HuggingFace](https://huggingface.co/datasets/rdnfn/ff-public-results).
-
-**Next steps**
-
-See the [getting started guides in the docs](https://docs.feedbackforensics.com/en/dev-docs-update/guide/index.html) to analyse your own feedback datasets and models.
 
 ### Python interface
 
