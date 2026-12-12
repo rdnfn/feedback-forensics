@@ -67,3 +67,69 @@ How the build works:
   page drops rows with an unknown model, an impossible streak or a bad name. Delete rows in the sheet to moderate.
 - It also writes `sitemap.xml`, `robots.txt`, `CNAME`, `404.html`, `llms.txt` and the data as files under `data/`.
 - Never edit files in `website/` by hand: the next build overwrites them. Change `page.html` or the build script.
+
+## Model personality dataset
+
+The dataset [rdnfn/ff-model-personality](https://huggingface.co/datasets/rdnfn/ff-model-personality) (`data/v4`) is
+updated with `ff-model-comparison`. It creates the missing generations, pairs each model with the reference model
+(GPT-4o, 2024-11-20) and annotates the pairs. A model that already has a file in `annotations/` is skipped.
+
+Every answer of an API call is kept in the call store, the private dataset `rdnfn/ff-cache`. It also records
+the batches under way, so a run can be continued on another machine. Always download it before a run and upload it
+after one, or paid calls are lost.
+
+Needed: an OpenRouter key, and a Hugging Face token with write access to both datasets. Locally they are
+`OPENROUTER_API_KEY` and `HF_TOKEN` in the environment. In the Claude Code cloud environment they are network
+secrets for `openrouter.ai` and `huggingface.co`: a proxy adds them to the requests after these leave the session,
+so they are not in the session's environment. The pipeline does not start without `OPENROUTER_API_KEY`: if it is
+not set there, set it to a placeholder before running (`export OPENROUTER_API_KEY=placeholder`), and check with
+one call that OpenRouter accepts it.
+
+Before any API run beyond a small smoke test (a few calls), state the models, the number of calls, the lanes (batch
+or live) and the estimated cost, and wait for an explicit yes. Never print the keys.
+
+Work on the branch `staging`, but run the pipeline of `main`, so install the package from there. Then get the
+dataset and the call store:
+
+    pip install "feedback-forensics[website] @ git+https://github.com/rdnfn/feedback-forensics@main"
+    hf download rdnfn/ff-model-personality --repo-type dataset --local-dir forensics-data/ff-model-personality \
+        --include "data/v4/*"
+    hf download rdnfn/ff-cache --repo-type dataset --local-dir ff_cache
+
+Add models (named as on OpenRouter, e.g. `openrouter/anthropic/claude-opus-5.5`). The settings are those of v4; the
+command fails before any call if they differ from the existing annotations:
+
+    ff-model-comparison \
+        --prompts-file forensics-data/ff-model-personality/data/v4/config/prompts.json \
+        -m openrouter/openai/gpt-4o-2024-11-20 <models> \
+        -r openrouter/openai/gpt-4o-2024-11-20 \
+        -o forensics-data/ff-model-personality/data/v4 --cache-dir ff_cache \
+        --annotator-model openrouter/anthropic/claude-haiku-5.5 --position-debias \
+        --prompt-version v2 --reasoning-effort low --max-wait 10
+
+The batch API is used where it is cheapest, and a batch can take up to a day: first those of the generations, then
+those of the annotations. Exit code 3 means calls are still in batches. Run the same command again later, until it
+exits with 0. In v4, annotation cost about $0.8 per model.
+
+After every run, also an unfinished one, save the call store:
+
+    hf upload rdnfn/ff-cache ff_cache . --repo-type dataset \
+        --exclude ".router/lock" --exclude ".router/state.jsonl"
+
+Once the command exits with 0, nothing is published yet:
+
+1. Check the log for failed generations and update `data/v4/README.md` (number of models, comparisons and votes,
+   the table of added models).
+2. Add the new models to `scripts/website/config.json` and build the data files and the site from the `staging`
+   checkout (see Website).
+3. Show the user the rebuilt site in an artifact: `scripts/website/page.html` as `index.html`, with the data files.
+   Wait for their approval.
+
+After the approval, publish:
+
+    hf upload rdnfn/ff-model-personality forensics-data/ff-model-personality/data/v4 data/v4 --repo-type dataset \
+        --exclude "tmp/*"
+    git add scripts/website && git commit -m "Website: add <models>" && git push origin staging
+    git -C website add -A && git -C website commit -m "Rebuild" && git -C website push
+
+Whilst batch generation may take up to a day, try at increasing intervals to check if it has come again (e.g. 5min, 10min, 20min, 40min,1h,2h,5h,10h,24h), often it will return much sooner (less than 1h). Schedule your own wakeup accordingly.
