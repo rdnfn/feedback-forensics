@@ -903,7 +903,7 @@ footer a{color:var(--ink2)}
 .ghacard{width:46px;height:48px;border:1.5px solid var(--panel-line);border-radius:6px;background:var(--card);display:flex;flex-direction:column;gap:4px;padding:5px 6px;font-style:normal}
 .ghacard b{font-size:9.5px;line-height:1;color:var(--ink3)} .ghacard u{display:block;height:3px;border-radius:2px;background:var(--rule)} .ghacard u:last-child{width:60%}
 .ghacard.me{border-color:var(--s1);box-shadow:0 0 0 2.5px color-mix(in srgb,var(--s1) 22%,transparent);transform:translateY(-3px)} .ghacard.me b{color:var(--s1)}
-@media (prefers-reduced-motion:no-preference){.ghow{animation:gin .28s ease-out both}}
+@media (prefers-reduced-motion:no-preference){[data-anim~="how"] .ghow{animation:gin .28s ease-out both}}
 @media (max-width:900px){.ghow ol{grid-template-columns:repeat(2,minmax(0,1fr))} .ghow ol.three{grid-template-columns:1fr} .ghow ol.three li{flex-direction:row;align-items:center;gap:14px} .ghow ol.three .ghowart{width:130px}}
 .ghero h1 .facet{white-space:normal}
 .gsetup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,350px);gap:26px 40px;align-items:start} .gsetup.one{grid-template-columns:minmax(0,1fr)}
@@ -1021,11 +1021,12 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
 .gev{font-size:13.5px;color:var(--ink2)}
 .gload{padding:60px 0;text-align:center;color:var(--ink3)}
 @media (prefers-reduced-motion:no-preference){
-  .gverdict{animation:gin .32s cubic-bezier(.2,.9,.3,1.2) both} .gwhy{animation:gin .25s ease-out both}
-  .gans.me .gname,.gans.them .gname{animation:gname .35s cubic-bezier(.2,.9,.3,1.3) both}
+  /* entrances run once, for the action that causes them (data-anim, set by gameDraw), not each time the game is drawn again */
+  [data-anim~="pick"] .gverdict{animation:gin .32s cubic-bezier(.2,.9,.3,1.2) both} [data-anim~="pick"] .gwhy,[data-anim~="why"] .gwhy{animation:gin .25s ease-out both}
+  [data-anim~="pick"] .gans.me .gname,[data-anim~="pick"] .gans.them .gname{animation:gname .35s cubic-bezier(.2,.9,.3,1.3) both}
   .gscore b.bump{animation:gbump .45s cubic-bezier(.2,.9,.3,1.4)}
   .gpip.now::before,.gpip.now::after{animation:gpulse 1.6s ease-in-out infinite}
-  .gpanes.deal .gans{animation:gdeal .34s ease-out both} .gpanes.deal .gans+.gans{animation-delay:.07s}
+  [data-anim~="deal"] .gpanes.deal .gans{animation:gdeal .34s ease-out both} [data-anim~="deal"] .gpanes.deal .gans+.gans{animation-delay:.07s}
 }
 /* where to press next: the start button, "Next pair" and the two "This is ..." buttons send out a ring (inwards on the answers, which their cards would clip), both answers at the same moment */
 @media (prefers-reduced-motion:no-preference){
@@ -2968,6 +2969,9 @@ function gameDraw(after) {
   el.innerHTML = gameBody();
   if (BASE) for (const a of el.querySelectorAll('a[href^="#"]')) a.setAttribute("href", toUrl(a.getAttribute("href")));
   if (k !== null && k === gameDraw.k) el.querySelectorAll(".gtext").forEach((x, j) => (x.scrollTop = keep[j] || 0));
+  const pair = G.phase === "play" && G.round ? G.round.k + "|" + G.round.opp + "|" + G.streak : null;  // a new pair is dealt once, also when its answers arrive after the round is drawn
+  el.dataset.anim = (G.anim || "") + (pair && pair !== gameDraw.pair && el.querySelector(".gpanes.deal") ? " deal" : ""); G.anim = "";
+  if (el.querySelector(".gpanes")) gameDraw.pair = pair;
   gameDraw.k = G.round?.k ?? null; G.bump = false;
   gameFrame();
   const panes = $("#gpanes"); if (panes && panes.scrollWidth > panes.clientWidth + 4) panes.scrollLeft = panes.children[G.pane]?.offsetLeft - panes.offsetLeft || 0;
@@ -2981,14 +2985,14 @@ function gameAct(act, b) {
   if (act === "fam") { G.fam = b.dataset.id; G.model = null; G.step = 2; gSync(); return gameDraw(show(".gmodels")); }
   if (act === "model") { G.model = b.dataset.id; G.step = 3; gSync(); return gameDraw(show("#gstart")); }
   if (act === "howmore") { G.howmore = !G.howmore; const y = $("#ghow")?.scrollTop || 0; return gameDraw(el => { const box = el.querySelector("#ghow"); box.scrollTop = y; if (G.howmore) box.scrollTo({ top: Math.max(0, el.querySelector(".ghowtoggle").offsetTop - 64), behavior: "smooth" }); }); }  // the button moves up under the box's title, the details follow it
-  if (act === "how") { G.how = !G.how; const at = b.dataset.at; G.howmore = !!at; return gameDraw(el => { if (G.how) { const box = el.querySelector("#ghow"); box.scrollTop = at ? el.querySelector("#" + at).offsetTop - 12 : 0; } }); }
+  if (act === "how") { G.how = !G.how; G.anim = "how"; const at = b.dataset.at; G.howmore = !!at; return gameDraw(el => { if (G.how) { const box = el.querySelector("#ghow"); box.scrollTop = at ? el.querySelector("#" + at).offsetTop - 12 : 0; } }); }
   if (act === "back") { G.step = Math.max(1, G.step - 1); return gameDraw(); }
   if (act === "ofam") {  // the other model's family; its newest model is taken until the visitor picks one
     G.ofam = b.dataset.id || null; G.vs = gFamilies().find(f => f.id === G.ofam)?.models.find(x => x.id !== G.model)?.id || null; gSync();
     return gameDraw(show("#gstart"));
   }
   if (act === "vs") { G.vs = b.dataset.id; gSync(); return gameDraw(show("#gstart")); }
-  if (act === "board") { G.board = !G.board; G.lbmsg = ""; if (G.board) lbLoad(); return gameDraw(el => { if (G.board && lbCan() && matchMedia("(hover:hover)").matches) el.querySelector("#glbname")?.focus(); }); }
+  if (act === "board") { G.board = !G.board; G.anim = "how"; G.lbmsg = ""; if (G.board) lbLoad(); return gameDraw(el => { if (G.board && lbCan() && matchMedia("(hover:hover)").matches) el.querySelector("#glbname")?.focus(); }); }
   if (act === "lbadd") return lbSend();
   if (act === "lbretry") { lbLoad(); return gameDraw(); }
   if (act === "other") { G.shared = false; G.step = 1; return gameDraw(); }
@@ -2999,13 +3003,13 @@ function gameAct(act, b) {
   if (act === "retry") { G.failed = false; return gameDraw(); }
   if (act === "start") { Object.assign(G, { phase: "play", streak: 0, bonus: 0, trail: [], record: false, copied: false, failed: false, sent: false, board: false, lbmsg: "", prev: G.best[gKey()] || 0 }); G.pane = 0; G.round = gNewRound(); return gameDraw(top); }
   if (act === "next" && G.phase === "reveal") { G.phase = "play"; G.pane = 0; G.round = G.next || gNewRound(); G.next = null; G.record = false; return gameDraw(top); }
-  if (act === "why" && r && r.pick !== null) { G.why = !G.why; return gameDraw(el => { if (G.why) el.querySelector("#gwhy")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); }
+  if (act === "why" && r && r.pick !== null) { G.why = !G.why; G.anim = "why"; return gameDraw(el => { if (G.why) el.querySelector("#gwhy")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); }
   if (act === "copy") {
     const text = `I told ${m.name} from ${G.vs ? byId[G.vs].name : "other AI models"} ${G.streak} time${G.streak === 1 ? "" : "s"} in a row${G.bonus ? ` and beat its trait classifier ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}. Can you? ${gShareUrl()}`;
     return navigator.clipboard?.writeText(text).then(() => { G.copied = true; gameDraw(); }, () => {});
   }
   if (act === "pick" && G.phase === "play" && r && r.k !== null && r.pick === null) {
-    r.pick = +b.dataset.side;
+    r.pick = +b.dataset.side; G.anim = "pick";
     const ok = r.order[r.pick] === G.model;
     r.clf = gGuess(r);
     G.trail.push({ opp: r.opp, ok, clf: r.clf ? r.clf.ok : null });
