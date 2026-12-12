@@ -1337,8 +1337,8 @@ function typicalAnswer(m) {
   // "Show full answer": the whole answer with the same marks, from the model's examples file (loaded on demand)
   const F = (window.FF_FULL || {})[m.id]?.[at], full = S.full === m.id && !!F;
   if (S.full === m.id && !F) loadExamples(m);
-  const pieces = full ? (() => { const out = []; let pos = 0;
-    for (const [s, e, k] of F.marks) { if (s < pos) continue; if (s > pos) out.push([-1, F.text.slice(pos, s)]); out.push([k, F.text.slice(s, e)]); pos = e; }
+  const pieces = full ? (() => { const out = [], at = cpAt(F.text); let pos = 0;
+    for (const [s0, e0, k] of F.marks) { const s = at(s0), e = at(e0); if (s < pos) continue; if (s > pos) out.push([-1, F.text.slice(pos, s)]); out.push([k, F.text.slice(s, e)]); pos = e; }
     if (pos < F.text.length) out.push([-1, F.text.slice(pos)]); return out; })() : c.pieces;
   const windows = [[]]; for (const x of pieces) x[0] === -2 ? windows.push([]) : windows.at(-1).push([...x]);
   const any = pieces.some(x => x[0] >= 0), gap = `<p class="pgap" aria-label="Text left out"><span aria-hidden="true">⋯</span></p>`;
@@ -2800,9 +2800,16 @@ function gGuess(r) {
   const side = per.reduce((x, y) => x + y, 0) >= 0 ? 0 : 1;
   return { side, ok: r.order[side] === G.model, top: per.map((v, j) => [side ? -v : v, T[C.traits[j]].name]).filter(x => x[0] > 0.15).sort((x, y) => y[0] - x[0]).slice(0, 2).map(x => x[1]) };
 }
+// The positions of marks count characters as the dataset does (an emoji is one); a string here counts most emoji as
+// two. Gives the function that turns a position of the first kind into one of the second.
+function cpAt(text) {
+  if (!/[\uD800-\uDBFF]/.test(text)) return x => x;
+  const at = [0]; for (const ch of text) at.push(at[at.length - 1] + ch.length);
+  return x => at[Math.min(x, at.length - 1)];
+}
 // an answer with the marks of the given traits ([trait index, highlighter number]) painted in; where marks overlap the first trait wins
 function gMarked(text, marks, hues) {
-  const spans = hues.flatMap(([i, h]) => Array.isArray(marks[i]) ? marks[i].map(([a, b]) => [a, b, h]) : []);
+  const at = cpAt(text), spans = hues.flatMap(([i, h]) => Array.isArray(marks[i]) ? marks[i].map(([a, b]) => [at(a), at(b), h]) : []);
   // blank space before and after an answer is left out: an answer that opens with a blank line would give its model away at a glance
   const from = text.length - text.trimStart().length, to = Math.max(from, text.trimEnd().length);
   if (!spans.length) return esc(text.slice(from, to));
