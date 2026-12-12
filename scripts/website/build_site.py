@@ -8,17 +8,20 @@ CNAME file GitHub Pages needs). `--base` is the path under it, for a preview som
 Every model and trait gets a page of its own (models/<id>/, how/traits/<id>/) with its content in the HTML: each page
 is opened once in a headless browser (playwright, chromium) and what it draws is written into the file, so the
 pages never differ from what the script in page.html draws. The same script takes over when a page is opened.
-Also written: sitemap.xml, robots.txt, 404.html, llms.txt and the data as files (data/). No LLM is used.
+Also written: sitemap.xml, robots.txt, 404.html, llms.txt, the data as files (data/) and the site's icons, drawn from
+icon.svg. No LLM is used.
 
 Text edits made on the published artifact are read from copy.json.
 """
 
 import argparse
+import base64
 import html
 import json
 import mimetypes
 import re
 import shutil
+import struct
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -26,7 +29,8 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).parent  # the source: page.html, copy.json and the data files of build_data.py
 ROOT = HERE.parent.parent
 ORIGIN = "http://site.local"  # only used inside the headless browser
-PAGES = ["models", "models/time", "models/weirdness", "how", "how/annotator", "how/traits"]  # besides the home page, models and traits
+PAGES = ["models", "models/time", "models/weirdness", "how", "how/annotator", "how/traits", "human-pref"]  # besides the home page, models and traits
+HIDDEN = ["game"]  # built like the other pages, but kept out of the sitemap and of search engines
 # what the artifact host adds around page.html
 RESET = (":root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}"
          "body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}")
@@ -49,7 +53,7 @@ def split_page(base, out):
     assert "<title>" not in head and not tail.strip() and "<script>" not in body and all(p in body for p in PLACEHOLDERS.values()) and BRAND in body, "page.html no longer has the expected skeleton"
     (out / "app.css").write_text(css)
     (out / "app.js").write_text(js)
-    for name in ("data.js", "data_v1.js"):
+    for name in ("data.js", "data_v1.js", "data_feedback.js"):
         assert f'<script src="{name}">' in body, name
         body = body.replace(f'<script src="{name}">', f'<script src="{base}{name}">')
     body = body.replace(BRAND, BRAND.replace("#", base)) + f'\n<script src="{base}app.js"></script>\n'
@@ -72,6 +76,8 @@ def document(head, body, base, copy, title="", description="", url=None, drawn=N
 <meta name="description" content="{d}">
 {link}<meta property="og:type" content="website"><meta property="og:site_name" content="Feedback Forensics">
 <meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta name="twitter:card" content="{"summary_large_image" if image else "summary"}">
+<link rel="icon" href="{base}favicon.ico" sizes="32x32"><link rel="icon" href="{base}icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{base}apple-touch-icon.png"><link rel="manifest" href="{base}manifest.webmanifest">
 {card_meta(*image) if image else ""}<style>{RESET}</style>
 <script>(s => {{ window.FF_BASE = s.base; window.FF_COPY = s.copy; }})({setup})</script>
 {extra}{head}
@@ -109,20 +115,10 @@ CARD_CSS = """html,body{margin:0;padding:0;overflow:hidden;background:var(--bg)}
 .ogbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:.6em;font-size:32px;line-height:1.3}
 .ogbody h1{font-size:72px;line-height:1.08;font-weight:700;letter-spacing:-.015em;text-wrap:balance;margin:0}
 .ogbody .phead{font-size:.8em;gap:14px;justify-content:flex-start;margin-bottom:-.2em} .ogbody .phead .ptype{border-width:2.5px;padding:1px 14px}
-.ogbody .plogo{width:1.25em;height:1.25em} .ogbody .plogo.mono{font-size:1.15em} .ogbody .low{font-size:1em;border-width:2.5px;padding:1px 12px}
+.ogbody .plogo{width:1.25em;height:1.25em} .ogbody .plogo.mono{font-size:1.15em}
 .ogbody .plabel{font-size:.85em;margin:.3em 0 -.2em} .ogline{color:var(--ink2);margin:0;text-wrap:balance;max-width:32em}
-.ogstats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto minmax(190px,1fr) auto;gap:.45em .7em;align-items:center} .ogstats li{display:contents}
-.ogstats .pdir{font-size:.8em;text-align:center;border-width:2.5px;border-radius:8px;padding:0 .4em} .ogstats .prank{font-size:1em;text-align:left}
-.ogstats .ppos{height:16px;border-radius:8px;margin-left:.6em} .ogstats .ppos i{border-radius:7px;min-width:12px} .ppos.up i{background:var(--blue-line)} .ppos.down i{background:var(--red-line)}
-.ogcols{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:.2em} .ogcol{display:flex;flex-direction:column;gap:.35em;min-width:0}
-.ogrow{display:flex;align-items:center;gap:.5em;min-width:0} .ogrow .rname{gap:.4em} .ogrow .rname b{white-space:nowrap} .ogrow .rname .plogo{width:1.1em;height:1.1em}
-.ogrow .rank{font-size:.75em;border:2.5px solid var(--c);background:var(--b);color:var(--i);border-radius:8px;padding:0 .35em;min-width:5.6em;text-align:center}
-.ogcol.up{--c:var(--blue-line);--b:var(--blue-bg);--i:var(--blue-ink)} .ogcol.down{--c:var(--red-line);--b:var(--red-bg);--i:var(--red-ink)}
-.ogweird .ppos i{background:var(--brand)} .ogweird .rname{gap:.4em} .ogweird .rname .plogo{width:1.1em;height:1.1em}
-.ogrow .i,.ogstats .i{display:inline-block;min-width:1.5em;line-height:1.5em;border-radius:8px;text-align:center;font-weight:700}
-.og .i.p1{background:#e8b923;color:#2b2000} .og .i.p2{background:#c4c8cf;color:#22252a} .og .i.p3{background:#cd8a52;color:#2a1605}
-.ogsc{color:var(--ink2);font-weight:600;margin-left:.2em}
-.ogflow{display:flex;align-items:center;gap:.4em;margin-top:.4em;color:var(--arrow);font-weight:600} .ogflow .box{font-size:.8em;color:var(--ink);padding:.25em .6em;border-radius:10px;white-space:nowrap}
+.ogstats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto 1fr;gap:.45em .7em;align-items:center} .ogstats li{display:contents}
+.ogstats .pdir{font-size:.8em;text-align:center;border-width:2.5px;border-radius:8px;padding:0 .4em}
 .oglogos{display:flex;gap:30px;margin-top:.4em;color:var(--ink2)} .oglogos .plogo{width:46px;height:46px;color:var(--ink2)}
 .ogchips{display:flex;flex-wrap:wrap;gap:12px;margin-top:.3em} .ogchips .ptype{font-size:.85em;border-width:2.5px;padding:1px 14px}
 .ogf{color:var(--c);background:linear-gradient(101deg,transparent .2em,var(--t) .2em) no-repeat 0 60%/100% 70%;border-radius:4px;padding:0 .08em}"""
@@ -131,10 +127,38 @@ FIT = """html => { document.body.innerHTML = '<div class="og">' + html + '</div>
   return document.fonts.ready.then(() => {
     const og = document.querySelector('.og'), body = og.querySelector('.ogbody'), h = body.querySelector('h1');
     for (let s = 72; s > 40 && (h.offsetHeight > 2.3 * s || h.scrollWidth > h.clientWidth); s -= 2) h.style.fontSize = s + 'px';
-    const over = () => body.scrollHeight > body.clientHeight || og.scrollHeight > og.clientHeight || [...og.querySelectorAll('.ogcol,.ogrow,.rname')].some(e => e.scrollWidth > e.clientWidth);
+    const over = () => body.scrollHeight > body.clientHeight || og.scrollHeight > og.clientHeight || [...og.querySelectorAll('.pname')].some(e => e.scrollWidth > e.clientWidth);
     for (let s = 32; s > 20 && over(); s -= 1) body.style.fontSize = s + 'px';
     return [...document.fonts].some(f => f.family.replace(/"/g, '') === 'Rubik' && f.weight === '700' && f.status === 'loaded');
   }); }"""
+
+
+def write_icons(browser, out, base):
+    """The site's icons, all drawn from icon.svg: favicon.ico for browsers without SVG icons, and on a white tile with a
+    margin, the home-screen icons of iOS (apple-touch-icon.png) and Android (the manifest's, within the maskable safe zone)."""
+    svg = (HERE / "icon.svg").read_bytes()
+    (out / "icon.svg").write_bytes(svg)
+    tab = browser.new_page(color_scheme="light")
+    src = "data:image/svg+xml;base64," + base64.b64encode(svg).decode()
+
+    def png(size, margin=0.0):
+        tab.set_viewport_size({"width": size, "height": size})
+        tab.set_content(f'<body style="margin:0;background:{"#fff" if margin else "none"}"><img src="{src}" style="display:block;'
+                        f'width:{size * (1 - 2 * margin)}px;margin:{size * margin}px"></body>')
+        return tab.screenshot(omit_background=not margin)
+
+    ico = [png(s) for s in (16, 32, 48)]  # an ICO file of PNG images
+    offsets = [6 + 16 * len(ico) + sum(map(len, ico[:k])) for k in range(len(ico))]
+    (out / "favicon.ico").write_bytes(struct.pack("<3H", 0, 1, len(ico)) + b"".join(
+        struct.pack("<4B2H2I", s, s, 0, 0, 1, 32, len(d), o) for s, d, o in zip((16, 32, 48), ico, offsets)) + b"".join(ico))
+    (out / "apple-touch-icon.png").write_bytes(png(180, 0.12))
+    for size in (192, 512):
+        (out / f"icon-{size}.png").write_bytes(png(size, 0.2))
+    tab.close()
+    (out / "manifest.webmanifest").write_text(json.dumps({
+        "name": "Feedback Forensics", "start_url": base, "display": "browser", "background_color": "#ffffff",
+        "icons": [{"src": f"{base}icon-{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any maskable"} for s in (192, 512)],
+    }, indent=1))
 
 
 def card_tab(browser, out, head):
@@ -173,11 +197,11 @@ def main():
     copy = json.loads((HERE / "copy.json").read_text())
 
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("models", "how", "examples", "responses"):  # pages and files of models and traits that no longer exist must not stay
+    for name in ("models", "how", "human-pref", "examples", "responses", "game"):  # pages and files of models and traits that no longer exist must not stay
         shutil.rmtree(out / name, ignore_errors=True)
-    for name in ("data.js", "data_v1.js"):
+    for name in ("data.js", "data_v1.js", "data_feedback.js"):
         shutil.copy2(HERE / name, out / name)
-    for name in ("examples", "responses"):
+    for name in ("examples", "responses", "game"):
         shutil.copytree(HERE / name, out / name, dirs_exist_ok=True)
     (out / ".nojekyll").write_text("")
 
@@ -189,6 +213,7 @@ def main():
     written = []  # (path under the site, title)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
+        write_icons(browser, out, base)
         tab = browser.new_page(viewport={"width": 1200, "height": 900})
         errors = []
         tab.on("pageerror", lambda e: errors.append(str(e)))
@@ -199,7 +224,7 @@ def main():
 
         tab.goto(ORIGIN + base + "404.html")
         data = tab.evaluate("window.FF_EXPORT()")
-        paths = [""] + [p + "/" for p in PAGES] + [f"models/{m['id']}/" for m in data["models"]] + [f"how/traits/{t['id']}/" for t in data["traits"]]
+        paths = [""] + [p + "/" for p in PAGES + HIDDEN] + [f"models/{m['id']}/" for m in data["models"]] + [f"how/traits/{t['id']}/" for t in data["traits"]] + [f"human-pref/{d}/" for d in data["feedback"]]
         for path in paths:
             tab.goto("about:blank")
             tab.goto(ORIGIN + base + path)
@@ -208,7 +233,8 @@ def main():
             title, description = tab.title(), tab.get_attribute('meta[name="description"]', "content")
             assert not errors, (path, errors)
             assert len(drawn["view"]) > 500 and description, path
-            extra = ""
+            hidden = path.rstrip("/") in HIDDEN
+            extra = '<meta name="robots" content="noindex">\n' if hidden else ""
             if not path:  # the home page describes the data for dataset search
                 extra = '<script type="application/ld+json">' + json.dumps({
                     "@context": "https://schema.org", "@type": "Dataset", "name": "Feedback Forensics: personality traits of AI models",
@@ -227,7 +253,8 @@ def main():
                 plain.append(path)
             file.write_text(page(title=title, description=description, url=origin + base + path if origin else None, drawn=drawn, extra=extra,
                                  image=(origin + base + path + "og.png", card["alt"]) if origin else None))
-            written.append((path, title))
+            if not hidden:
+                written.append((path, title))
         browser.close()
     js, n = re.subn(r"// BUILD ONLY.*?// END BUILD ONLY\n", "", (out / "app.js").read_text(), flags=re.S)  # visitors need no build code
     assert n == 1, "page.html no longer marks its build-only code"
@@ -278,6 +305,7 @@ page also links to it with <link rel="alternate" type="text/markdown">. The link
 - [Weirdness ranking]({at("models/weirdness/index.md")}): which models' traits sit furthest from other models'
 - [How it works]({at("how/index.md")}) and [the AI annotator]({at("how/annotator/index.md")})
 - [Traits]({at("how/traits/index.md")})
+- [Human preference]({at("human-pref/index.md")}): which traits human feedback datasets encourage, with one page per dataset
 - One page per model: {at("models/<id>/index.md")}, for example [{models[-1]["name"]}]({at("models/" + models[-1]["id"] + "/index.md")})
 - One page per trait: {at("how/traits/<id>/index.md")}, for example [{data["traits"][0]["name"]}]({at("how/traits/" + data["traits"][0]["id"] + "/index.md")})
 """

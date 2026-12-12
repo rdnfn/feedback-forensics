@@ -1,4 +1,4 @@
-"""Build data.js, examples/<model>.js and responses/ for the model personality page from the annotated pairs files.
+"""Build data.js, examples/<model>.js, responses/ and game/ for the model personality page from the annotated pairs files.
 
     python scripts/website/build_data.py forensics-data/ff-model-personality-v4/annotations
     python scripts/website/build_data.py --v1 <ff-model-personality>/data/v2/annotations   # data_v1.js: the paper's v1 traits
@@ -31,6 +31,8 @@ MAX_QUOTES, MAX_QUOTE_CHARS, MAX_PROMPT_CHARS = 6, 400, 500
 CONTEXT_CHARS, HEAD_CHARS = 90, 260  # responses/: text around each mark, start of the response
 CARD_TRAITS, CARD_MARKS, CARD_CONTEXT, CARD_ANSWERS = 3, 3, 50, 3  # model cards: traits, marks shown at most, text around a mark, answers kept
 CARD_MARKED_CHARS = 120  # preferred amount of marked text on a card
+# game/: prompts whose answers can be read side by side in a moment
+GAME_MAX_PROMPT_CHARS, GAME_WORDS, GAME_MAX_WORDS, GAME_MIN_MODELS = 700, (30, 300), 450, 0.9
 
 
 def slug(text):
@@ -145,7 +147,7 @@ def add_cards(models, raws, traits, min_side_agreement):
         more = [k for k, t in enumerate(top) if t["more"]]
         less = [k for k, t in enumerate(top) if not t["more"]]
         cands = []
-        for prompt, text, spans, voted in raw:
+        for prompt, text, spans, voted, _ in raw:
             if len(text.split()) < 25:
                 continue
             marks = lambda k: spans.get(top[k]["i"])
@@ -164,7 +166,7 @@ def add_cards(models, raws, traits, min_side_agreement):
             score = (covered == len(more) and clean, covered, won, clean, len(prompt) <= 120, -abs(shown - CARD_MARKED_CHARS), -len(text))
             cands.append((score, prompt, text, chosen, spans))
         cands.sort(key=lambda c: c[0], reverse=True)  # stable: the first of equally good answers stays first
-        answers = []
+        answers, full = [], []
         for _, prompt, text, chosen, spans in cands[:CARD_ANSWERS]:
             # a trait whose passage is already marked for another trait cannot be shown: mark the next-ranked one instead.
             # Such a stand-in belongs to this answer only; pieces refer to it by an index past the card's own traits.
@@ -176,8 +178,111 @@ def add_cards(models, raws, traits, min_side_agreement):
                     chosen = sorted(chosen + [(*free[0], len(top) + len(extra) - 1)])
                     hidden -= 1
             answers.append({"prompt": clip(prompt, 160), "pieces": card_pieces(text, chosen), "extra": extra})
+            # the whole answer, for "Show full answer": every passage of each trait the answer shows, not one per trait
+            shown_traits = [(k, top[k]["i"]) for k in more] + [(len(top) + j, x["i"]) for j, x in enumerate(extra)]
+            every, end = [], 0
+            for s, e, k in sorted((s, e, k) for k, i in shown_traits if isinstance(spans.get(i), list) for s, e in spans[i]):
+                if s >= end:
+                    every.append([s, e, k])
+                    end = e
+            full.append({"text": text.replace("\ufffd", ""), "marks": every})
         card = {**{k: answers[0][k] for k in ("prompt", "pieces")}, "answers": answers} if answers else {}
         m["card"] = {"traits": top, **card}
+        m["_full"] = full
+
+
+CLASSIFIER_C = 0.1  # strength of the classifier's L2 penalty, as scikit-learn's C: smaller = stronger
+
+
+def train_classifier(models, raws, use, held_out):
+    """The game's own player. It is given two answers to one prompt and the model to find, and reads, per trait in
+    `use`, a transitive vote: each answer stands below, level with or above the reference answer on the trait (the
+    annotator's vote; the reference answer itself is level), and the difference of the two is which answer shows the
+    trait more. With it goes the difference of "has marks for the trait". Per model it has one weight for each of
+    the two per trait: how much "my answer shows more of this" speaks for the model. It is a logistic regression
+    without intercept, fitted for every model on its answers against every other model's, on the prompts NOT in
+    `held_out` (the game's prompts), so in the game it meets only pairs it has never seen.
+    Returns ({model id: [a weight per trait for the vote, then one per trait for the marks]} and the share of the
+    game's pairs in which it picks the right answer, first without knowing the other model, then knowing it: then
+    it goes by the difference of the two models' weights)."""
+    from scipy.optimize import minimize
+
+    ids = [m["id"] for m in models]
+    ref = next((k for k, m in enumerate(models) if m.get("ref")), None)
+    level, marked, ref_marked = np.array([0, -1, 1]), {}, {}
+    seen = {}  # (model, prompt): the answer's level per trait, its marks, and the reference answer's marks beside it
+    for k, raw in enumerate(raws):
+        for prompt, *_, codes in raw:
+            if codes:
+                c = np.array([codes[i] for i in use])
+                seen[k, prompt] = level[c >> 2].astype(np.float32), (c >> 1 & 1).astype(np.float32), (c & 1).astype(np.float32)
+
+    def gap(a, b, prompt):
+        """Answer of model a minus answer of model b; None if one of them is missing."""
+        if a == ref or b == ref:
+            other = seen.get((b if a == ref else a, prompt))
+            if other is None:
+                return None
+            x = np.concatenate([other[0], other[1] - other[2]])  # the other model's answer minus the reference's
+            return -x if a == ref else x
+        one, two = seen.get((a, prompt)), seen.get((b, prompt))
+        return None if one is None or two is None else np.concatenate([one[0] - two[0], one[1] - two[1]])
+
+    prompts = sorted({prompt for _, prompt in seen})
+    weights = []
+    for a in range(len(models)):
+        X = np.array([x for p in prompts if p not in held_out for b in range(len(models)) if b != a for x in [gap(a, b, p)] if x is not None])
+
+        def loss(w):  # each pair counts twice, once from each side; the two losses are equal
+            z = X @ w
+            return 2 * np.logaddexp(0, -z).sum() + (w**2).sum() / (2 * CLASSIFIER_C), (-2 * X.T @ (1 / (1 + np.exp(z))) + w / CLASSIFIER_C).astype(np.float64)
+
+        weights.append(minimize(loss, np.zeros(X.shape[1]), jac=True, method="L-BFGS-B", options={"maxiter": 500}).x)
+    blind, known = [], []
+    for a in range(len(models)):
+        for b in range(len(models)):
+            for p in prompts:
+                if a != b and p in held_out and (x := gap(a, b, p)) is not None:
+                    for out, lean in ((blind, weights[a] @ x), (known, (weights[a] - weights[b]) @ x)):
+                        out.append(0.5 if lean == 0 else float(lean > 0))
+    return {mid: [round(float(v), 3) for v in w] for mid, w in zip(ids, weights)}, float(np.mean(blind)), float(np.mean(known))
+
+
+def write_game(models, raws, prompt_index, traits, min_side_agreement):
+    """game/: for the guessing game, the full answers of every model to the prompts that suit it, with the marks
+    of each trait as [start, end] ("*" = the whole answer) and what the game's classifier reads (one character
+    per trait it uses, see build_model). Kept are short prompts that nearly every model
+    answered at a length that reads quickly: the median answer within GAME_WORDS and nine in ten within
+    GAME_MAX_WORDS. Longer answers are left out one by one. classifier.js holds the classifier's weights."""
+    words = {}
+    for raw in raws:
+        for prompt, text, *_ in raw:
+            words.setdefault(prompt, []).append(len(text.split()))
+    keep = {
+        p for p, w in words.items()
+        if len(p) <= GAME_MAX_PROMPT_CHARS and len(w) >= GAME_MIN_MODELS * len(models)
+        and GAME_WORDS[0] <= float(np.median(w)) <= GAME_WORDS[1] and float(np.percentile(w, 90)) <= GAME_MAX_WORDS
+    }
+    # the classifier reads the traits the site reports: those without low annotator agreement
+    use = [i for i, t in enumerate(traits) if not ((a := (t["agreement"] or {}).get("side", {}).get("agreement")) is not None and a < min_side_agreement)]
+    weights, accuracy, accuracy_known = train_classifier(models, raws, use, keep)
+    out = HERE / "game"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir()
+    dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))
+    (out / "prompts.js").write_text("window.FF_GAME_PROMPTS = " + dump({prompt_index[p]: p for p in sorted(keep, key=prompt_index.get)}) + ";\n")
+    (out / "classifier.js").write_text("window.FF_GAME_CLF = " + dump({"traits": use, "accuracy": round(accuracy, 3), "accuracy_known": round(accuracy_known, 3), "models": weights}) + ";\n")
+    size = 0
+    for m, raw in zip(models, raws):
+        answers = {
+            prompt_index[prompt]: [text, {i: s if s == "*" else [list(x) for x in s] for i, s in spans.items()}] + (["".join("0123456789ab"[codes[i]] for i in use)] if codes else [])
+            for prompt, text, spans, _, codes in raw
+            if prompt in keep and len(text.split()) <= GAME_MAX_WORDS and "�" not in text  # marks are positions in the text, so a broken text is left out whole
+        }
+        file = out / f"{m['id']}.js"
+        file.write_text(f"(window.FF_GAME = window.FF_GAME || {{}})[{json.dumps(m['id'])}] = " + dump(answers) + ";\n")
+        size += file.stat().st_size
+    print(f"{out}: {len(keep)} prompts ({size / 1e6:.1f} MB); classifier right in {accuracy:.1%} of the game's pairs ({accuracy_known:.1%} when told the other model)")
 
 
 def model_info(model_id, families):
@@ -218,22 +323,26 @@ def intervals(counts, n, rng):
     return ci, kci, p
 
 
-def build_model(path, trait_keys, families, rng, prompt_index):
+def build_model(path, trait_keys, families, rng, prompt_index, ref_answers):
     data = json.loads(path.read_text())
     comps = data["comparisons"]
     target = None
     counts = [[0, 0, 0, 0] for _ in trait_keys]  # target, reference, both, inconsistent
     candidates = [{"t": [], "r": []} for _ in trait_keys]
-    responses, raw, ref_texts = {}, [], {}
+    responses, raw = {}, []
     for comp in comps:
         tgt, ref = ("b", "a") if comp["response_a"]["model"] == REFERENCE else ("a", "b")
         target = comp[f"response_{tgt}"]["model"]
         words = {s: len(comp[f"response_{s}"]["text"].split()) for s in "ab"}
         text = comp[f"response_{tgt}"]["text"]
-        ref_texts[comp["prompt"]] = comp[f"response_{ref}"]["text"]
+        # the reference model's answer, with the marks of the comparisons in which it was voted as showing a trait more
+        ref_text, ref_spans, ref_voted = ref_answers.setdefault(comp["prompt"], (comp[f"response_{ref}"]["text"], {}, set()))
         shown = responses[prompt_index[comp["prompt"]]] = {"h": clip(text, HEAD_CHARS), "w": [words[tgt], words[ref]], "t": {}}
         spans, voted = {}, set()  # marks of the model's answer per trait; traits voted for the model
-        raw.append((comp["prompt"], text, spans, voted))
+        # per trait, for the game's classifier: 4 * (0 level with the reference answer, 1 below it, 2 above it)
+        # + 2 * (the answer has marks) + (the reference answer has marks in this comparison)
+        codes = []
+        raw.append((comp["prompt"], text, spans, voted, codes))
         for i, key in enumerate(trait_keys):
             ann = comp["annotations"].get(key, {})
             pref, why = ann.get("pref"), ann.get("no_pref_reason")
@@ -243,10 +352,20 @@ def build_model(path, trait_keys, families, rng, prompt_index):
                 spans[i] = [(m["start"], m["end"]) for m in ann["marks"][tgt] if isinstance(m, dict) and m.get("start") is not None]
             elif marked == "*" and vote == "t":
                 spans[i] = "*"  # judged on the whole answer (e.g. length): present, nothing to quote
+            beside = (ann.get("marks") or {}).get(ref)
+            codes.append({"r": 4, "t": 8}.get(vote, 0) + 2 * bool(marked) + bool(beside == "*" or isinstance(beside, list) and any(isinstance(m, dict) and m.get("start") is not None for m in beside)))
             if vote or marked:
                 shown["t"][i] = [vote, marked]
             if vote == "t":
                 voted.add(i)
+            if vote == "r":
+                ref_voted.add(i)
+                ref_marks = (ann.get("marks") or {}).get(ref)
+                if isinstance(ref_marks, list) and i not in ref_spans and comp[f"response_{ref}"]["text"] == ref_text:
+                    if found := [(m["start"], m["end"]) for m in ref_marks if isinstance(m, dict) and m.get("start") is not None]:
+                        ref_spans[i] = found
+                elif ref_marks == "*":
+                    ref_spans.setdefault(i, "*")
             if pref in (tgt, ref):
                 side = "t" if pref == tgt else "r"
                 counts[i][0 if side == "t" else 1] += 1
@@ -270,18 +389,19 @@ def build_model(path, trait_keys, families, rng, prompt_index):
         {s: [c[3] for c in sorted(cand[s], key=lambda c: c[:3])[:EXAMPLES_PER_SIDE]] for s in "tr"}
         for cand in candidates
     ]
-    return {**model_info(target, families), "n": n, "counts": counts, "ci": ci, "kci": kci, "p": p}, examples, responses, raw, ref_texts
+    return {**model_info(target, families), "n": n, "counts": counts, "ci": ci, "kci": kci, "p": p}, examples, responses, raw
 
 
-def reference_model(ref_texts, n_traits, families, prompt_index):
+def reference_model(ref_answers, n_traits, families, prompt_index):
     """The reference model as a model of its own. Strength is measured against it, so it is 0 on every
     trait by definition: no votes, and an interval of zero width (nothing was sampled). Its answers
-    carry no marks, because the annotator only marks them within a comparison with another model."""
+    carry the marks of the comparisons in which the annotator voted for it on a trait."""
+    ref_texts = {p: t for p, (t, _, _) in ref_answers.items()}
     zero = lambda v: [list(v) for _ in range(n_traits)]
     model = {**model_info(REFERENCE, families), "ref": True, "n": len(ref_texts), "counts": zero([0, 0, 0, 0]),
              "ci": zero([0.0, 0.0]), "kci": zero([0.0, 0.0]), "p": [1.0] * n_traits}
     responses = {prompt_index[p]: {"h": clip(t, HEAD_CHARS), "w": [len(t.split())] * 2, "t": {}} for p, t in ref_texts.items()}
-    raw = [(p, t, {}, set()) for p, t in ref_texts.items()]
+    raw = [(p, *a, None) for p, a in ref_answers.items()]  # no votes: every vote is a comparison with this model
     return model, [{"t": [], "r": []} for _ in range(n_traits)], responses, raw
 
 
@@ -300,7 +420,7 @@ def main(ann_dir):
         "window.FF_PROMPTS = " + json.dumps([clip(p, MAX_PROMPT_CHARS) for p in prompts], ensure_ascii=False) + ";\n"
     )
     dates = {k.split("/")[-1]: v for k, v in config["release_dates"]["models"].items()}
-    ref_texts = {}  # the reference model's answer per prompt, taken from the comparisons
+    ref_answers = {}  # the reference model's answer per prompt, taken from the comparisons: text, marks per trait, traits voted for it
 
     def emit(model, examples, responses, raw):
         model["released"] = dates.get(model["id"])
@@ -347,11 +467,13 @@ def main(ann_dir):
                 )
             cfg = next(iter(first["metadata"]["annotation_configs"].values()))
             meta = {"annotator": model_info(cfg["annotator_model"], [])["name"]}
-        *built, texts = build_model(path, trait_keys, config["families"], rng, prompt_index)
-        ref_texts.update(texts)
-        emit(*built)
-    emit(*reference_model(ref_texts, len(traits), config["families"], prompt_index))
+        emit(*build_model(path, trait_keys, config["families"], rng, prompt_index, ref_answers))
+    emit(*reference_model(ref_answers, len(traits), config["families"], prompt_index))
     add_cards(models, raws, traits, config["agreement"]["min_side_agreement"])
+    write_game(models, raws, prompt_index, traits, config["agreement"]["min_side_agreement"])
+    for m in models:  # the card answers in full go with the model's examples, which the model page loads
+        with open(HERE / "examples" / f"{m['id']}.js", "a") as f:
+            f.write(f"(window.FF_FULL = window.FF_FULL || {{}})[{json.dumps(m['id'])}] = " + json.dumps(m.pop("_full"), ensure_ascii=False, separators=(",", ":")) + ";\n")
     models.sort(key=lambda m: (m["familyName"], m["version"]))
     out = {
         "built": date.today().isoformat(),

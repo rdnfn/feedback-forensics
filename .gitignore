@@ -203,6 +203,7 @@ scripts/website/data.js
 scripts/website/data_v1.js
 scripts/website/examples/
 scripts/website/responses/
+scripts/website/game/
 scripts/website/intro-lines.html
 
 # checkout of rdnfn/ff-website, the built website (see AGENTS.md)
