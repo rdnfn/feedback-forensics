@@ -2314,16 +2314,16 @@ function weirdness(group, traits) {
   }).sort((a, b) => b.score - a.score));
   return weirdMemo.get(key);
 }
-// models that can be ranked (not the reference), and the release years with at least two of them, newest first
+// the models in the weirdness ranking (the reference included), and the release years with at least two of them, newest first
 function weirdYears() {
-  const all = M.filter(m => !m.ref), of = y => all.filter(m => (m.released || "").startsWith(y));
+  const all = M, of = y => all.filter(m => (m.released || "").startsWith(y));
   return { all, of, years: [...new Set(all.map(m => (m.released || "").slice(0, 4)))].filter(y => y && of(y).length > 1).sort().reverse() };
 }
 const INFO_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="4.9" r="1" fill="currentColor"/><path d="M8 7.3v4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 // a model's place in the weirdness ranking of its release year, as a line for its cards ("" if it has none)
 function weirdLine(m, linked) {
   const y = (m.released || "").slice(0, 4), { of, years } = weirdYears();
-  if (m.ref || !years.includes(y)) return "";
+  if (!years.includes(y)) return "";
   const group = of(y), k = weirdness(group, visible()).findIndex(x => x.m === m) + 1, n = group.length;
   // the place in the colours of the weirdness table: gold, silver and bronze for the first three, dark for the last
   const medal = k <= 3 ? " p" + k : k === n ? " pl" : "";
@@ -2362,7 +2362,7 @@ function weirdTable(group, traits, limit) {
   const chip = (x, m) => `<a class="wzchip ${x.net > 0 ? "up" : "down"}" href="${link({ page: "trait", trait: x.t.id })}" data-tip="${esc(x.t.name)}: strength ${f2(m.s[x.t.i])}\nThe model shows this trait clearly more than ${x.below} of the ${group.length - 1} other models.\nThe model shows this trait clearly less than ${x.above} of them.\nWeirdness score for this trait: ${pct(Math.abs(x.net))}">${x.net > 0 ? "↑" : "↓"} ${esc(x.t.name)}</a>`;
   return `<div class="sec${limit ? " wzax" : ""}" style="gap:0">${limit ? '<div class="wzaxis" aria-hidden="true"><span>↑</span><b>More weird</b><i></i><b>Less weird</b><span>↓</span></div>' : ""}<div class="wzhead"><span></span><span>Model</span><span>Weirdness</span><span></span><span>Traits furthest from the other models</span></div>
     <ol class="wzlist">${(limit && rows.length > 2 * limit ? [...rows.slice(0, limit), null, ...rows.slice(-limit)] : rows).map(x => !x ? `<li class="wzgap"><span>${rows.length - 2 * limit} more models</span><a href="${link({ page: "weirdness" })}">Show the full table</a></li>` : `<li class="wzrow"><span class="i num ${x.k < 3 ? "p" + (x.k + 1) : x.k === rows.length - 1 ? "pl" : ""}"${x.k === rows.length - 1 ? ' data-tip="Last place: the least weird model"' : ""}>${x.k + 1}</span>
-      <a class="rname" href="${link({ model: x.m.id })}" aria-label="${esc(x.m.name)}: open in the model inspector">${logo(x.m)}<b>${esc(x.m.name)}</b></a>
+      <a class="rname" href="${link({ model: x.m.id })}" aria-label="${esc(x.m.name)}: open in the model inspector">${logo(x.m)}<b>${esc(x.m.name)}</b>${x.m.ref ? ' <span class="muted small" data-tip="Reference model: its strength is 0 by definition.">reference</span>' : ""}</a>
       <span class="wzbar" data-tip="${esc(x.m.name)}: weirdness ${sc(x)}\nOn ${x.apart} of ${traits.length} traits, the model is clearly different from more than half of the other models."><i style="width:${(x.score / max * 100).toFixed(1)}%"></i></span>
       <span class="sc num">${sc(x)}</span>
       <span class="wzchips">${x.top.map(y => chip(y, x.m)).join("") || '<span class="muted small">No trait on which the model is clearly different from most models</span>'}</span></li>`).join("")}</ol></div>`;
@@ -2404,7 +2404,7 @@ function weirdExplain(traits) {
         <li><b>Weird is not bad.</b> A weird model is different from the other models. It is not necessarily worse.</li>
         <li><b>The scores depend on the models that we compare.</b> If many models have the same style, this style is normal.</li>
         <li><b>Each trait counts, also when traits are related.</b> ${cats[1]} of the ${traits.length} traits are about ${esc(cats[0].toLowerCase())}.</li>
-        <li><b>${REF} has no rank.</b> It is the reference model: we measure all other models against it.</li>
+        <li><b>${REF} is the reference model.</b> We measure all other models against it, so its strength is 0 for each trait and it has no confidence interval. A model is clearly different from ${REF} when the model’s interval does not include 0. This test is less strict than the test between two other models, so the score of ${REF} is slightly too high.</li>
       </ul>`;
 }
 function weirdView(r) {
@@ -3265,7 +3265,7 @@ if (BASE) window.FF_MARKDOWN = root => {
   const recent = [...M].sort((x, y) => (y.released || "").localeCompare(x.released || "") || y.version - x.version);
   const recentList = ms => ms.map(m => `- ${mname(m)} (${[m.lab || m.groupName, m.released && fmtDate(m.released)].filter(Boolean).join(", ")}): stands out for ${stands(m)}`).join("\n");
   const wzTable = (rows, limit) => table(["Place", "Model", "Weirdness", "Traits furthest from the other models"], (limit && rows.length > 2 * limit ? [...rows.slice(0, limit), null, ...rows.slice(-limit)] : rows)
-    .map(x => x ? [rows.indexOf(x) + 1, mname(x.m), pct(x.score), x.top.map(y => `${y.net > 0 ? "much more" : "much less"} ${y.t.name}`).join(", ") || "no trait on which the model is clearly different from most models"] : ["…", `${rows.length - 2 * limit} more models`, "", ""]));
+    .map(x => x ? [rows.indexOf(x) + 1, mname(x.m) + (x.m.ref ? " (reference)" : ""), pct(x.score), x.top.map(y => `${y.net > 0 ? "much more" : "much less"} ${y.t.name}`).join(", ") || "no trait on which the model is clearly different from most models"] : ["…", `${rows.length - 2 * limit} more models`, "", ""]));
   const cards = () => [...document.querySelectorAll("#view .wzcard")].map(c => `- **${c.querySelector(".k").textContent.trim()}:** ${md(c.querySelector("a"))}. ${md(c.querySelector("p"))}`).join("\n");
   const prose = () => md($("#view")).replace(/^# .*\n+/, "");  // without the page's own heading: the title above replaces it
   let body;
