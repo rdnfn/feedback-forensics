@@ -185,7 +185,8 @@ def add_cards(models, raws, traits, min_side_agreement):
                 if s >= end:
                     every.append([s, e, k])
                     end = e
-            full.append({"text": text.replace("\ufffd", ""), "marks": every})
+            gone = lambda at: text.count("\ufffd", 0, at)  # broken characters are left out, and the marks move up with the text
+            full.append({"text": text.replace("\ufffd", ""), "marks": [[s - gone(s), e - gone(e), k] for s, e, k in every]})
         card = {**{k: answers[0][k] for k in ("prompt", "pieces")}, "answers": answers} if answers else {}
         m["card"] = {"traits": top, **card}
         m["_full"] = full

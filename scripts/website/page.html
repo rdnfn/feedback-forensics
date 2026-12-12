@@ -1028,12 +1028,12 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
   [data-anim~="pick"] .gverdict{animation:gin .32s cubic-bezier(.2,.9,.3,1.2) both} [data-anim~="pick"] .gwhy,[data-anim~="why"] .gwhy{animation:gin .25s ease-out both}
   [data-anim~="pick"] .gans.me .gname,[data-anim~="pick"] .gans.them .gname{animation:gname .35s cubic-bezier(.2,.9,.3,1.3) both}
   .gscore b.bump{animation:gbump .45s cubic-bezier(.2,.9,.3,1.4)}
-  .gpip.now::before,.gpip.now::after{animation:gpulse 1.6s ease-in-out infinite}
+  .gpip.now::before,.gpip.now::after{animation:gpulse 1.6s ease-in-out var(--gt16,0s) infinite}
   [data-anim~="deal"] .gpanes.deal .gans{animation:gdeal .34s ease-out both} [data-anim~="deal"] .gpanes.deal .gans+.gans{animation-delay:.07s}
 }
 /* where to press next: the start button, "Next pair" and the two "This is ..." buttons send out a ring (inwards on the answers, which their cards would clip), both answers at the same moment */
 @media (prefers-reduced-motion:no-preference){
-  .gstart,.gacts .gbtn.primary{animation:gcall 2s ease-out infinite} .gchoose{animation:gcallin 2s ease-out infinite}
+  .gstart,.gacts .gbtn.primary{animation:gcall 2s ease-out var(--gt2,0s) infinite} .gchoose{animation:gcallin 2s ease-out var(--gt2,0s) infinite}
   .gchoose:hover,.gchoose:focus-visible,.gchoose:active{animation:none}
 }
 @keyframes gcallin{0%{box-shadow:inset 0 0 0 0 color-mix(in srgb,var(--blue-line) 65%,transparent)}70%,100%{box-shadow:inset 0 0 0 12px transparent}}
@@ -1953,6 +1953,7 @@ function trendChart(t, sc, metric, lo, hi) {
 const RL = {};
 function loadResponses(models) {
   let ready = !!window.FF_PROMPTS;
+  // a file fetched ahead (the next pair's) changes nothing in view, so its arrival draws nothing
   const get = (key, src) => { if (RL[key]) return; RL[key] = true; const s = document.createElement("script"); s.src = (BASE || "") + src; s.onload = s.onerror = () => { render.keep = true; render(); }; document.head.append(s); };
   get("prompts", "responses/prompts.js");
   for (const m of models) { if (!(window.FF_RESPONSES || {})[m.id]) { ready = false; get(m.id, `responses/${m.id}.js`); } }
@@ -2664,7 +2665,7 @@ function lbLoad() {
   if (!lbOn()) return;
   G.lbfail = false;
   fetch(LB.sheet + (LB.sheet.includes("?") ? "&" : "?") + "t=" + Date.now()).then(r => { if (!r.ok) throw 0; return r.text(); })
-    .then(t => { G.lb = lbRows(t); gameDraw(); }, () => { G.lbfail = true; gameDraw(); });
+    .then(t => { G.lb = lbRows(t); gameLater(); }, () => { G.lbfail = true; gameLater(); });
 }
 // the finished run can be added once, under a name
 const lbCan = () => lbOn() && G.phase === "over" && !G.vs && G.streak >= 1 && !G.sent;
@@ -2677,7 +2678,7 @@ function lbSend() {
   G.sent = true; G.lbmsg = ""; G.lbname = name; G.lbmine = run; G.lbmodel = "";
   try { localStorage.setItem("ff-game-name", name); } catch (e) {}
   // the form's reply cannot be read from another site, so the run is shown at once and the sheet is read again a little later
-  fetch(LB.form, { method: "POST", mode: "no-cors", body }).then(() => setTimeout(lbLoad, 4000), () => { G.sent = false; G.lbmine = null; G.lbmsg = "That did not go through. Check your connection and try again."; gameDraw(); });
+  fetch(LB.form, { method: "POST", mode: "no-cors", body }).then(() => setTimeout(lbLoad, 4000), () => { G.sent = false; G.lbmine = null; G.lbmsg = "That did not go through. Check your connection and try again."; gameLater(); });
   gameDraw();
 }
 function gBoard() {
@@ -2704,7 +2705,7 @@ function gFromLink(r) {
   if (key === G.link) return;
   G.link = key;
   const fams = gFamilies(), of = id => fams.find(f => f.models.some(x => x.id === id)), fam = of(r.find), ofam = r.vs && r.vs !== r.find ? of(r.vs) : null;
-  if (fam) Object.assign(G, { phase: "setup", fam: fam.id, model: r.find, ofam: ofam ? ofam.id : null, vs: ofam ? r.vs : null, step: 3, shared: true, help: false, how: false });
+  if (fam) Object.assign(G, { phase: "setup", fam: fam.id, model: r.find, ofam: ofam ? ofam.id : null, vs: ofam ? r.vs : null, spec: !!ofam, step: 3, shared: true, help: false, how: false });
 }
 function gSync() {
   const h = link({ page: "game", find: G.model, vs: G.model && G.vs });
@@ -2735,7 +2736,7 @@ const gTitle = n => n >= 16 ? "ghostwriter" : n >= 12 ? "forensic examiner" : n 
 const GLOADED = {};
 function gLoad(ids) {
   let ready = !!window.FF_GAME_PROMPTS && !!window.FF_GAME_CLF;
-  const get = (key, src) => { if (GLOADED[key]) return; GLOADED[key] = true; const s = document.createElement("script"); s.src = (BASE || "") + src; s.onload = () => gameDraw(); s.onerror = () => { GLOADED[key] = false; G.failed = true; gameDraw(); }; document.head.append(s); };
+  const get = (key, src) => { if (GLOADED[key]) return; GLOADED[key] = true; const s = document.createElement("script"); s.src = (BASE || "") + src; s.onload = () => { if ($(".gload") || $("#ghow")) gameLater(); }; s.onerror = () => { GLOADED[key] = false; G.failed = true; gameLater(); }; document.head.append(s); };
   get("prompts", "game/prompts.js"); get("clf", "game/classifier.js");
   for (const id of ids) if (!(window.FF_GAME || {})[id]) { ready = false; get(id, `game/${id}.js`); }
   return ready;
@@ -2866,6 +2867,7 @@ function gSetup() {
   const fams = gFamilies(), fam = fams.find(f => f.id === G.fam), m = fam?.models.find(x => x.id === G.model) || null;
   const ofam = m ? fams.find(f => f.id === G.ofam) : null, vs = ofam?.models.find(x => x.id === G.vs && x !== m) || null;
   G.model = m ? m.id : null; G.ofam = ofam ? ofam.id : null; G.vs = vs ? vs.id : null;
+  if (ofam && !vs) { const x = ofam.models.find(x => x !== m); G.vs = x ? x.id : null; if (!x) G.ofam = null; return gSetup(); }  // the model picked first is now the opponent: the family's newest other model takes its place
   const spec = !!(m && (G.spec || ofam));  // the opponent: random (the main game), or one model picked by family
   const count = n => `${n} model${n > 1 ? "s" : ""}`;
   const tile = (f, act, on) => `<button class="gopt" data-g="${act}" data-id="${esc(f.id)}" aria-pressed="${on}">${logo(f.models[0])}<span>${esc(f.name)}<small>${count(f.models.length)}</small></span></button>`;
@@ -2887,7 +2889,7 @@ function gSetup() {
       <div class="gmode"><button class="gopt" data-g="omode" data-id="" aria-pressed="${!spec}"><i class="gpip now" style="--d:.55;width:30px;flex:none"></i><span><span class="gmodet">Random <em class="grec">Recommended</em></span><small>Sampled each round, increasing difficulty</small></span></button><button class="gopt" data-g="omode" data-id="spec" aria-pressed="${spec}" aria-expanded="${spec}"><span>Specific model<small>The same opponent every round</small></span></button></div>
       ${spec ? `<div class="gfams" id="gofams">${fams.filter(f => f.models.some(x => x !== m)).map(f => tile(f, "ofam", f === ofam)).join("")}</div>` : ""}
       ${ofam ? `<div class="gmodels">${ofam.models.filter(x => x !== m).map(x => model(x, "vs", x === vs, G.best[m.id + "|" + x.id])).join("")}</div>` : ""}</section>
-      <div class="gstartrow"><button class="gbtn primary gstart" data-g="start" id="gstart"${spec && !vs ? " disabled" : ""}>${spec && !vs ? "Pick the opponent’s family" : "Play"}</button><button class="ghowbtn gshare" data-g="share" data-tip="Copy a link that opens the game on this setting"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.500l1.200-1.200a3 3 0 0 1 4.300 4.300L11.300 8.800M9 11.500l-1.200 1.200a3 3 0 0 1-4.300-4.300L4.700 7.200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${G.linked ? "Copied" : "Copy link"}</button></div>` : ""}
+      <div class="gstartrow"><button class="gbtn primary gstart" data-g="start" id="gstart"${spec && !vs ? " disabled" : ""}>${spec && !vs ? "Pick a family" : "Play"}</button><button class="ghowbtn gshare" data-g="share" data-tip="Copy a link that opens the game on this setting"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.500l1.200-1.200a3 3 0 0 1 4.300 4.300L11.300 8.800M9 11.500l-1.200 1.200a3 3 0 0 1-4.300-4.300L4.700 7.200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${G.linked ? "Copied" : "Copy link"}</button></div>` : ""}
     </div>
     ${m ? `<aside class="gbrief"><p class="plabel" style="margin:0">What to look for</p>${m.card ? modelCard(m, true) : ""}
       <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div>${G.how ? gHow() : ""}${G.board ? gBoard() : ""}</div>`;
@@ -2985,11 +2987,21 @@ function gameDraw(after) {
   if (k !== null && k === gameDraw.k) el.querySelectorAll(".gtext").forEach((x, j) => (x.scrollTop = keep[j] || 0));
   const pair = G.phase === "play" && G.round ? G.round.k + "|" + G.round.opp + "|" + G.streak : null;  // a new pair is dealt once, also when its answers arrive after the round is drawn
   el.dataset.anim = (G.anim || "") + (pair && pair !== gameDraw.pair && el.querySelector(".gpanes.deal") ? " deal" : ""); G.anim = "";
+  if (el.dataset.anim.trim()) gameDraw.t = performance.now();
+  // the pulses that never stop (the ring of the button to press, the dots of the round) go on where they were, not from the start
+  const now = performance.now(); el.style.setProperty("--gt2", -(now % 2000) + "ms"); el.style.setProperty("--gt16", -(now % 1600) + "ms");
   if (el.querySelector(".gpanes")) gameDraw.pair = pair;
   gameDraw.k = G.round?.k ?? null; G.bump = false;
   gameFrame();
   const panes = $("#gpanes"); if (panes && panes.scrollWidth > panes.clientWidth + 4) panes.scrollLeft = panes.children[G.pane]?.offsetLeft - panes.offsetLeft || 0;
   after?.(el);
+}
+// A draw that no press caused (a file or the leaderboard arrived) waits until the entrance in progress has finished:
+// drawing the game again in the middle of one would cut it short.
+function gameLater() {
+  clearTimeout(gameLater.id);
+  const wait = 420 - (performance.now() - (gameDraw.t || -1e9));
+  if (wait > 0) gameLater.id = setTimeout(() => gameDraw(), wait); else gameDraw();
 }
 function gameAct(act, b) {
   const m = byId[G.model], r = G.round, save = () => { try { localStorage.setItem("ff-game-best", JSON.stringify(G.best)); } catch (e) {} };
@@ -3007,15 +3019,16 @@ function gameAct(act, b) {
   }
   if (act === "ofam") {  // the other model's family; its newest model is taken until the visitor picks one
     G.ofam = b.dataset.id || null; G.vs = gFamilies().find(f => f.id === G.ofam)?.models.find(x => x.id !== G.model)?.id || null; gSync();
-    return gameDraw(el => { const sec = el.querySelector(".gsec.on"), on = el.querySelector('#gofams [aria-pressed="true"]');  // on one screen the list scrolls to the family, so its models show below it
-      if (getComputedStyle(el.querySelector(".gset")).position === "fixed" && sec && on) sec.scrollTo({ top: on.offsetTop - sec.offsetTop - 8, behavior: "smooth" }); else show("#gstart")(el); });
+    return gameDraw(el => { const sec = el.querySelector(".gsec.on"), on = el.querySelector('#gofams [aria-pressed="true"]');  // on one screen the list scrolls to the family, so its models show below it (further, if they would be out of view)
+      if (getComputedStyle(el.querySelector(".gset")).position === "fixed" && sec && on) { const list = el.querySelector(".gsec.on .gmodels"), y = x => x.getBoundingClientRect().top - sec.getBoundingClientRect().top + sec.scrollTop;
+        sec.scrollTo({ top: Math.max(y(on) - 8, list ? y(list) - sec.clientHeight + 150 : 0), behavior: "smooth" }); } else show("#gstart")(el); });
   }
   if (act === "vs") { G.vs = b.dataset.id; gSync(); return gameDraw(show("#gstart")); }
   if (act === "board") { G.board = !G.board; G.anim = "how"; G.lbmsg = ""; if (G.board) lbLoad(); return gameDraw(el => { if (G.board && lbCan() && matchMedia("(hover:hover)").matches) el.querySelector("#glbname")?.focus(); }); }
   if (act === "lbadd") return lbSend();
   if (act === "lbretry") { lbLoad(); return gameDraw(); }
   if (act === "other") { G.shared = false; G.step = 1; return gameDraw(); }
-  if (act === "share") return navigator.clipboard?.writeText(gShareUrl()).then(() => { G.linked = true; gameDraw(); }, () => {});
+  if (act === "share") return navigator.clipboard?.writeText(gShareUrl()).then(() => { G.linked = true; gameLater(); }, () => {});
   if (act === "quit") { G.phase = "setup"; G.help = false; G.step = 3; return gameDraw(() => scrollTo(0, 0)); }
   if (act === "help") { G.help = !G.help; return gameDraw(); }
   if (act === "pane") { const x = $("#gpanes")?.children[+b.dataset.i]; return x?.scrollIntoView({ inline: "start", block: "nearest", behavior: "smooth" }); }
@@ -3025,7 +3038,7 @@ function gameAct(act, b) {
   if (act === "why" && r && r.pick !== null) { G.why = !G.why; G.anim = "why"; return gameDraw(el => { if (G.why) el.querySelector("#gwhy")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); }
   if (act === "copy") {
     const text = `I told ${m.name} from ${G.vs ? byId[G.vs].name : "other AI models"} ${G.streak} time${G.streak === 1 ? "" : "s"} in a row${G.bonus ? ` and beat its trait classifier ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}. Can you? ${gShareUrl()}`;
-    return navigator.clipboard?.writeText(text).then(() => { G.copied = true; gameDraw(); }, () => {});
+    return navigator.clipboard?.writeText(text).then(() => { G.copied = true; gameLater(); }, () => {});
   }
   if (act === "pick" && G.phase === "play" && r && r.k !== null && r.pick === null) {
     r.pick = +b.dataset.side; G.anim = "pick";
@@ -3043,7 +3056,8 @@ function gameAct(act, b) {
   }
 }
 document.addEventListener("keydown", e => {
-  if (!$("#game") || G.phase === "setup" || e.metaKey || e.ctrlKey || e.altKey || /^(input|textarea|select)$/.test(e.target.localName)) return;
+  if (e.key === "Escape" && $("#game") && G.how && $("#ghow")) return gameAct("how", $("#ghow"));
+  if (!$("#game") || G.phase === "setup" || G.how || G.board || e.metaKey || e.ctrlKey || e.altKey || /^(input|textarea|select)$/.test(e.target.localName)) return;
   const k = e.key.toLowerCase(), side = { a: 0, 1: 0, arrowleft: 0, b: 1, 2: 1, arrowright: 1 }[k];
   if (G.phase === "play" && side !== undefined) { const b = $(`[data-g="pick"][data-side="${side}"]`); if (b) { e.preventDefault(); gameAct("pick", b); } }
   else if (G.phase !== "play" && k === "w") gameAct("why");
