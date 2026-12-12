@@ -673,6 +673,7 @@
       "google/gemini-4-neon": "2026-11-18",
       "meta/muse-wonder": "2026-10-12",
       "openai/gpt-6.2-astra": "2026-11-17",
+      "openai/gpt-6.3-astra": "2026-12-11",
       "x-ai/grok-4.7": "2026-09-21",
       "anthropic/claude-3.7-sonnet": "2025-02-24",
       "anthropic/claude-sonnet-4": "2025-05-22",
