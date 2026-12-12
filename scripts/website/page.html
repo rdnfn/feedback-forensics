@@ -87,6 +87,8 @@ html{scroll-padding-top:120px}
 .cog:hover,.cog[aria-expanded="true"]{background:var(--panel);color:var(--ink)}
 .cog svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}
 .cog[aria-expanded="true"] svg{transform:rotate(60deg)}
+/* a class that sets display (.pop, .switch, .editbar) must not show an element that has the hidden attribute */
+[hidden]{display:none!important}
 .pop{position:absolute;z-index:16;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 32px));background:var(--card);border:2px solid var(--panel-line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 26px -8px rgb(20 24 40/.3)}
 .pop .label{font-size:13px;font-weight:600;color:var(--ink3)}
 .pop .switch{font-size:15px;color:var(--ink)}
