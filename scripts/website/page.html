@@ -913,6 +913,9 @@ footer a{color:var(--ink2)}
 .gstep{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
 .gfams{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .gmodels{display:flex;flex-wrap:wrap;gap:8px}
+.gmode{display:grid;grid-template-columns:1fr 1fr;gap:8px} .gopt .gmodet{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 7px}
+.grec{font-style:normal;font-size:11px;font-weight:600;letter-spacing:.02em;padding:1px 6px;border-radius:5px;background:var(--f2-bg);color:var(--f2);white-space:nowrap}
+.gstart:disabled{opacity:.55;cursor:default;animation:none}
 .gopt{display:flex;align-items:center;gap:9px;text-align:left;border:2px solid var(--panel-line);background:var(--card);border-radius:10px;padding:7px 11px;cursor:pointer;font-weight:500;line-height:1.25;min-width:0;transition:border-color .15s,background .15s,transform .15s}
 .gopt .plogo{width:19px;height:19px} .gopt .plogo.mono{font-size:18px}
 .gopt span{display:flex;flex-direction:column;min-width:0} .gopt small{font-size:12px;font-weight:400;color:var(--ink3)}
@@ -2856,6 +2859,7 @@ function gSetup() {
   const fams = gFamilies(), fam = fams.find(f => f.id === G.fam), m = fam?.models.find(x => x.id === G.model) || null;
   const ofam = m ? fams.find(f => f.id === G.ofam) : null, vs = ofam?.models.find(x => x.id === G.vs && x !== m) || null;
   G.model = m ? m.id : null; G.ofam = ofam ? ofam.id : null; G.vs = vs ? vs.id : null;
+  const spec = !!(m && (G.spec || ofam));  // the opponent: random (the main game), or one model picked by family
   const count = n => `${n} model${n > 1 ? "s" : ""}`;
   const tile = (f, act, on) => `<button class="gopt" data-g="${act}" data-id="${esc(f.id)}" aria-pressed="${on}">${logo(f.models[0])}<span>${esc(f.name)}<small>${count(f.models.length)}</small></span></button>`;
   const model = (x, act, on, best) => `<button class="gopt" data-g="${act}" data-id="${esc(x.id)}" aria-pressed="${on}"><span>${esc(x.name)}<small>${x.released ? fmtDate(x.released) : ""}</small></span>${best ? `<i class="gbest num" style="font-style:normal" data-tip="Your longest streak with ${esc(x.name)}">best ${best}</i>` : ""}</button>`;
@@ -2873,9 +2877,10 @@ function gSetup() {
       <div class="gmodels">${fam.models.map(x => model(x, "model", x === m, G.best[x.id])).join("")}</div></section>` : ""}
       ${m ? `<section class="gsec${step === 3 ? " on" : ""}"><div class="gcuesm"><p class="plabel" style="margin:0 0 6px">Playing as ${esc(m.name)}: what to look for</p><div class="ghelp flat">${gCueList(m)}</div></div>
       <h2 id="gstep3"><span class="gstep">3</span>Pick the opponent model <small>optional</small></h2>
-      <div class="gfams"><button class="gopt" data-g="ofam" data-id="" aria-pressed="${!ofam}"><i class="gpip now" style="--d:.55;width:30px;flex:none"></i><span>Random<small>Sampled each round, increasing difficulty</small></span></button>${fams.filter(f => f.models.some(x => x !== m)).map(f => tile(f, "ofam", f === ofam)).join("")}</div>
+      <div class="gmode"><button class="gopt" data-g="omode" data-id="" aria-pressed="${!spec}"><i class="gpip now" style="--d:.55;width:30px;flex:none"></i><span><span class="gmodet">Random <em class="grec">Recommended</em></span><small>Sampled each round, increasing difficulty</small></span></button><button class="gopt" data-g="omode" data-id="spec" aria-pressed="${spec}" aria-expanded="${spec}"><span>A specific model<small>The same opponent every round</small></span></button></div>
+      ${spec ? `<div class="gfams" id="gofams">${fams.filter(f => f.models.some(x => x !== m)).map(f => tile(f, "ofam", f === ofam)).join("")}</div>` : ""}
       ${ofam ? `<div class="gmodels">${ofam.models.filter(x => x !== m).map(x => model(x, "vs", x === vs, G.best[m.id + "|" + x.id])).join("")}</div>` : ""}</section>
-      <div class="gstartrow"><button class="gbtn primary gstart" data-g="start" id="gstart">Play</button><button class="ghowbtn gshare" data-g="share" data-tip="Copy a link that opens the game on this setting"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.500l1.200-1.200a3 3 0 0 1 4.300 4.300L11.300 8.800M9 11.500l-1.200 1.200a3 3 0 0 1-4.300-4.300L4.700 7.200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${G.linked ? "Copied" : "Copy link"}</button></div>` : ""}
+      <div class="gstartrow"><button class="gbtn primary gstart" data-g="start" id="gstart"${spec && !vs ? " disabled" : ""}>${spec && !vs ? "Pick the opponent’s family" : "Play"}</button><button class="ghowbtn gshare" data-g="share" data-tip="Copy a link that opens the game on this setting"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.500l1.200-1.200a3 3 0 0 1 4.300 4.300L11.300 8.800M9 11.500l-1.200 1.200a3 3 0 0 1-4.300-4.300L4.700 7.200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${G.linked ? "Copied" : "Copy link"}</button></div>` : ""}
     </div>
     ${m ? `<aside class="gbrief"><p class="plabel" style="margin:0">What to look for</p>${m.card ? modelCard(m, true) : ""}
       <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div>${G.how ? gHow() : ""}${G.board ? gBoard() : ""}</div>`;
@@ -2989,9 +2994,14 @@ function gameAct(act, b) {
   if (act === "howmore") { G.howmore = !G.howmore; const y = $("#ghow")?.scrollTop || 0; return gameDraw(el => { const box = el.querySelector("#ghow"); box.scrollTop = y; if (G.howmore) box.scrollTo({ top: Math.max(0, el.querySelector(".ghowtoggle").offsetTop - 64), behavior: "smooth" }); }); }  // the button moves up under the box's title, the details follow it
   if (act === "how") { G.how = !G.how; G.anim = "how"; const at = b.dataset.at; G.howmore = !!at; return gameDraw(el => { if (G.how) { const box = el.querySelector("#ghow"); box.scrollTop = at ? el.querySelector("#" + at).offsetTop - 12 : 0; } }); }
   if (act === "back") { G.step = Math.max(1, G.step - 1); return gameDraw(); }
+  if (act === "omode") {  // random, or one model: the families show only for the second
+    G.spec = !!b.dataset.id; if (!G.spec) G.ofam = G.vs = null; gSync();
+    return gameDraw(show(G.spec ? "#gofams" : "#gstart"));
+  }
   if (act === "ofam") {  // the other model's family; its newest model is taken until the visitor picks one
     G.ofam = b.dataset.id || null; G.vs = gFamilies().find(f => f.id === G.ofam)?.models.find(x => x.id !== G.model)?.id || null; gSync();
-    return gameDraw(show("#gstart"));
+    return gameDraw(el => { const sec = el.querySelector(".gsec.on"), on = el.querySelector('#gofams [aria-pressed="true"]');  // on one screen the list scrolls to the family, so its models show below it
+      if (getComputedStyle(el.querySelector(".gset")).position === "fixed" && sec && on) sec.scrollTo({ top: on.offsetTop - sec.offsetTop - 8, behavior: "smooth" }); else show("#gstart")(el); });
   }
   if (act === "vs") { G.vs = b.dataset.id; gSync(); return gameDraw(show("#gstart")); }
   if (act === "board") { G.board = !G.board; G.anim = "how"; G.lbmsg = ""; if (G.board) lbLoad(); return gameDraw(el => { if (G.board && lbCan() && matchMedia("(hover:hover)").matches) el.querySelector("#glbname")?.focus(); }); }
