@@ -68,6 +68,12 @@ How the build works:
 - It also writes `sitemap.xml`, `robots.txt`, `CNAME`, `404.html`, `llms.txt` and the data as files under `data/`.
 - Never edit files in `website/` by hand: the next build overwrites them. Change `page.html` or the build script.
 
+Text on the site that explains something (info boxes, FAQ entries, the method) goes 80% of the way to ASD-STE100
+(Simplified Technical English): short sentences with one statement each, active voice, present tense, plain words,
+and the same word for the same thing each time, with the noun repeated where a pronoun could be unclear. The other
+20%: "we" and the site's own terms ("weirdness", "annotator") are fine, and terms a reader of the site knows, such
+as "confidence interval", need no explanation.
+
 ## Model personality dataset
 
 The dataset [rdnfn/ff-model-personality](https://huggingface.co/datasets/rdnfn/ff-model-personality) (`data/v4`) is
