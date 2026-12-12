@@ -133,3 +133,19 @@ After the approval, publish:
     git -C website add -A && git -C website commit -m "Rebuild" && git -C website push
 
 Whilst batch generation may take up to a day, try at increasing intervals to check if it has come again (e.g. 5min, 10min, 20min, 40min,1h,2h,5h,10h,24h), often it will return much sooner (less than 1h). Schedule your own wakeup accordingly.
+
+Lessons from past runs:
+
+- Cloud environment: the placeholder `OPENROUTER_API_KEY` must be exported in every shell command (nothing persists).
+  Chromium is preinstalled: don't run `playwright install`; instead `pip install playwright==<v>`, where `<v>` is
+  `node -e "console.log(require('playwright/package.json').version)"`. If `rdnfn/ff-website` is already checked out
+  elsewhere, build into it with `build_site.py --out <path>`.
+- Estimate generation cost from the output tokens of the family's previous model, but give a wide range: GPT-6.3
+  Astra wrote 4.3x as much as GPT-6.2 Astra ($13 instead of ~$3 in batch).
+- A batch failing with `HTTP 400: Billing hard limit has been reached` (nothing charged) means the OpenAI account
+  behind OpenRouter's BYOK key, used for OpenAI batches, is out of credit; live calls still work. Ask the user to top
+  it up, then run again. `--deadline 0` would make both generation and annotation live; lanes can't be set per stage.
+- The first `hf upload` of `ff_cache` after a fresh download re-uploads most files (~230 MB, plain git to LFS);
+  their content is unchanged.
+- The artifact preview (~90 MB) exceeds one `publish_files` call (64 MiB): publish the page, `data*.js`, `examples/`
+  and `game/` first, then `responses/` in two halves.
