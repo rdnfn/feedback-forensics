@@ -51,9 +51,7 @@ def clone_repo(username, repo_name, clone_directory, provider="github.com", toke
         logger.warning(
             "Note: With large datasets, this may take a while! Git often underestimates overall size due to omitting large files (when using git lfs). Patience may be required."
         )
-        subprocess.run(
-            [f"git clone {git_url}"], shell=True, check=True, cwd=clone_directory
-        )
+        subprocess.run(["git", "clone", git_url], check=True, cwd=clone_directory)
         logger.info("Data loaded from repo successfully.")
         return True
     except Exception as e:
