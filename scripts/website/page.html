@@ -2800,8 +2800,10 @@ function gGuess(r) {
 // an answer with the marks of the given traits ([trait index, highlighter number]) painted in; where marks overlap the first trait wins
 function gMarked(text, marks, hues) {
   const spans = hues.flatMap(([i, h]) => Array.isArray(marks[i]) ? marks[i].map(([a, b]) => [a, b, h]) : []);
-  if (!spans.length) return esc(text);
-  const cuts = [...new Set([0, text.length, ...spans.flatMap(s => [s[0], s[1]])])].filter(x => x >= 0 && x <= text.length).sort((a, b) => a - b);
+  // blank space before and after an answer is left out: an answer that opens with a blank line would give its model away at a glance
+  const from = text.length - text.trimStart().length, to = Math.max(from, text.trimEnd().length);
+  if (!spans.length) return esc(text.slice(from, to));
+  const cuts = [...new Set([from, to, ...spans.flatMap(s => [s[0], s[1]])])].filter(x => x >= from && x <= to).sort((a, b) => a - b);
   let out = "", open = null;
   for (let j = 0; j + 1 < cuts.length; j++) {
     const a = cuts[j], b = cuts[j + 1], hit = spans.find(s => s[0] <= a && s[1] >= b), h = hit ? hit[2] : null;
