@@ -157,6 +157,11 @@ Lessons from past runs:
   and `game/` first, then `responses/` in two halves.
 - The guessing game (`/game/`, not in the menu) picks up a new model automatically when the site is rebuilt. Before
   publishing, check that the new model is listed in the game's picker under its family; if it is missing, add it.
+- The yellow banner above the header announces the most recently released model ("New model added: …", linking to
+  its page) for two months after its `released` date, and names every model released that same day. The visitor's
+  browser decides this from today's date, so the banner ends on time without a rebuild and shows nothing when no
+  model came out in the last two months. Nothing needs editing for a new model, but its `released` date must be
+  right: check the banner names it before publishing. Dismissing the banner hides it until a newer model is added.
 
 ## Social media posts
 

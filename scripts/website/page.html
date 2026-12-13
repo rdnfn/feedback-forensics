@@ -68,14 +68,10 @@ html{scroll-padding-top:120px}
 .tagline{white-space:nowrap;margin-left:-8px;margin-right:14px;font-size:13.5px;display:flex;flex-direction:column;gap:3px;line-height:1.2;padding-block:2px}
 .tagline b{font-weight:600;color:var(--c);background:linear-gradient(101deg,transparent .25em,var(--t) .25em) no-repeat 0 55%/100% 78%;border-radius:3px;padding:0 2px 0 4px;margin-right:-1px}
 @media (max-width:1040px){.tagline{display:none}}
-/* conference banner above the header: dismissible, with a small flag whose stripes ride a wave that grows away from the pole */
+/* new-model banner above the header: the most recent model, for two months after its release; dismissible */
 .fair{margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)));position:relative;display:flex;align-items:center;justify-content:center;gap:10px;padding:2px 40px;border-bottom:2px solid var(--brand);background:var(--yellow-bg);font-weight:500;text-align:center}
-.fair .wave{order:1;width:28px;height:20px}
 .fair a{color:var(--brand-ink);font-weight:600;text-underline-offset:3px}
 .fair button{position:absolute;right:5px;top:50%;translate:0 -50%;width:28px;height:28px;border:0;border-radius:7px;background:none;color:var(--ink2);cursor:pointer;display:grid;place-items:center} .fair button:hover{background:color-mix(in srgb,var(--brand) 22%,transparent);color:var(--ink)}
-.fair .wave{flex:none;overflow:visible} .fair .wave rect{animation:fair-wave 1s ease-in-out infinite alternate} .fair .wave line{stroke:var(--brand-ink);stroke-width:2.500;stroke-linecap:round}
-@keyframes fair-wave{from{translate:0 calc(var(--a) * -1)}to{translate:0 var(--a)}}
-@media (prefers-reduced-motion:reduce){.fair .wave rect{animation:none}}
 @media (max-width:720px){.fair{padding:3px 36px 3px 10px;font-size:14px;line-height:1.3;text-wrap:balance}}
 .nav{display:flex;gap:4px;flex-wrap:wrap}
 .nav a{text-decoration:none;padding:5px 11px;border-radius:7px;color:var(--ink2);font-weight:500}
@@ -1170,8 +1166,7 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
 </style>
 
 <div class="fair" id="fair" hidden>
-  <svg class="wave" width="36" height="26" viewBox="0 0 36 26" role="img" aria-label="French flag"><line x1="3.500" x2="3.500" y1="3" y2="24"/><rect x="5" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.25px;animation-delay:0.00s"/><rect x="8" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.45px;animation-delay:-0.16s"/><rect x="11" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.65px;animation-delay:-0.32s"/><rect x="14" y="5" width="3.200" height="14" fill="#fff" style="--a:0.85px;animation-delay:-0.48s"/><rect x="17" y="5" width="3.200" height="14" fill="#fff" style="--a:1.05px;animation-delay:-0.64s"/><rect x="20" y="5" width="3.200" height="14" fill="#fff" style="--a:1.25px;animation-delay:-0.80s"/><rect x="23" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.45px;animation-delay:-0.96s"/><rect x="26" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.65px;animation-delay:-1.12s"/><rect x="29" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.85px;animation-delay:-1.28s"/></svg>
-  <span>We’re at <a href="https://neurips.cc/virtual/2026/loc/paris/139671" target="_blank" rel="noopener">NeurIPS 2026 Paris</a>, come say hi!</span>
+  <span></span>
   <button id="fairx" aria-label="Dismiss this notice"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/></svg></button>
 </div>
 <div class="wrap">
@@ -3410,9 +3405,17 @@ if (BASE) {
     if (route) { e.preventDefault(); history.pushState(null, "", toUrl(h)); render(); }
   });
 }
-// the conference banner stays away once dismissed (remembered per browser; shown again if storage is unavailable)
-{ const b = $("#fair"); let off = false; try { off = localStorage.getItem("ff-fair-neurips26") === "off"; } catch (e) {}
-  b.hidden = off; $("#fairx").onclick = () => { b.hidden = true; try { localStorage.setItem("ff-fair-neurips26", "off"); } catch (e) {} }; }
+// The new-model banner names the most recently released model(s) for two months after release, and is hidden when
+// no model came out in the last two months. It is decided in the visitor's browser from today's date, so it ends on
+// time without a rebuild. Dismissing it hides it until a newer model is added (remembered per browser; shown again
+// if storage is unavailable). It is filled in here only: the build keeps the hidden, empty banner in every page.
+{ const b = $("#fair"), latest = M.reduce((d, m) => (m.released || "") > d ? m.released : d, ""), news = M.filter(m => latest && m.released === latest);
+  const until = latest ? new Date(latest + "T00:00:00Z") : null; until?.setUTCMonth(until.getUTCMonth() + 2);
+  const key = "ff-fair-new-" + news.map(m => m.id).join("+"); let off = false; try { off = localStorage.getItem(key) === "off"; } catch (e) {}
+  const href = m => toUrl(link({ model: m.id })), and = xs => xs.length > 1 ? xs.slice(0, -1).join(", ") + " and " + xs.at(-1) : xs[0];
+  if (news.length && Date.now() < until) b.querySelector("span").innerHTML = `New model${news.length > 1 ? "s" : ""} added: ${and(news.map(m => `<a href="${href(m)}">${esc(m.name)}</a>`))}`;
+  b.hidden = off || !news.length || !(Date.now() < until);
+  $("#fairx").onclick = () => { b.hidden = true; try { localStorage.setItem(key, "off"); } catch (e) {} }; }
 addEventListener("toggle", e => { if (e.target.id === "tminfo") { S.timeInfo = e.target.open; e.target.querySelector("summary small").textContent = (S.timeInfo ? "Hide" : "Show") + " the explanation"; }
   if (e.target.id === "wzinfo") { S.weirdInfo = e.target.open; e.target.querySelector("summary small").textContent = (S.weirdInfo ? "Hide" : "Show") + " the explanation"; } }, true);
 const touch = matchMedia("(hover: none)");
