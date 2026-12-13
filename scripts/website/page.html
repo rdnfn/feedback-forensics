@@ -3176,7 +3176,7 @@ function pageMeta(page, r) {
     faq: [`FAQ: the measures explained | ${site}`, `Short explanations of the measures on Feedback Forensics: clear differences, rank ranges, weirdness, similarity, relevance, Cohen's kappa and low-agreement traits.`],
     annotator: [`The AI annotator | ${site}`, `The settings and the prompt of the AI annotator that compares two model answers on personality traits.`],
     traits: [`Personality traits of AI models | ${site}`, `The traits of style, tone and character that Feedback Forensics measures in AI model answers, each with its definition.`],
-    game: [`Which model wrote this? A guessing game | ${site}`, `Pick an AI model, then tell its answers from those of other models. The other model gets more similar with every right answer.`],
+    game: [`Game: Identify models by style, tone & character | ${site}`, `Test your ability to identify an AI model by its style, tone & character.`],
     feedback: [`Human preference | ${site}`, `Which personality traits human feedback datasets (Chatbot Arena, MultiPref, PRISM) encourage in AI models.`],
   })[page] || [`${site}: Style, tone & character of AI models`, `Feedback Forensics is a toolkit to measure non-capability personality traits of AI models (style, tone & character). Presented at NeurIPS 2026.`];
 }
@@ -3186,7 +3186,7 @@ if (BASE) window.FF_CARD = () => {
   const r = route(), lc = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
   const facet = (s, k) => `<b class="ogf" style="--c:var(--f${k});--t:var(--f${k}-bg)">${s}</b>`;
   const tagline = `The ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`;
-  const card = (kicker, title, body = "", sub = "", foot = tagline) => `<div class="ogtop">${$(".brand .logo").outerHTML}<span class="wordmark"><b>Feedback</b><b>Forensics</b></span><span class="ptype">${kicker}</span></div>
+  const card = (kicker, title, body = "", sub = "", foot = tagline) => `<div class="ogtop">${$(".brand .logo").outerHTML}<span class="wordmark"><b>Feedback</b><b>Forensics</b></span>${kicker ? `<span class="ptype">${kicker}</span>` : ""}</div>
     <div class="ogbody">${sub}<h1>${title}</h1>${body}</div><div class="ogfoot"><span>${foot}</span><span class="ogurl">feedbackforensics.com</span></div>`;
   const line = s => `<p class="ogline">${s}</p>`;
   const labs = [...new Map(M.filter(m => D.logos[m.provider]).map(m => [D.logos[m.provider][0], m])).values()].map(logo).join("");
@@ -3211,7 +3211,8 @@ if (BASE) window.FF_CARD = () => {
     faq: ["How it works", "The measures explained"],
     traits: ["How it works", "Personality traits", `<div class="ogchips">${D.categories.map(c => `<span class="ptype">${esc(c)}</span>`).join("")}</div>`],
     feedback: ["Human preference", "Which traits human feedback encourages"],
-  })[r.page] || ["NeurIPS 2026", `Measure the ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`, `<div class="oglogos">${labs}</div>`, "Open-source toolkit, introduced in our NeurIPS 2026 paper"];
+    game: ["Game", `Identify models by ${facet("style", 1)}, ${facet("tone", 2)} & ${facet("character", 3)}`, `<div class="oglogos">${labs}</div>`, "Which model wrote this? Test yourself"],
+  })[r.page] || ["", `Measure the ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`, `<div class="oglogos">${labs}</div>`, "Open-source toolkit, introduced in our NeurIPS 2026 paper"];
   const [kicker, title, extra, foot] = page;
   return { html: card(kicker, title, extra, "", foot), alt: `Feedback Forensics: ${title.replace(/<[^>]+>/g, "")}` };
 };
