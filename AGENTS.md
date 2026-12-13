@@ -157,3 +157,41 @@ Lessons from past runs:
   and `game/` first, then `responses/` in two halves.
 - The guessing game (`/game/`, not in the menu) picks up a new model automatically when the site is rebuilt. Before
   publishing, check that the new model is listed in the game's picker under its family; if it is missing, add it.
+
+## Social media posts
+
+Figures:
+- Build figures from the site's own CSS classes (`app.css`: `.xpanel`, `.box.prompt`, `.xcell`, `.chip`, mark colours)
+  and its Rubik font, so they look like the site; a loose imitation looks sloppy.
+- Make text readable on a phone. The claim, as the title, is the largest text; model labels are large too.
+- Make one figure per claim and show the two answers side by side (older model left, newer right), not stacked.
+- Keep panels short. Cut the prompt with "[...]" and long answers with "…" or a visible "[+N more words]" in the
+  trait's highlight colour. A panel is no taller than its content.
+- Give every figure in a set the same size, with uniform margins (bottom slightly larger) and the same title and
+  label sizes. A height around 4:5 is safe for LinkedIn and X.
+- Add a word-count pill under each answer, counting the full answer, not the shortened one.
+- Use dark grey, not the site's blue accent, for panel borders and model chips. Highlight the trait in the title and
+  in the answer, using the site's mark colours.
+- For LinkedIn, also make a carousel PDF: one page per figure, in post order, with the post's title as both the file
+  name and the PDF title.
+
+Claims and wording:
+- Every number in a figure or post must trace to the site data. Give a rank out of the total (54 models means 53
+  others). Use the rank interval ("top 3 of 54") when confidence intervals overlap, not the point estimate. Give
+  medians alongside means when outliers skew the mean.
+- Don't overstate: "more", not "far more", unless the data shows it; never "real answers".
+- Pick examples from the generation files that clearly show the trait. For contrast, the older model's answer should
+  be short and lack the trait.
+- Use full model names ("GPT-6.2 Astra", not "6.2") and spell other models exactly as the site does (`gpt-oss-20b`).
+- Fact-check every draft of the post, including grammar and typos.
+
+Links and cards:
+- Before the post goes out, open every link it uses on the live site and check it shows the intended view (for
+  example a comparison opening on rank, or `?find=` in the game).
+- Check the social card each link shows. Query strings don't change the card, so a page that gets shared needs its
+  own title, description and card in `page.html`.
+
+Process:
+- Tell helper agents not to start servers, and stop any they left running (a Fable agent twice left an
+  `http.server` on port 8765).
+- Show the user each figure or card before publishing it.
