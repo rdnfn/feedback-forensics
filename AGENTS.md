@@ -155,3 +155,5 @@ Lessons from past runs:
   their content is unchanged.
 - The artifact preview (~90 MB) exceeds one `publish_files` call (64 MiB): publish the page, `data*.js`, `examples/`
   and `game/` first, then `responses/` in two halves.
+- The guessing game (`/game/`, not in the menu) picks up a new model automatically when the site is rebuilt. Before
+  publishing, check that the new model is listed in the game's picker under its family; if it is missing, add it.
