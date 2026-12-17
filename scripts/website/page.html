@@ -1921,8 +1921,9 @@ function endpointNote(m, md = false) {
   return (md ? "`" + endpoint + "`" : `<code>${esc(endpoint)}</code>`) + (day ? " on " + (md ? day : esc(day)) : "")
     + (m.temp === "default" ? " · No temperature sent, because the endpoint rejects the temperature setting" : "");
 }
-// Prompts without a comparison in fine print: their number and the main reason, e.g. " · 24 answers skipped (too long)".
-const SKIP_WHY = { length: "too long", empty: "empty", content_filter: "blocked by a content filter", tool_calls: "a tool call, not an answer", error: "API error" };
+// Prompts without a comparison in fine print: their number and the main reason, e.g. " · 24 answers skipped (output limit
+// reached)". A reason without a label here (e.g. an API error) shows no reason.
+const SKIP_WHY = { limit: "output limit reached", empty: "empty", content_filter: "blocked by a content filter" };
 function skippedNote(m) {
   if (!m.skipped) return "";
   const [k, why] = m.skipped, mostly = why.startsWith("mostly "), label = SKIP_WHY[why.replace("mostly ", "")];
@@ -2526,7 +2527,7 @@ function howView() {
         <li><b>Length is only partly controlled.</b> The annotator is told to compare amounts relative to length (per 100 words) and gets these rates for the counts it is shown. But some rules use absolute minimums, such as “at least two”. On traits without counts, it is up to the annotator to judge relative to length.</li>
         <li><b>One AI annotator.</b> Every pair is judged by the same <a href="#page=annotator">AI annotator</a>. Its judgements can be wrong, and possibly more often for some models’ styles than for others. We check its agreement on a sample, and by default hide traits where agreement is low. Each pair is judged in both orders, and a vote counts only if the two judgements agree.</li>
         <li><b>Relative to the models on this site.</b> Ranks, positions, weirdness and similarity compare a model only with the models listed here. Adding or removing models changes them. A family with many models pulls the middle toward itself.</li>
-        <li><b>API settings.</b> We send each request to a model’s API with temperature 0 and up to 10,000 output tokens. If an API rejects the temperature setting, we resend the request without a temperature parameter. The page of each such model states this. The chat apps add their own system prompts and settings, so models may behave differently there.</li>
+        <li><b>API settings.</b> We send each request to a model’s API with temperature 0 and up to 10,000 output tokens. If an API rejects the temperature setting, we resend the request without a temperature parameter. The page of each such model states this. If a model reaches the output limit before its answer ends, or returns no answer, we skip that prompt for that model. The page of each model states how many answers we skipped. The chat apps add their own system prompts and settings, so models may behave differently there.</li>
         <li><b>Fixed prompt distribution.</b> The prompts are single-turn questions written by Chatbot Arena users in mid-2024. Newer models may be used differently and may have seen these prompts in training. Keeping the prompts fixed is necessary for long-term comparisons: models that are no longer available can’t be re-run on newer prompts.</li>
       </ul></div>`;
 }

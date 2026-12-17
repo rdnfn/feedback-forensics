@@ -290,6 +290,18 @@ def write_game(models, raws, prompt_index, traits, min_side_agreement):
     print(f"{out}: {len(keep)} prompts ({size / 1e6:.1f} MB); classifier right in {accuracy:.1%} of the game's pairs ({accuracy_known:.1%} when told the other model)")
 
 
+MAX_TOKENS = 10000  # output token limit of every generation (see the dataset README)
+
+
+def skip_reason(row):
+    """Why a failed generation has no comparison: "limit" if the model used up the output token limit, else the
+    `failure` of the generation file. Some APIs report a used-up limit as an empty answer, not as `length`: GPT-OSS 20B
+    at 10,000 output tokens, Grok 4 at 9,901 every time. An answer at 99% of the limit or more therefore counts too."""
+    if row["failure"] == "length" or ((row.get("usage") or {}).get("output_tokens") or 0) >= 0.99 * MAX_TOKENS:
+        return "limit"
+    return row["failure"]
+
+
 def model_info(model_id, families):
     short = model_id.split("/")[-1].replace("@", "-")  # "@<date>" marks a dated snapshot; "@" is kept out of file names and routes
     # a family is [name, pattern] or [name, pattern, group]; the group (e.g. Claude) defaults to the family
@@ -433,7 +445,7 @@ def main(ann_dir):
             # prompts without a comparison, with the main reason from the generation file (empty: no single main reason)
             gen = Path(ann_dir).parent / "generations" / (model["endpoint"].replace("/", "_") + ".jsonl")
             reasons = collections.Counter(
-                r["failure"] for r in map(json.loads, gen.read_text().splitlines() if gen.exists() else []) if r.get("failure")
+                skip_reason(r) for r in map(json.loads, gen.read_text().splitlines() if gen.exists() else []) if r.get("failure")
             )
             top, count = (reasons.most_common(1) or [("", 0)])[0]
             model["skipped"] = [skipped, top if count == skipped else "mostly " + top if count > skipped / 2 else ""]
