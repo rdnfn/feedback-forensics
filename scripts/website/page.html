@@ -1870,13 +1870,13 @@ function homeView() {
   const recent = [...M].sort((a, b) => (b.released || "").localeCompare(a.released || "") || b.version - a.version);
   return `<div class="hero${S.introDone ? "" : " intro"}"><h1>Analysis of ${facets().replace(", and", " and")} of models</h1>
       <p class="hsub">Analysis run with the Feedback Forensics toolkit, introduced in our <a href="https://arxiv.org/abs/2509.26305" target="_blank" rel="noopener">NeurIPS 2026 paper</a>.</p></div>
+    <div class="sec"><div class="deckhead"><h2>Recent models</h2>
+        <div class="decknav"><span class="small muted num" id="deckpos"></span><button class="more" id="deckprev" aria-label="Newer models">←</button><button class="more" id="decknext" aria-label="Older models">→</button></div></div>
+      <div class="deck" id="deck" tabindex="0" aria-label="Model cards, newest first">${recent.slice(0, 10).map(m => modelCard(m)).join("")}</div></div>
     ${(() => { const { of, years } = weirdYears(), y = years[0], traits = visible(); return `<div class="sec"><div class="deckhead"><h2>Weirdest models of ${y}</h2><a class="more" style="text-decoration:none" href="#page=weirdness">Full weirdness ranking →</a></div>
       <p class="muted" style="max-width:76ch;margin-top:-6px">Which recent models have the most unusual personality? The weirdness score shows how far the traits of a model are from the traits of the other models from ${y}. It is the average for all traits.</p>
       ${weirdCards(weirdness(of(y), traits), traits, y)}
       ${weirdTable(of(y), traits, 3)}</div>`; })()}
-    <div class="sec"><div class="deckhead"><h2>Recent models</h2>
-        <div class="decknav"><span class="small muted num" id="deckpos"></span><button class="more" id="deckprev" aria-label="Newer models">←</button><button class="more" id="decknext" aria-label="Older models">→</button></div></div>
-      <div class="deck" id="deck" tabindex="0" aria-label="Model cards, newest first">${recent.slice(0, 10).map(m => modelCard(m)).join("")}</div></div>
     <div class="sec"><h2>All models</h2>
       <div class="allmodels">${labs.map(g => `<section><h3>${logo(g.models[0])}${esc(g.name)}</h3>
         ${g.families.map(f => `<div class="famrow">${g.families.length > 1 ? `<span class="famname">${esc(cutLead(f.name, f.models[0].groupName))}</span>` : ""}<span class="famlinks">${[...f.models].sort((x, y) => (y.released || "").localeCompare(x.released || "") || y.version - x.version).map(o => `<a href="${link({ model: o.id })}">${esc(o.name)}</a>`).join("")}</span></div>`).join("")}</section>`).join("")}</div></div>
