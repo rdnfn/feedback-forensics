@@ -231,6 +231,36 @@ def test_account_errors_are_legible(monkeypatch, status_code, text, expected):
             "OpenRouter API error 429: Slow down\nTo fix: rate limit still hit",
         ),
         (502, "bad gateway", "OpenRouter API error 502: bad gateway\nTo fix: likely"),
+        # the provider's own message, which OpenRouter passes on in metadata.raw
+        (
+            400,
+            json.dumps(
+                {
+                    "error": {
+                        "message": "Provider returned error",
+                        "code": 400,
+                        "metadata": {
+                            "raw": json.dumps(
+                                {
+                                    "object": "error",
+                                    "message": "temperature is controlled by "
+                                    "reasoning_effort for this model",
+                                }
+                            ),
+                            "provider_name": "Mistral",
+                        },
+                    }
+                }
+            ),
+            "OpenRouter API error 400: Provider returned error (Mistral: "
+            "temperature is controlled by reasoning_effort for this model)",
+        ),
+        (
+            400,
+            '{"error": {"message": "Provider returned error", '
+            '"metadata": {"raw": "upstream   said no"}}}',
+            "OpenRouter API error 400: Provider returned error (upstream said no)",
+        ),
     ],
 )
 def test_other_errors_are_legible(monkeypatch, status_code, text, expected):
@@ -257,9 +287,93 @@ def test_other_errors_are_legible(monkeypatch, status_code, text, expected):
         # only the models listed by full name: other versions may differ
         ("openrouter/mistralai/mistral-5-small", 0.0),
         ("openrouter/mistralai/mistral-5-flash-lite", 0.0),
+        # a snapshot is sent to the model without its label
+        ("openrouter/mistralai/mistral-5-flash@2026-12-17", None),
     ],
 )
 def test_generation_temperature(model_name, expected):
     assert modelgen.generation_temperature(model_name) == expected
     params = modelgen._generation_params("live", 10000, model_name)
     assert params == {"api": "live", "max_tokens": 10000, "temperature": expected}
+
+
+@pytest.mark.parametrize("deadline", [None, 25 * 60])  # live and batch lane
+def test_generations_without_temperature(tmp_path, monkeypatch, deadline):
+    """The requests of a model that refuses a temperature have none, those of
+    other models temperature 0; earlier failed attempts at temperature 0 do not
+    get in the way, and answers are collected again from the store without
+    being sent again."""
+    from feedback_forensics.router import profiles as profiles_module
+    from feedback_forensics.router import router as router_module
+    from feedback_forensics.router import ModelProfile, transports
+    from feedback_forensics.router.datatypes import Call, Message, Params
+    from feedback_forensics.router.fakes import FakeProvider
+    from feedback_forensics.router.store import Store
+
+    prompts = [f"Prompt {i}" for i in range(3)]
+    flash, other = "openrouter/mistralai/mistral-5-flash", "openrouter/mock/model-x"
+
+    def profile(model):
+        return ModelProfile(
+            model=model, input_price=1.0, output_price=2.0,
+            cache_read_multiplier=0.1, cache_write_multiplier_5m=1.25,
+            cache_write_multiplier_1h=2.0, min_cacheable_tokens=50,
+            max_breakpoints=4, batch_model=model + ":batch",
+        )  # fmt: skip
+
+    class Profiles(dict):
+        def get(self, model, default=None):
+            return profile(model.removeprefix("openrouter/"))
+
+    sent = []
+
+    def answer(request):
+        sent.append((request.model, dict(request.body)))
+        return "ok " + request.body["messages"][-1]["content"]
+
+    fake = FakeProvider(Profiles(), latency=0.0, batch_delay=0.0, answer=answer)
+    monkeypatch.setattr(transports, "OpenRouterTransport", lambda: fake)
+    monkeypatch.setattr(
+        profiles_module, "fetch_profiles", lambda models: {m: profile(m) for m in models}
+    )
+    monkeypatch.setattr(router_module, "POLL_INTERVAL", 0)
+
+    store = tmp_path / "cache"
+    for prompt in prompts:  # failed attempts of an earlier run, at temperature 0
+        old = Call(flash, (Message("user", prompt),), Params(10000, temperature=0.0))
+        Store(store).put_failure(
+            old, "error", task="generation", attempt=1, lane="live", error="400"
+        )
+
+    def run():
+        return modelgen.generate(
+            prompts, [flash, other], str(tmp_path), cache_dir=str(store), deadline=deadline
+        )
+
+    assert run() == []
+    assert len(sent) == 6
+    for model, body in sent:
+        if "mistral-5-flash" in model:
+            assert "temperature" not in body, body
+        else:
+            assert body["temperature"] == 0.0
+    records = [
+        json.loads(line)
+        for line in open(modelgen.get_generations_file(str(tmp_path), flash))
+    ]
+    assert len(records) == 3
+    for record in records:
+        assert record["failure"] is None
+        assert record["generation_params"] == {
+            "api": "batch" if deadline else "live",
+            "max_tokens": 10000,
+            "temperature": None,
+        }
+        assert Store(store).call(record["router_key"]).params.temperature is None
+
+    # run again, and again without the generations file: nothing is sent
+    run()
+    modelgen.get_generations_file(str(tmp_path), flash).unlink()
+    run()
+    assert len(sent) == 6
+    assert len(modelgen.load_generations(str(tmp_path), flash)) == 3

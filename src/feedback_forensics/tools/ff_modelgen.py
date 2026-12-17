@@ -101,9 +101,10 @@ TEMPERATURE = 0.0  # Used for all generations (live and batch)
 
 # Models whose API refuses any temperature (it is set by their reasoning effort):
 # their generations are made at the provider's default temperature instead, and
-# say so in their `generation_params`. Full model names, without the
-# "openrouter/" prefix: other versions of the same family may differ, so each
-# model is added only once its API is seen to refuse a temperature.
+# say so in their `generation_params`. Full OpenRouter ids (see `model_id`: a
+# snapshot '<model>@<label>' is the model without its label): other versions of
+# the same family may differ, so each model is added only once its API is seen
+# to refuse a temperature.
 NO_TEMPERATURE_MODELS = frozenset(
     {
         "mistralai/mistral-5-flash",
@@ -114,8 +115,7 @@ NO_TEMPERATURE_MODELS = frozenset(
 
 def generation_temperature(model_name: str) -> float | None:
     """Temperature of a model's generations (None: the provider's default)."""
-    name = model_name.removeprefix("openrouter/")
-    return None if name in NO_TEMPERATURE_MODELS else TEMPERATURE
+    return None if model_id(model_name) in NO_TEMPERATURE_MODELS else TEMPERATURE
 
 # HTTP status codes of requests rejected due to the API key or account, not the
 # request: unauthorized (invalid key) and payment required (no credits left, or
