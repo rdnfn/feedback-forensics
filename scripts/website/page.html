@@ -3308,9 +3308,9 @@ if (BASE) window.FF_MARKDOWN = root => {
       ...D.categories.map(c => `## ${c}\n\n` + T.filter(t => t.category === c).map(t => `- ${tname(t)}: select the response that ${t.does}${t.low ? " (low agreement: hidden on the site by default)" : ""}`).join("\n"))];
   } else if (page === "models") {
     const { of, years } = weirdYears(), y = years[0];
-    body = [`## Weirdest models of ${y}`, `Which recent models have the most unusual personality? The weirdness score shows how far the traits of a model are from the traits of the other models from ${y}. It is the average for all ${traits.length} traits.`,
+    body = ["## Recent models", `“Top 8%” means the model is among the 8% of models that show the trait most, even at the lowest place the data allows; “bottom 8%” likewise from the other end. More in the ${a("FAQ", link({ page: "faq", q: "ranks" }))}.`, recentList(recent.slice(0, 20)),
+      `## Weirdest models of ${y}`, `Which recent models have the most unusual personality? The weirdness score shows how far the traits of a model are from the traits of the other models from ${y}. It is the average for all ${traits.length} traits.`,
       cards(), wzTable(weirdness(of(y), traits), 3), `The full ranking: ${a("Weirdness", "#page=weirdness")}.`,
-      "## Recent models", `“Top 8%” means the model is among the 8% of models that show the trait most, even at the lowest place the data allows; “bottom 8%” likewise from the other end. More in the ${a("FAQ", link({ page: "faq", q: "ranks" }))}.`, recentList(recent.slice(0, 10)),
       "## All models", ...labs.map(g => `### ${g.name}\n\n` + g.families.map(f => `- ${f.name}: ` + [...f.models].sort((x, y) => (y.released || "").localeCompare(x.released || "") || y.version - x.version).map(mname).join(", ")).join("\n")),
       `See also: ${a("models over time", "#page=time")}, ${a("the traits", "#page=traits")}, [all numbers as CSV](${root}data/model-personalities.csv).`];
   } else if (page === "weirdness") {
