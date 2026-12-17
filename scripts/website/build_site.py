@@ -29,7 +29,7 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).parent  # the source: page.html, copy.json and the data files of build_data.py
 ROOT = HERE.parent.parent
 ORIGIN = "http://site.local"  # only used inside the headless browser
-PAGES = ["models", "models/time", "models/weirdness", "how", "how/annotator", "how/traits", "human-pref"]  # besides the home page, models and traits
+PAGES = ["models", "models/time", "models/weirdness", "how", "how/annotator", "how/traits", "how/faq", "human-pref"]  # besides the home page, models and traits
 HIDDEN = ["game"]  # built like the other pages, but kept out of the sitemap and of search engines
 # what the artifact host adds around page.html
 RESET = (":root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}"
@@ -302,9 +302,10 @@ page also links to it with <link rel="alternate" type="text/markdown">. The link
 - [Home]({at("index.md")})
 - [Models overview]({at("models/index.md")})
 - [Models over time]({at("models/time/index.md")})
-- [Weirdness ranking]({at("models/weirdness/index.md")}): which models' traits sit furthest from other models'
+- [Weirdness ranking]({at("models/weirdness/index.md")}): which models have the most unusual traits
 - [How it works]({at("how/index.md")}) and [the AI annotator]({at("how/annotator/index.md")})
 - [Traits]({at("how/traits/index.md")})
+- [FAQ]({at("how/faq/index.md")}): the smaller measures explained (rank ranges, weirdness, similarity, relevance, Cohen's kappa)
 - [Human preference]({at("human-pref/index.md")}): which traits human feedback datasets encourage, with one page per dataset
 - One page per model: {at("models/<id>/index.md")}, for example [{models[-1]["name"]}]({at("models/" + models[-1]["id"] + "/index.md")})
 - One page per trait: {at("how/traits/<id>/index.md")}, for example [{data["traits"][0]["name"]}]({at("how/traits/" + data["traits"][0]["id"] + "/index.md")})

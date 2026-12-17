@@ -90,9 +90,22 @@ def get_openrouter_error(status_code: int, text: str) -> OpenRouterError:
             "set OPENROUTER_API_KEY to a valid key "
             f"(see https://openrouter.ai/settings/keys). {rerun}",
         )
-    # Other errors: OpenRouter's message instead of raw JSON (or e.g. an HTML page)
+    # Other errors: OpenRouter's message instead of raw JSON (or e.g. an HTML page),
+    # with the provider's own message where OpenRouter passes it on (in
+    # `metadata.raw`), as "Provider returned error" alone does not say what is wrong
     text = " ".join(text.split())
     details = message or (text[:300] + ("..." if len(text) > 300 else ""))
+    raw = metadata.get("raw")
+    if message and isinstance(raw, str) and raw.strip():
+        try:
+            inner = json.loads(raw)
+            inner = inner.get("message") or inner.get("error") or raw
+        except (ValueError, AttributeError):
+            inner = raw
+        inner = " ".join(str(inner).split())
+        inner = inner[:300] + ("..." if len(inner) > 300 else "")
+        provider = metadata.get("provider_name")
+        details += f" ({provider}: {inner})" if isinstance(provider, str) and provider else f" ({inner})"
     if status_code == 429:
         fix = "rate limit still hit after retries, wait a few minutes. " + rerun
     elif status_code >= 500:

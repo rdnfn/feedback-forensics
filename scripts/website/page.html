@@ -68,14 +68,10 @@ html{scroll-padding-top:120px}
 .tagline{white-space:nowrap;margin-left:-8px;margin-right:14px;font-size:13.5px;display:flex;flex-direction:column;gap:3px;line-height:1.2;padding-block:2px}
 .tagline b{font-weight:600;color:var(--c);background:linear-gradient(101deg,transparent .25em,var(--t) .25em) no-repeat 0 55%/100% 78%;border-radius:3px;padding:0 2px 0 4px;margin-right:-1px}
 @media (max-width:1040px){.tagline{display:none}}
-/* conference banner above the header: dismissible, with a small flag whose stripes ride a wave that grows away from the pole */
+/* new-model banner above the header: the most recent model, for two months after its release; dismissible */
 .fair{margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)));position:relative;display:flex;align-items:center;justify-content:center;gap:10px;padding:2px 40px;border-bottom:2px solid var(--brand);background:var(--yellow-bg);font-weight:500;text-align:center}
-.fair .wave{order:1;width:28px;height:20px}
 .fair a{color:var(--brand-ink);font-weight:600;text-underline-offset:3px}
 .fair button{position:absolute;right:5px;top:50%;translate:0 -50%;width:28px;height:28px;border:0;border-radius:7px;background:none;color:var(--ink2);cursor:pointer;display:grid;place-items:center} .fair button:hover{background:color-mix(in srgb,var(--brand) 22%,transparent);color:var(--ink)}
-.fair .wave{flex:none;overflow:visible} .fair .wave rect{animation:fair-wave 1s ease-in-out infinite alternate} .fair .wave line{stroke:var(--brand-ink);stroke-width:2.500;stroke-linecap:round}
-@keyframes fair-wave{from{translate:0 calc(var(--a) * -1)}to{translate:0 var(--a)}}
-@media (prefers-reduced-motion:reduce){.fair .wave rect{animation:none}}
 @media (max-width:720px){.fair{padding:3px 36px 3px 10px;font-size:14px;line-height:1.3;text-wrap:balance}}
 .nav{display:flex;gap:4px;flex-wrap:wrap}
 .nav a{text-decoration:none;padding:5px 11px;border-radius:7px;color:var(--ink2);font-weight:500}
@@ -87,6 +83,8 @@ html{scroll-padding-top:120px}
 .cog:hover,.cog[aria-expanded="true"]{background:var(--panel);color:var(--ink)}
 .cog svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}
 .cog[aria-expanded="true"] svg{transform:rotate(60deg)}
+/* a class that sets display (.pop, .switch, .editbar) must not show an element that has the hidden attribute */
+[hidden]{display:none!important}
 .pop{position:absolute;z-index:16;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 32px));background:var(--card);border:2px solid var(--panel-line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 26px -8px rgb(20 24 40/.3)}
 .pop .label{font-size:13px;font-weight:600;color:var(--ink3)}
 .pop .switch{font-size:15px;color:var(--ink)}
@@ -477,6 +475,17 @@ svg.trend circle{transition:r .12s} svg.trend circle.on{r:6.5px}
 .pweird .pinfo:hover,.pweird .pinfo:focus-visible{color:var(--ink)}
 .pweird [data-go],.pweird .pinfo{cursor:pointer} a.pweird:hover .wl,.pweird .wl[data-go]:hover{color:var(--ink)}
 .pcard.big .pweird{margin:12px 0 0;font-size:14.5px}
+/* the most similar models under the weirdness line, and the full list in a box that scrolls */
+.psim{display:flex;align-items:center;flex-wrap:wrap;gap:6px 7px;margin:10px 0 0;font-size:14.5px;font-weight:500;color:var(--ink2)}
+.psim .schip{display:inline-flex;align-items:baseline;gap:6px;padding:0 9px;line-height:24px;border-radius:6px;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);text-decoration:none;white-space:nowrap} .psim .schip:hover{background:var(--panel)} .psim .schip b{font-size:13px;font-weight:700}
+.psim .pinfo{margin-left:2px;color:var(--ink3);cursor:pointer} .psim .pinfo:hover,.psim .pinfo:focus-visible{color:var(--ink)}
+.psim .pinfo svg{display:inline-block;width:15px;height:15px;vertical-align:-2.5px;vertical-align:calc((1cap - 15px) / 2)}
+.psim .more{padding:1px 10px;margin-left:4px;font-size:13.5px}
+.simlist{list-style:none;margin:10px 0 0;padding:2px 12px;max-width:520px;max-height:258px;overflow-y:auto;border:2px solid var(--rule);border-radius:10px;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(48px,150px) auto;column-gap:12px;font-size:14px}
+@media (max-width:720px){.simlist{grid-template-columns:auto minmax(0,1fr) 56px auto;column-gap:9px}}
+.simlist li{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;padding:5px 0;border-bottom:1px solid var(--rule)} .simlist li:last-child{border-bottom:0}
+.simlist .i{color:var(--ink3);text-align:right} .simlist a{color:var(--ink);text-decoration:none;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .simlist a:hover{text-decoration:underline}
+.simlist .sbar{height:6px;border-radius:3px;background:var(--panel);overflow:hidden} .simlist .sbar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
 .pcard.big h1{font-size:clamp(28px,4.4vw,40px)}
 .pcard.big h2{font-size:21px;font-weight:600;letter-spacing:0}
 @supports not (view-transition-name:none){@media (prefers-reduced-motion:no-preference){.pcard.big{animation:card-open .28s ease-out}}}
@@ -775,7 +784,7 @@ table.heat{border-collapse:separate;border-spacing:3px;font-size:13px}
 .wzdemo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .wzdemo figure{margin:0;background:var(--card);border:2px solid var(--panel-line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .wzdemo svg{width:100%;height:auto;overflow:visible} .wzdemo figure>b{font-size:22px;font-weight:700;color:var(--brand-ink)} .wzdemo figcaption{color:var(--ink2);font-size:13.5px}
-.wzinfo .o{stroke:var(--ink3);fill:var(--ink3)} .wzinfo .me{stroke:var(--brand);fill:var(--brand)}
+.wzdemo .o{stroke:var(--ink3);fill:var(--ink3)} .wzdemo .me{stroke:var(--brand);fill:var(--brand)}
 .wzdemo figure{justify-content:flex-end} .wzlab{display:flex;justify-content:space-between;gap:14px;font-size:12.5px;line-height:1.3;color:var(--ink2)} .wzlab b{color:var(--ink);font-weight:600} .wzlab span:last-child{text-align:right;max-width:46%}
 .wzdemo .br path{fill:none;stroke:var(--ink3);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
 .wzbr{position:relative;height:34px;margin-top:-4px;font-size:12.5px;line-height:1.3;color:var(--ink2)} .wzbr span{position:absolute;top:0;translate:-50% 0;width:max-content;text-align:center} .wzbr b{color:var(--ink);font-weight:600}
@@ -805,6 +814,21 @@ table.heat{border-collapse:separate;border-spacing:3px;font-size:13px}
 .wzkey{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--ink2)}
 @media (max-width:720px){.wzdemo,.wztop{grid-template-columns:minmax(0,1fr)} .wzhead{display:none} .wzinfo summary small{display:none} .wzinfo summary::after{margin-left:auto}
   .wzrow{grid-template-columns:30px minmax(0,1fr) 40px;padding-inline:4px} .wzrow .wzbar{grid-column:2/-1;grid-row:2} .wzrow .sc{grid-column:3;grid-row:1} .wzrow .wzchips{grid-column:2/-1}}
+/* FAQ: one entry per measure, a short text and a small picture in the style of the weirdness explanation */
+.faq{display:flex;flex-direction:column;width:100%;max-width:860px;align-self:center}
+.fq{display:flex;flex-direction:column;gap:14px;padding:34px 0;border-top:2px solid var(--rule);scroll-margin-top:140px} .fqtop{display:flex;flex-direction:column;gap:8px;padding-bottom:10px} .fqtop p{max-width:64ch} .fqtop+.fq{border-top:0;padding-top:16px}
+.fq h2{font-size:23px;letter-spacing:-.01em} .fq p{max-width:72ch;font-size:16px;line-height:1.55;color:var(--ink2)} .fq p b{color:var(--ink)}
+.fq p a{color:var(--ink);text-decoration-color:var(--panel-line);text-underline-offset:3px}
+.fqfig{background:var(--soft);border-radius:16px;padding:16px} .fq .wzbody{border:0;padding:0} .fq .wzbody p{color:var(--ink)}
+.wzdemo.two{grid-template-columns:repeat(2,minmax(0,1fr))} .wzdemo.one{grid-template-columns:minmax(0,1fr)} .wzdemo.one figure{max-width:520px}
+.fqfig .you{stroke:var(--blue-line);fill:var(--blue-line)} .fqfig .ax,.fqfig .tick{stroke:var(--panel-line);stroke-width:1.5;stroke-linecap:round} .fqfig .tick{stroke-width:1.2}
+.fqfig .gap{stroke:var(--ink3);stroke-width:5;stroke-linecap:round;opacity:.45} .fqfig .band{fill:var(--brand);opacity:.85}
+.fqfig text{font:500 10.5px var(--font);fill:var(--ink2)}
+.fqfig .pr{fill:none;stroke:var(--panel-line);stroke-width:1.5} .fqfig .pr.on{fill:var(--ink2);stroke:var(--ink2)} .fqfig .pr.me{fill:var(--brand);stroke:var(--brand)} .fqfig .pr.you{fill:var(--blue-line);stroke:var(--blue-line)}
+.fqbars{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:8px 14px;align-items:center;font-size:14.5px;max-width:560px}
+.fqbars .fqcap{grid-column:1/-1;font-size:12.5px;color:var(--ink3);line-height:1.3} .fqbar{position:relative;height:10px;border-radius:5px;background:var(--panel)} .fqbar i{display:block;height:100%;border-radius:5px;background:var(--brand)}
+.fqbar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:1px}
+@media (max-width:720px){.wzdemo.two{grid-template-columns:minmax(0,1fr)}}
 /* annotator page: settings as label/value rows, and the prompt with a version menu in the page's own style */
 .adl{display:grid;grid-template-columns:minmax(110px,200px) minmax(0,1fr);margin:0}
 .adl dt,.adl dd{margin:0;padding:9px 8px;border-bottom:1px solid var(--rule)} .adl dt{font-weight:600} .adl dd{color:var(--ink2)} .adl dd b{font-weight:600;color:var(--ink)}
@@ -903,7 +927,7 @@ footer a{color:var(--ink2)}
 .ghacard{width:46px;height:48px;border:1.5px solid var(--panel-line);border-radius:6px;background:var(--card);display:flex;flex-direction:column;gap:4px;padding:5px 6px;font-style:normal}
 .ghacard b{font-size:9.5px;line-height:1;color:var(--ink3)} .ghacard u{display:block;height:3px;border-radius:2px;background:var(--rule)} .ghacard u:last-child{width:60%}
 .ghacard.me{border-color:var(--s1);box-shadow:0 0 0 2.5px color-mix(in srgb,var(--s1) 22%,transparent);transform:translateY(-3px)} .ghacard.me b{color:var(--s1)}
-@media (prefers-reduced-motion:no-preference){.ghow{animation:gin .28s ease-out both}}
+@media (prefers-reduced-motion:no-preference){[data-anim~="how"] .ghow{animation:gin .28s ease-out both}}
 @media (max-width:900px){.ghow ol{grid-template-columns:repeat(2,minmax(0,1fr))} .ghow ol.three{grid-template-columns:1fr} .ghow ol.three li{flex-direction:row;align-items:center;gap:14px} .ghow ol.three .ghowart{width:130px}}
 .ghero h1 .facet{white-space:normal}
 .gsetup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,350px);gap:26px 40px;align-items:start} .gsetup.one{grid-template-columns:minmax(0,1fr)}
@@ -913,6 +937,9 @@ footer a{color:var(--ink2)}
 .gstep{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
 .gfams{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .gmodels{display:flex;flex-wrap:wrap;gap:8px}
+.gmode{display:grid;grid-template-columns:1fr 1fr;gap:8px} .gopt .gmodet{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 7px}
+.grec{font-style:normal;font-size:11px;font-weight:600;letter-spacing:.02em;padding:1px 6px;border-radius:5px;background:var(--f2-bg);color:var(--f2);white-space:nowrap}
+.gstart:disabled{opacity:.55;cursor:default;animation:none}
 .gopt{display:flex;align-items:center;gap:9px;text-align:left;border:2px solid var(--panel-line);background:var(--card);border-radius:10px;padding:7px 11px;cursor:pointer;font-weight:500;line-height:1.25;min-width:0;transition:border-color .15s,background .15s,transform .15s}
 .gopt .plogo{width:19px;height:19px} .gopt .plogo.mono{font-size:18px}
 .gopt span{display:flex;flex-direction:column;min-width:0} .gopt small{font-size:12px;font-weight:400;color:var(--ink3)}
@@ -1021,15 +1048,16 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
 .gev{font-size:13.5px;color:var(--ink2)}
 .gload{padding:60px 0;text-align:center;color:var(--ink3)}
 @media (prefers-reduced-motion:no-preference){
-  .gverdict{animation:gin .32s cubic-bezier(.2,.9,.3,1.2) both} .gwhy{animation:gin .25s ease-out both}
-  .gans.me .gname,.gans.them .gname{animation:gname .35s cubic-bezier(.2,.9,.3,1.3) both}
+  /* entrances run once, for the action that causes them (data-anim, set by gameDraw), not each time the game is drawn again */
+  [data-anim~="pick"] .gverdict{animation:gin .32s cubic-bezier(.2,.9,.3,1.2) both} [data-anim~="pick"] .gwhy,[data-anim~="why"] .gwhy{animation:gin .25s ease-out both}
+  [data-anim~="pick"] .gans.me .gname,[data-anim~="pick"] .gans.them .gname{animation:gname .35s cubic-bezier(.2,.9,.3,1.3) both}
   .gscore b.bump{animation:gbump .45s cubic-bezier(.2,.9,.3,1.4)}
-  .gpip.now::before,.gpip.now::after{animation:gpulse 1.6s ease-in-out infinite}
-  .gpanes.deal .gans{animation:gdeal .34s ease-out both} .gpanes.deal .gans+.gans{animation-delay:.07s}
+  .gpip.now::before,.gpip.now::after{animation:gpulse 1.6s ease-in-out var(--gt16,0s) infinite}
+  [data-anim~="deal"] .gpanes.deal .gans{animation:gdeal .34s ease-out both} [data-anim~="deal"] .gpanes.deal .gans+.gans{animation-delay:.07s}
 }
 /* where to press next: the start button, "Next pair" and the two "This is ..." buttons send out a ring (inwards on the answers, which their cards would clip), both answers at the same moment */
 @media (prefers-reduced-motion:no-preference){
-  .gstart,.gacts .gbtn.primary{animation:gcall 2s ease-out infinite} .gchoose{animation:gcallin 2s ease-out infinite}
+  .gstart,.gacts .gbtn.primary{animation:gcall 2s ease-out var(--gt2,0s) infinite} .gchoose{animation:gcallin 2s ease-out var(--gt2,0s) infinite}
   .gchoose:hover,.gchoose:focus-visible,.gchoose:active{animation:none}
 }
 @keyframes gcallin{0%{box-shadow:inset 0 0 0 0 color-mix(in srgb,var(--blue-line) 65%,transparent)}70%,100%{box-shadow:inset 0 0 0 12px transparent}}
@@ -1138,8 +1166,7 @@ html[data-gsize="s"]{--gz:.9} html[data-gsize="l"]{--gz:1.14} html[data-gsize="x
 </style>
 
 <div class="fair" id="fair" hidden>
-  <svg class="wave" width="36" height="26" viewBox="0 0 36 26" role="img" aria-label="French flag"><line x1="3.500" x2="3.500" y1="3" y2="24"/><rect x="5" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.25px;animation-delay:0.00s"/><rect x="8" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.45px;animation-delay:-0.16s"/><rect x="11" y="5" width="3.200" height="14" fill="#0055a4" style="--a:0.65px;animation-delay:-0.32s"/><rect x="14" y="5" width="3.200" height="14" fill="#fff" style="--a:0.85px;animation-delay:-0.48s"/><rect x="17" y="5" width="3.200" height="14" fill="#fff" style="--a:1.05px;animation-delay:-0.64s"/><rect x="20" y="5" width="3.200" height="14" fill="#fff" style="--a:1.25px;animation-delay:-0.80s"/><rect x="23" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.45px;animation-delay:-0.96s"/><rect x="26" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.65px;animation-delay:-1.12s"/><rect x="29" y="5" width="3.200" height="14" fill="#ef4135" style="--a:1.85px;animation-delay:-1.28s"/></svg>
-  <span>We’re at <a href="https://neurips.cc/virtual/2026/loc/paris/139671" target="_blank" rel="noopener">NeurIPS 2026 Paris</a>, come say hi!</span>
+  <span></span>
   <button id="fairx" aria-label="Dismiss this notice"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/></svg></button>
 </div>
 <div class="wrap">
@@ -1240,11 +1267,11 @@ const distinct = st => st.lead > 0.5;
 const order = (a, b) => b.st.lead - a.st.lead || Math.abs(b.st.gap) - Math.abs(a.st.gap);
 
 // ---- state & routing -----------------------------------------------------
-const S = { fbMetric: "s", fbView: "chart", fbVotes: "each", introDone: !!window.FF_PRERENDER, hideLow: true, shown: {}, side: {}, famSort: "change", timeLines: true, famAll: false, ex: {}, homeAll: false, vsFit: true, vsAll: false, ans: {} };
+const S = { fbMetric: "s", fbView: "chart", fbVotes: "each", introDone: !!window.FF_PRERENDER, hideLow: true, shown: {}, side: {}, famSort: "change", timeLines: true, famAll: false, ex: {}, homeAll: false, vsFit: true, vsAll: false, simAll: false, ans: {} };
 // Addresses. Here the whole route lives in the hash (#model=x&vs=y). On the static site (FF_BASE, set by build_site.py)
 // the same route is a real path plus a query (/model/x/?vs=y), so every model and trait has a page of its own.
 const BASE = window.FF_BASE || null;
-const PATHS = { time: "models/time", weirdness: "models/weirdness", annotator: "how/annotator", traits: "how/traits", feedback: "human-pref" };  // pages that sit under another page
+const PATHS = { time: "models/time", weirdness: "models/weirdness", annotator: "how/annotator", traits: "how/traits", faq: "how/faq", feedback: "human-pref" };  // pages that sit under another page
 function toUrl(hash) {
   if (!BASE || !hash.startsWith("#")) return hash;
   const q = new URLSearchParams(hash.slice(1)), take = k => { const v = q.get(k); q.delete(k); return v; };
@@ -1275,9 +1302,10 @@ const unplain = h => /^\w[\w-]*$/.test(h) && h.includes("_") ? h.split("__").map
 function route() {
   const q = BASE ? fromUrl() : new URLSearchParams(unplain(location.hash.slice(1)) || location.search.slice(1));
   return { model: q.get("model"), only: q.get("only"), split: q.get("split"), from: q.get("from"), to: q.get("to"), page: q.get("page"), find: q.get("find"), trait: q.get("trait"), vs: q.get("vs"), set: q.get("set") === "v1" && V1 ? "v1" : null,
-    metric: ["strength", "rank"].includes(q.get("metric")) ? q.get("metric") : null, view: q.get("view"), among: q.get("among"), data: q.get("data") };
+    metric: ["strength", "rank"].includes(q.get("metric")) ? q.get("metric") : null, view: q.get("view"), among: q.get("among"), data: q.get("data"), q: q.get("q") };
 }
-const link = o => "#" + new URLSearchParams(Object.entries(o).filter(([k, v]) => v && !(k === "metric" && v === (o.model ? "strength" : "rank")))).toString();
+// the default metric is left out of links: strength on a single model page, rank everywhere else (also when comparing two models)
+const link = o => "#" + new URLSearchParams(Object.entries(o).filter(([k, v]) => v && !(k === "metric" && v === (o.model && !o.vs ? "strength" : "rank")))).toString();
 const visible = () => T.filter(t => !S.hideLow || !t.low);
 
 // ---- pieces --------------------------------------------------------------
@@ -1333,8 +1361,8 @@ function typicalAnswer(m) {
   // "Show full answer": the whole answer with the same marks, from the model's examples file (loaded on demand)
   const F = (window.FF_FULL || {})[m.id]?.[at], full = S.full === m.id && !!F;
   if (S.full === m.id && !F) loadExamples(m);
-  const pieces = full ? (() => { const out = []; let pos = 0;
-    for (const [s, e, k] of F.marks) { if (s < pos) continue; if (s > pos) out.push([-1, F.text.slice(pos, s)]); out.push([k, F.text.slice(s, e)]); pos = e; }
+  const pieces = full ? (() => { const out = [], at = cpAt(F.text); let pos = 0;
+    for (const [s0, e0, k] of F.marks) { const s = at(s0), e = at(e0); if (s < pos) continue; if (s > pos) out.push([-1, F.text.slice(pos, s)]); out.push([k, F.text.slice(s, e)]); pos = e; }
     if (pos < F.text.length) out.push([-1, F.text.slice(pos)]); return out; })() : c.pieces;
   const windows = [[]]; for (const x of pieces) x[0] === -2 ? windows.push([]) : windows.at(-1).push([...x]);
   const any = pieces.some(x => x[0] >= 0), gap = `<p class="pgap" aria-label="Text left out"><span aria-hidden="true">⋯</span></p>`;
@@ -1483,7 +1511,7 @@ function modelView(r) {
   // step through the models in order of release
   const step = (o, arrow, word) => o ? `<a class="more mstep" data-step="${word}" href="${link({ model: o.id, vs: other && other !== o ? other.id : null, metric: other && other !== o ? r.metric : null })}" aria-label="${word} model: ${esc(o.name)}" data-tip="${word}: ${esc(o.name)}">${arrow}</a>` : `<span class="more mstep off" aria-hidden="true">${arrow}</span>`;
   if (other) {
-    const short = o => cutLead(o.name, o.groupName), rank = r.metric === "rank";
+    const short = o => cutLead(o.name, o.groupName), rank = r.metric !== "strength";
     // ranks among all models, or only among those released in the years of the two (as on the single-model page)
     const ys = [...new Set([m, other].map(o => (o.released || "").slice(0, 4)))].sort(), yk = ys.join("-");
     const peers = ys.every(Boolean) ? M.filter(o => ys.includes((o.released || "").slice(0, 4))) : [], byYear = rank && r.among === yk && peers.length > 2;
@@ -1547,7 +1575,7 @@ function modelView(r) {
         <div class="mbox"><input class="pick finder" id="mfind" placeholder="Search models…" aria-label="Change model" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false"><ul class="mres" role="listbox" hidden></ul></div>${step(recent[recent.indexOf(m) + 1], "→", "Older")}</div></div>
     <article class="pcard big mnarrow" style="view-transition-name:model-card">
       <div class="mhead"><div><div class="phead" style="justify-content:flex-start;gap:10px;margin-bottom:6px"><span class="pwho">${logo(m)}<span class="ptype">${esc(m.lab || m.groupName)}</span></span><span class="pdate">${m.released ? fmtDate(m.released) : ""}</span></div>
-        <h1>${esc(m.name)}</h1><p class="msub">${facets().replace(">style<", ">Style<").replace(", and", " &amp;")}</p>${weirdLine(m, true)}${m.ref ? `<p class="muted" style="max-width:60ch;margin-top:10px">${esc(m.name)} is the reference model: every other model is measured against its answers, so its strength is 0 on every trait by definition. Its positions below come from which models are reliably above or below 0.</p>` : ""}</div>
+        <h1>${esc(m.name)}</h1><p class="msub">${facets().replace(">style<", ">Style<").replace(", and", " &amp;")}</p>${weirdLine(m, true)}${similarLine(m)}${m.ref ? `<p class="muted" style="max-width:60ch;margin-top:10px">${esc(m.name)} is the reference model: every other model is measured against its answers, so its strength is 0 on every trait by definition. Its positions below come from which models are reliably above or below 0.</p>` : ""}</div>
         <div class="mcompare"><label class="ctitle" for="cfind">Compare with</label>
           <div class="subtabs">${picks.map(o => `<a href="${link({ model: m.id, vs: o === other ? null : o.id, metric: o === other ? null : r.metric })}"${o === other ? ' class="on"' : ""}>${esc(o.name)}${o === other ? " ×" : ""}</a>`).join("")}</div>
           <div class="mbox"><input class="pick finder" id="cfind" data-mode="vs" placeholder="Another model…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false"><ul class="mres" role="listbox" hidden></ul></div></div>
@@ -1556,7 +1584,7 @@ function modelView(r) {
       <section class="sec"><h2>${title}</h2><p class="muted" style="max-width:76ch">${note} Click a trait for an example.</p>${legend}
         <div class="mrows${other ? " vs" : ""}">${rows || `<p class="note">Nothing to show.</p>`}</div>
         ${more ? `<div>${more}</div>` : ""}</section>
-      <p class="msrc small muted">${[m, other].filter(Boolean).map(x => `${other ? esc(x.name) + ": answers" : "Answers"} generated through the endpoint <code>${esc(x.endpoint)}</code>${x.ref ? " (the reference model)" : ` · ${x.n} prompts, each compared with ${REF}’s answer`}`).join("<br>")}${m.ref && !other ? `<br>As the reference model, ${esc(m.name)} has no uncertainty of its own: its strength is exactly 0 on every trait by definition. Its standing on these traits therefore looks more certain than it is, compared with other models.` : ` · annotated by ${esc(D.annotator)}`}</p>
+      <p class="msrc small muted">${[m, other].filter(Boolean).map(x => `${other ? esc(x.name) + ": answers" : "Answers"} generated through the endpoint ${endpointNote(x)}${x.ref ? " (the reference model)" : ` · ${x.n} prompts, each compared with ${REF}’s answer${skippedNote(x)}`}`).join("<br>")}${m.ref && !other ? `<br>As the reference model, ${esc(m.name)} has no uncertainty of its own: its strength is exactly 0 on every trait by definition. Its standing on these traits therefore looks more certain than it is, compared with other models.` : ` · annotated by ${esc(D.annotator)}`}</p>
     </article>`;
 }
 // landing: the two pictures further down play when they first scroll into view
@@ -1717,9 +1745,10 @@ const FBM = {
   s: { name: "Strength", fmt: f2, zero: 0, val: (a, d, n) => (a - d) / n,
     about: "<b>Strength</b> is the share of pairs where the preferred response shows the trait more, minus the share where the rejected response does (−1 to +1). Above 0 the feedback encourages the trait, below 0 it discourages it. It is relevance × Cohen’s kappa." },
   rel: { name: "Relevance", fmt: pct, val: (a, d, n) => (a + d) / n,
-    about: "<b>Relevance</b> is the share of pairs where the trait tells the two responses apart: one response shows it more than the other. It says how often a trait comes up, not whether it is preferred." },
-  kappa: { name: "Cohen’s kappa", fmt: f2, zero: 0, val: (a, d) => a + d ? (a - d) / (a + d) : null,
-    about: "<b>Cohen’s kappa</b> looks only at the pairs where the trait is relevant: +1 if the preferred response always shows it more, −1 if the rejected one always does, 0 if both are equally likely. It is 2 × the share of agreeing pairs − 1, with chance agreement fixed at 50%." },
+    faq: "relevance",
+    about: "<b>Relevance</b> is the share of pairs where the trait tells the two responses apart: one response shows it more than the other." },
+  kappa: { name: "Cohen’s kappa", fmt: f2, zero: 0, val: (a, d) => a + d ? (a - d) / (a + d) : null, faq: "kappa",
+    about: "<b>Cohen’s kappa</b> looks only at the pairs where the trait is relevant: +1 if the preferred response always shows it more, −1 if the rejected one always does, 0 if both are equally likely." },
 };
 // the paper's figures each page reproduces
 const FBFIG = { "chatbot-arena": [["Figure 6", "Most and least encouraged traits in Chatbot Arena", "s,each"], ["Figure 25", "The extended list for Chatbot Arena", "s,each"]],
@@ -1815,7 +1844,7 @@ function feedbackView(r) {
         <h1>${esc(d.name)}</h1><p class="muted" id="fbabout" style="max-width:76ch;margin-top:10px;font-size:16px">${esc(d.about)}${d.url ? ` Source: <a href="${d.url}" target="_blank" rel="noopener">${esc(d.source)}</a>.` : ""}</p></div>
       <section class="sec"><h2>${d.compare ? "Differences across datasets" : one ? "Which traits the feedback encourages" : "Which traits each annotator encourages"}</h2>
         <div class="controls">${d.cols.length && !d.compare ? `<label>Votes ${fbSeg("data-fbs", one ? "main" : "each", [["each", "Each annotator"], ["main", esc(d.main.name)]])}</label>` : ""}${fbMetricSeg(k)}<label>Show as ${fbSeg("data-fbv", table ? "table" : "chart", [["chart", "Chart"], ["table", "Table"]])}</label></div>
-        <p class="fmetric" id="fbhow">${FBM[k].about}</p>
+        <p class="fmetric" id="fbhow">${FBM[k].about}${FBM[k].faq ? ` <a href="${link({ page: "faq", q: FBM[k].faq })}">More in the FAQ</a>` : ""}</p>
         <p class="muted small" id="fbread" style="max-width:76ch;margin:0">${one ? `Traits are sorted by ${fbLow(k)}.` : each ? `Traits are sorted by the ${fbLow(k)} of ${esc(d.main.name.toLowerCase())}.` : `Traits are sorted by the clear gap.`}${one || each ? "" : ` Clear gap: the distance between the 95% intervals of the two ${d.compare ? "datasets" : "annotators"} furthest apart, “overlap” where all intervals overlap.`} ${table ? "Below each value is its 95% interval" : `${one ? "Error bars" : "Bands"} show the 95% interval`}${k === "rel" ? "." : "; greyed values are not significant."}${one && k === "s" ? " A rare trait can be significant with a strength near 0: Cohen’s kappa shows how strongly it is preferred where it occurs." : ""}</p>
         ${table ? "" : fbKey(cols)}
         ${table ? fbTable(cols, rows, k, tests) : fbRows(cols, rows, k, { tests, tight, groups: one && k === "s" })}</section>
@@ -1842,7 +1871,7 @@ function homeView() {
   return `<div class="hero${S.introDone ? "" : " intro"}"><h1>Analysis of ${facets().replace(", and", " and")} of models</h1>
       <p class="hsub">Analysis run with the Feedback Forensics toolkit, introduced in our <a href="https://arxiv.org/abs/2509.26305" target="_blank" rel="noopener">NeurIPS 2026 paper</a>.</p></div>
     ${(() => { const { of, years } = weirdYears(), y = years[0], traits = visible(); return `<div class="sec"><div class="deckhead"><h2>Weirdest models of ${y}</h2><a class="more" style="text-decoration:none" href="#page=weirdness">Full weirdness ranking →</a></div>
-      <p class="muted" style="max-width:76ch;margin-top:-6px">Which recent models have the most unusual personality? The score is the net percent of other ${y} models a model has more extreme traits than, averaged over all traits.</p>
+      <p class="muted" style="max-width:76ch;margin-top:-6px">Which recent models have the most unusual personality? The weirdness score shows how far the traits of a model are from the traits of the other models from ${y}. It is the average for all traits.</p>
       ${weirdCards(weirdness(of(y), traits), traits, y)}
       ${weirdTable(of(y), traits, 3)}</div>`; })()}
     <div class="sec"><div class="deckhead"><h2>Recent models</h2>
@@ -1884,6 +1913,22 @@ const labOf = m => m.lab || m.groupName;
 const labs = [...new Set(M.map(labOf))].map(name => ({ name, models: M.filter(m => labOf(m) === name), families: families.filter(f => labOf(f.models[0]) === name) })).sort((a, b) => b.models.length - a.models.length);
 const byDate = l => l.filter(m => m.released).sort((a, b) => a.released.localeCompare(b.released));
 const fmtDate = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+// A model's endpoint in fine print. A snapshot model ("<endpoint>@<date>") names the date of its answers. A model
+// whose endpoint rejects the temperature setting says so: its requests have no temperature.
+function endpointNote(m, md = false) {
+  const [endpoint, label] = m.endpoint.split("@");
+  const day = label && /^\d{4}-\d{2}-\d{2}$/.test(label) ? new Date(label + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : label;
+  return (md ? "`" + endpoint + "`" : `<code>${esc(endpoint)}</code>`) + (day ? " on " + (md ? day : esc(day)) : "")
+    + (m.temp === "default" ? " · No temperature sent, because the endpoint rejects the temperature setting" : "");
+}
+// Prompts without a comparison in fine print: their number and the main reason, e.g. " · 24 answers skipped (output limit
+// reached)". A reason without a label here (e.g. an API error) shows no reason.
+const SKIP_WHY = { limit: "output limit reached", empty: "empty", content_filter: "blocked by a content filter" };
+function skippedNote(m) {
+  if (!m.skipped) return "";
+  const [k, why] = m.skipped, mostly = why.startsWith("mostly "), label = SKIP_WHY[why.replace("mostly ", "")];
+  return ` · ${k} ${k === 1 ? "answer" : "answers"} skipped` + (label ? ` (${mostly ? "mostly " : ""}${label})` : "");
+}
 // place of one model among all models on one trait: v = place by strength (1 = most), lo to hi = the places it could hold
 const rankMemo = new Map();
 function rankOf(m, i, rel) {
@@ -1949,6 +1994,7 @@ function trendChart(t, sc, metric, lo, hi) {
 const RL = {};
 function loadResponses(models) {
   let ready = !!window.FF_PROMPTS;
+  // a file fetched ahead (the next pair's) changes nothing in view, so its arrival draws nothing
   const get = (key, src) => { if (RL[key]) return; RL[key] = true; const s = document.createElement("script"); s.src = (BASE || "") + src; s.onload = s.onerror = () => { render.keep = true; render(); }; document.head.append(s); };
   get("prompts", "responses/prompts.js");
   for (const m of models) { if (!(window.FF_RESPONSES || {})[m.id]) { ready = false; get(m.id, `responses/${m.id}.js`); } }
@@ -2207,7 +2253,7 @@ function traitViewV1(r) {
   const rows = [...Ms].sort((a, b) => b.s[t.i] - a.s[t.i]).map(m => { const st = standing(m, t.i, Ms); return `<div class="rrow">
       <span class="rank${distinct(st) ? "" : " flat"}">${rankText(st) || "–"}</span><span class="rname">${logo(m)}<b>${esc(m.name)}</b></span>
       <span class="strip"><i class="track"></i><i class="zero"></i><i class="ci" style="left:${at(m.ci[t.i][0])};width:calc(${at(m.ci[t.i][1])} - ${at(m.ci[t.i][0])})"></i><i class="dot me" style="left:${at(m.s[t.i])}"></i></span>
-      <span class="num right${m.sig[t.i] ? "" : " muted"}" data-tip="${m.ref ? "Reference model: 0 by definition" : `95% interval ${f2(m.ci[t.i][0])} to ${f2(m.ci[t.i][1])}${m.sig[t.i] ? "" : "\nNot significantly different from " + REF}`}">${f2(m.s[t.i])}</span></div>`; }).join("");
+      <span class="num right${m.sig[t.i] ? "" : " muted"}" data-tip="${m.ref ? "Reference model: strength is 0 by definition" : `95% interval ${f2(m.ci[t.i][0])} to ${f2(m.ci[t.i][1])}${m.sig[t.i] ? "" : "\nNot significantly different from " + REF}`}">${f2(m.s[t.i])}</span></div>`; }).join("");
   return `<div class="mtop"><div><p class="crumb"><a href="#page=traits&set=v1">← v1 traits</a></p><h1>Trait inspector</h1></div>
       <div class="mfind"><label class="muted" for="tpick">Change trait:</label><select class="pick" id="tpick">${V1.categories.map(c => `<optgroup label="${esc(c)}">${V1.traits.filter(x => x.category === c).map(x => `<option value="${x.id}"${x === t ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("")}</select></div></div>
     <article class="pcard big">
@@ -2248,7 +2294,7 @@ function traitView(r) {
   const rows = ranked.map(m => { const st = standing(m, t.i, M); return `<a class="rrow" href="${link({ model: m.id, trait: t.id })}" aria-label="${esc(m.name)}: open in the model inspector">
       <span class="rank${distinct(st) ? "" : " flat"}">${rankText(st) || "–"}</span><span class="rname">${logo(m)}<b>${esc(m.name)}</b></span>
       <span class="strip"><i class="track"></i><i class="zero"></i><i class="ci" style="left:${pos(m.ci[t.i][0])};width:calc(${pos(m.ci[t.i][1])} - ${pos(m.ci[t.i][0])})"></i><i class="dot me" style="left:${pos(m.s[t.i])}"></i></span>
-      <span class="num right${m.sig[t.i] ? "" : " muted"}" data-tip="${m.ref ? "Reference model: 0 by definition" : `95% interval ${f2(m.ci[t.i][0])} to ${f2(m.ci[t.i][1])}${m.sig[t.i] ? "" : "\nNot significantly different from " + REF}`}">${f2(m.s[t.i])}</span></a>`; }).join("");
+      <span class="num right${m.sig[t.i] ? "" : " muted"}" data-tip="${m.ref ? "Reference model: strength is 0 by definition" : `95% interval ${f2(m.ci[t.i][0])} to ${f2(m.ci[t.i][1])}${m.sig[t.i] ? "" : "\nNot significantly different from " + REF}`}">${f2(m.s[t.i])}</span></a>`; }).join("");
   return `<div class="mtop"><div><p class="crumb"><a href="#page=traits">← v2 traits</a></p><h1>Trait inspector</h1></div>
       <div class="mfind"><label class="muted" for="tpick">Change trait:</label><select class="pick" id="tpick">${D.categories.map(c => `<optgroup label="${esc(c)}">${visible().concat(t.low ? [t] : []).filter(x => x.category === c).map(x => `<option value="${x.id}"${x === t ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("")}</select></div></div>
     <article class="pcard big">
@@ -2280,34 +2326,58 @@ function weirdness(group, traits) {
   }).sort((a, b) => b.score - a.score));
   return weirdMemo.get(key);
 }
-// models that can be ranked (not the reference), and the release years with at least two of them, newest first
+// the models in the weirdness ranking (the reference included), and the release years with at least two of them, newest first
 function weirdYears() {
-  const all = M.filter(m => !m.ref), of = y => all.filter(m => (m.released || "").startsWith(y));
+  const all = M, of = y => all.filter(m => (m.released || "").startsWith(y));
   return { all, of, years: [...new Set(all.map(m => (m.released || "").slice(0, 4)))].filter(y => y && of(y).length > 1).sort().reverse() };
 }
+const INFO_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="4.9" r="1" fill="currentColor"/><path d="M8 7.3v4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 // a model's place in the weirdness ranking of its release year, as a line for its cards ("" if it has none)
 function weirdLine(m, linked) {
   const y = (m.released || "").slice(0, 4), { of, years } = weirdYears();
-  if (m.ref || !years.includes(y)) return "";
+  if (!years.includes(y)) return "";
   const group = of(y), k = weirdness(group, visible()).findIndex(x => x.m === m) + 1, n = group.length;
   // the place in the colours of the weirdness table: gold, silver and bronze for the first three, dark for the last
   const medal = k <= 3 ? " p" + k : k === n ? " pl" : "";
-  const tip = `Ranks ${ord(k)} in terms of how unusual its personality is out of ${n} models from ${y} tested by our framework. See the weirdness page for full details on the metric used: click to open it.`, href = link({ page: "weirdness", among: y });
+  const tip = `This model is ${ord(k)} of ${n} models from ${y} in the weirdness ranking. Weirdness shows how unusual the personality of a model is. Click for the full explanation.`, href = link({ page: "weirdness", among: y });
   // on the home cards the card is itself a link: the label and the icon open the weirdness page through data-go instead
   const go = linked ? "" : ` data-go="${href}" role="link"`;
-  const inner = `<span class="wl"${go}>Weirdness rank:</span><b class="wk${medal} num">${ord(k)}</b><span class="wof">of ${n}<span class="pinfo" tabindex="0"${go} aria-label="${esc(tip)}" data-tip="${esc(tip)}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="4.9" r="1" fill="currentColor"/><path d="M8 7.3v4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></span>`;
+  const inner = `<span class="wl"${go}>Weirdness rank:</span><b class="wk${medal} num">${ord(k)}</b><span class="wof">of ${n}<span class="pinfo" tabindex="0"${go} aria-label="${esc(tip)}" data-tip="${esc(tip)}">${INFO_ICON}</span></span>`;
   return linked ? `<a class="pweird" href="${href}">${inner}</a>` : `<p class="pweird">${inner}</p>`;
+}
+// ---- similarity ----------------------------------------------------------
+// How alike two models' personalities are. Per trait every model has a position among all models, as in weirdness: the
+// share of the other models it is clearly above minus the share clearly above it (clearly = the 95% intervals do not
+// overlap), from -1 to 1. The distance of two models on a trait is the gap between their positions as a share of that
+// scale; similarity is 1 minus the average distance over the traits. Returns the other models, most similar first.
+const simMemo = new Map();
+function similar(m, traits) {
+  if (!simMemo.has(traits.length)) simMemo.set(traits.length, new Map(M.map(a => [a, traits.map(t => {
+    const [lo, hi] = a.ci[t.i]; let net = 0;
+    for (const o of M) if (o !== a) { if (o.ci[t.i][1] < lo) net++; else if (o.ci[t.i][0] > hi) net--; }
+    return net / (M.length - 1);
+  })])));
+  const pos = simMemo.get(traits.length), p = pos.get(m);
+  return M.filter(o => o !== m).map(o => ({ o, score: 1 - pos.get(o).reduce((s, x, k) => s + Math.abs(x - p[k]), 0) / 2 / traits.length })).sort((a, b) => b.score - a.score);
+}
+// the most similar models as a line for the model's page, with the full list behind "Show all"
+function similarLine(m) {
+  const all = similar(m, visible());
+  const tip = `Similarity shows how close two models are on all traits. 100%: the two models have the same position on each trait. 0%: they are at opposite ends on each trait. Click for the full explanation.`, faq = link({ page: "faq", q: "similarity" });
+  return `<div class="psim"><span class="wl">Most similar:</span>${all.slice(0, 3).map(x => `<a class="schip" href="${link({ model: x.o.id })}">${esc(x.o.name)} <b class="num">${pct(x.score)}</b></a>`).join("")}
+    <span class="pinfo" tabindex="0" role="link" data-go="${faq}" aria-label="${esc(tip)}" data-tip="${esc(tip)}">${INFO_ICON}</span><button class="more" data-simall aria-expanded="${!!S.simAll}">${S.simAll ? "Hide list" : "Show all"}</button></div>
+    ${S.simAll ? `<ol class="simlist">${all.map((x, k) => `<li><span class="i num">${k + 1}</span><a href="${link({ model: x.o.id })}">${esc(x.o.name)}</a><span class="sbar"><i style="width:${(x.score * 100).toFixed(1)}%"></i></span><b class="num">${pct(x.score)}</b></li>`).join("")}</ol>` : ""}`;
 }
 // the ranked table for one group; `limit` shows only that many rows from the top and from the bottom (the models overview)
 function weirdTable(group, traits, limit) {
   const all = weirdness(group, traits), rows = all.map((x, k) => ({ ...x, k })), max = Math.max(.5, Math.ceil(rows[0].score * 10) / 10), sc = x => Math.round(x.score * 100) + "%";
-  const chip = (x, m) => `<a class="wzchip ${x.net > 0 ? "up" : "down"}" href="${link({ page: "trait", trait: x.t.id })}" data-tip="${esc(x.t.name)}: strength ${f2(m.s[x.t.i])}\nClearly more than ${x.below} of the ${group.length - 1} other models\nClearly less than ${x.above}\nWeirdness score on this trait: ${pct(Math.abs(x.net))}">${x.net > 0 ? "↑" : "↓"} ${esc(x.t.name)}</a>`;
-  return `<div class="sec${limit ? " wzax" : ""}" style="gap:0">${limit ? '<div class="wzaxis" aria-hidden="true"><span>↑</span><b>Weirder</b><i></i><b>Less weird</b><span>↓</span></div>' : ""}<div class="wzhead"><span></span><span>Model</span><span>Weirdness</span><span></span><span>Furthest from the other models on</span></div>
-    <ol class="wzlist">${(limit && rows.length > 2 * limit ? [...rows.slice(0, limit), null, ...rows.slice(-limit)] : rows).map(x => !x ? `<li class="wzgap"><span>${rows.length - 2 * limit} models in between</span><a href="${link({ page: "weirdness" })}">Show full table</a></li>` : `<li class="wzrow"><span class="i num ${x.k < 3 ? "p" + (x.k + 1) : x.k === rows.length - 1 ? "pl" : ""}"${x.k === rows.length - 1 ? ' data-tip="Last place: least weird"' : ""}>${x.k + 1}</span>
-      <a class="rname" href="${link({ model: x.m.id })}" aria-label="${esc(x.m.name)}: open in the model inspector">${logo(x.m)}<b>${esc(x.m.name)}</b></a>
-      <span class="wzbar" data-tip="${esc(x.m.name)}: weirdness ${sc(x)}\nSets itself apart on ${x.apart} of ${traits.length} traits"><i style="width:${(x.score / max * 100).toFixed(1)}%"></i></span>
+  const chip = (x, m) => `<a class="wzchip ${x.net > 0 ? "up" : "down"}" href="${link({ page: "trait", trait: x.t.id })}" data-tip="${esc(x.t.name)}: strength ${f2(m.s[x.t.i])}\nThe model shows this trait clearly more than ${x.below} of the ${group.length - 1} other models.\nThe model shows this trait clearly less than ${x.above} of them.\nWeirdness score for this trait: ${pct(Math.abs(x.net))}">${x.net > 0 ? "↑" : "↓"} ${esc(x.t.name)}</a>`;
+  return `<div class="sec${limit ? " wzax" : ""}" style="gap:0">${limit ? '<div class="wzaxis" aria-hidden="true"><span>↑</span><b>More weird</b><i></i><b>Less weird</b><span>↓</span></div>' : ""}<div class="wzhead"><span></span><span>Model</span><span>Weirdness</span><span></span><span>Traits furthest from the other models</span></div>
+    <ol class="wzlist">${(limit && rows.length > 2 * limit ? [...rows.slice(0, limit), null, ...rows.slice(-limit)] : rows).map(x => !x ? `<li class="wzgap"><span>${rows.length - 2 * limit} more models</span><a href="${link({ page: "weirdness" })}">Show the full table</a></li>` : `<li class="wzrow"><span class="i num ${x.k < 3 ? "p" + (x.k + 1) : x.k === rows.length - 1 ? "pl" : ""}"${x.k === rows.length - 1 ? ' data-tip="Last place: the least weird model"' : ""}>${x.k + 1}</span>
+      <a class="rname" href="${link({ model: x.m.id })}" aria-label="${esc(x.m.name)}: open in the model inspector">${logo(x.m)}<b>${esc(x.m.name)}</b>${x.m.ref ? ' <span class="muted small" data-tip="Reference model: strength is 0 by definition">reference</span>' : ""}</a>
+      <span class="wzbar" data-tip="${esc(x.m.name)}: weirdness ${sc(x)}\nOn ${x.apart} of ${traits.length} traits, the model is clearly different from more than half of the other models."><i style="width:${(x.score / max * 100).toFixed(1)}%"></i></span>
       <span class="sc num">${sc(x)}</span>
-      <span class="wzchips">${x.top.map(y => chip(y, x.m)).join("") || '<span class="muted small">No trait where it clearly leaves the pack</span>'}</span></li>`).join("")}</ol></div>`;
+      <span class="wzchips">${x.top.map(y => chip(y, x.m)).join("") || '<span class="muted small">No trait on which the model is clearly different from most models</span>'}</span></li>`).join("")}</ol></div>`;
 }
 // the two cards for the first and the last place
 function weirdCards(rows, traits, among) {
@@ -2317,19 +2387,16 @@ function weirdCards(rows, traits, among) {
       <a class="n" href="${link({ model: x.m.id })}">${logo(x.m)}${esc(x.m.name)}</a><p>${text}</p></div>`;
   const first = rows[0], last = rows.at(-1);
   const names = xs => xs.map(x => `<b>${esc(x.t.name.toLowerCase())}</b>`).join(xs.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1");
-  const sides = x => { const up = x.top.filter(y => y.net > 0), down = x.top.filter(y => y.net < 0); return [up.length ? "far more " + names(up) : "", down.length ? "far less " + names(down) : ""].filter(Boolean).join(", and "); };
+  const sides = x => { const up = x.top.filter(y => y.net > 0), down = x.top.filter(y => y.net < 0); return [up.length ? "much more " + names(up) : "", down.length ? "much less " + names(down) : ""].filter(Boolean).join(", and "); };
   const of = among === "all" ? "all" : among;
-  const across = `${traits.length} <a href="${link({ page: "traits" })}">traits</a> we measure`, when = among === "all" ? "among all models" : "in " + among;
+  const across = `${traits.length} <a href="${link({ page: "traits" })}">traits</a> that we measure`, when = among === "all" ? "of all models" : "of the models from " + among;
   return `<div class="wztop">
-      ${card(first, "Most “weird” of " + of, "weird", `Most unusual personality ${when}. Sits furthest from the middle of the pack across the ${across}.${first.top.length ? ` Most of all: ${sides(first)}.` : ""}`)}
-      ${card(last, "Least “weird” of " + of, "boring", `Least unusual personality ${when}. Sits closest to the middle of the pack across the ${across}: on a typical trait, about as many models show it more as show it less.`)}</div>`;
+      ${card(first, "Most “weird” of " + of, "weird", `Most unusual personality ${when}. On the ${across}, it is the furthest from the middle of the models.${first.top.length ? ` The largest differences: ${sides(first)}.` : ""}`)}
+      ${card(last, "Least “weird” of " + of, "boring", `Least unusual personality ${when}. On the ${across}, it is the closest to the middle of the models. For a typical trait, the number of models that show the trait more is almost equal to the number that show it less.`)}</div>`;
 }
-function weirdView(r) {
-  const { all, of, years } = weirdYears();
-  const among = r.among === "all" || years.includes(r.among) ? r.among : years[0], group = among === "all" ? all : of(among);
-  const traits = visible(), rows = weirdness(group, traits);
-  // three small pictures for the explanation: other models' ranges in grey below, the model in question in orange above,
-  // with its range carried down as a band so overlaps can be seen
+// How weirdness is measured, with three small pictures: other models' ranges in grey below, the model in question in
+// orange above, with its range carried down as a band so overlaps can be seen. Shown on the weirdness page and in the FAQ.
+function weirdExplain(traits) {
   const demo = (others, me, key, braces) => { const d = key ? 20 : 0; return `<svg viewBox="0 0 200 ${46 + d}" aria-hidden="true"><rect class="me" x="${me - 14}" y="${1 + d}" width="28" height="32" rx="4" opacity=".16" stroke="none"/>
     ${others.map(x => `<g class="o"><line x1="${x - 8}" x2="${x + 8}" y1="${24 + d}" y2="${24 + d}" stroke-width="2" stroke-linecap="round" opacity=".55"/><circle cx="${x}" cy="${24 + d}" r="3.5" stroke="none"/></g>`).join("")}
     <g class="me"><line x1="${me - 14}" x2="${me + 14}" y1="${9 + d}" y2="${9 + d}" stroke-width="3" stroke-linecap="round"/><circle cx="${me}" cy="${9 + d}" r="5.5" stroke="none"/></g>
@@ -2337,22 +2404,28 @@ function weirdView(r) {
     <g class="br">${braces.map(([a, b]) => `<path d="M${a} ${33 + d}q0 4 4 4H${(a + b) / 2 - 4}q4 0 4 4q0-4 4-4H${b - 4}q4 0 4-4"/>`).join("")}</g></svg>
     <div class="wzbr">${braces.map(([a, b, text, w]) => `<span style="left:${(a + b) / 4}%;max-width:${w}%">${text}</span>`).join("")}</div>`; };
   const cats = Object.entries(traits.reduce((n, t) => (n[t.category] = (n[t.category] || 0) + 1, n), {})).sort((a, b) => b[1] - a[1])[0];
-  const info = `<details class="wzinfo" id="wzinfo"${S.weirdInfo ? " open" : ""}><summary><span class="q">?</span>How is weirdness measured?<small>${S.weirdInfo ? "Hide" : "Show"} the explanation</small></summary>
-    <div class="wzbody">
-      <p style="font-size:17px"><b>Weirdness is the net percent of other models a model has more extreme traits than.</b></p>
-      <p>For each trait, take the percent of other models that show it <b>clearly less</b> than this model, and subtract the percent that show it clearly more (or the other way round, whichever is larger). “Clearly” means their 95% confidence interval ranges do not overlap.</p>
+  return `<p style="font-size:17px"><b>Weirdness shows how far the traits of a model are from the traits of the other models.</b></p>
+      <p>For each trait, we find the percent of other models that show the trait <b>clearly less</b> than this model. Then we subtract the percent of other models that show the trait clearly more. If the result is negative, we remove the sign. “Clearly” means that the 95% confidence intervals do not overlap.</p>
       <div class="wzdemo">
-        <figure><div class="wzlab"><span><b>Another model:</b> its trait strength (dot) and 95% confidence interval (line)</span><span><b>The model being scored</b></span></div>${demo([18, 40, 62, 84, 106, 128], 180, true, [[10, 136, "<b>100%</b> of other models show it clearly less", 70]])}<b class="num">100%</b><figcaption><span class="num">100% − 0%.</span> Alone at one end.</figcaption></figure>
-        <figure>${demo([20, 44, 68, 154, 166, 178], 166, false, [[12, 76, "<b>50%</b> clearly less", 44], [146, 186, "<b>50%</b> too close to tell", 34]])}<b class="num">50%</b><figcaption><span class="num">50% − 0%.</span> At one end, together with half the models.</figcaption></figure>
-        <figure>${demo([18, 42, 66, 134, 158, 182], 100, false, [[10, 74, "<b>50%</b> clearly less", 42], [126, 190, "<b>50%</b> clearly more", 40]])}<b class="num">0%</b><figcaption><span class="num">50% − 50%.</span> In the middle of the pack.</figcaption></figure>
+        <figure><div class="wzlab"><span><b>One other model:</b> the dot is its strength, the line is its 95% confidence interval</span><span><b>The model that we score</b></span></div>${demo([18, 40, 62, 84, 106, 128], 180, true, [[10, 136, "<b>100%</b> of other models show it clearly less", 70]])}<b class="num">100%</b><figcaption><span class="num">100% − 0%.</span> The model is alone at one end.</figcaption></figure>
+        <figure>${demo([20, 44, 68, 154, 166, 178], 166, false, [[12, 76, "<b>50%</b> clearly less", 44], [146, 186, "<b>50%</b> too close to tell", 34]])}<b class="num">50%</b><figcaption><span class="num">50% − 0%.</span> The model is at one end, together with half of the models.</figcaption></figure>
+        <figure>${demo([18, 42, 66, 134, 158, 182], 100, false, [[10, 74, "<b>50%</b> clearly less", 42], [126, 190, "<b>50%</b> clearly more", 40]])}<b class="num">0%</b><figcaption><span class="num">50% − 50%.</span> The model is in the middle.</figcaption></figure>
       </div>
-      <p>The score is this figure averaged over the ${traits.length} traits.</p>
+      <p>The weirdness score is the average of this value for the ${traits.length} traits.</p>
       <ul>
-        <li><b>Weird is not bad:</b> it means unlike the others, not worse.</li>
-        <li><b>Scores depend on the models compared:</b> a style many of them share counts as normal.</li>
-        <li><b>Related traits each count:</b> ${cats[1]} of the ${traits.length} are about ${esc(cats[0].toLowerCase())}.</li>
-        <li><b>${REF} is not ranked:</b> it is the reference all models are measured against.</li>
-      </ul>
+        <li><b>Weird is not bad.</b> A weird model is different from the other models. It is not necessarily worse.</li>
+        <li><b>The scores depend on the models that we compare.</b> If many models have the same style, this style is normal.</li>
+        <li><b>Each trait counts, also when traits are related.</b> ${cats[1]} of the ${traits.length} traits are about ${esc(cats[0].toLowerCase())}.</li>
+        <li><b>${REF} is the reference model.</b> We measure all other models against it, so its strength is 0 for each trait and it has no confidence interval. A model is clearly different from ${REF} when the model’s interval does not include 0. This test is less strict than the test between two other models, so the score of ${REF} is slightly too high.</li>
+      </ul>`;
+}
+function weirdView(r) {
+  const { all, of, years } = weirdYears();
+  const among = r.among === "all" || years.includes(r.among) ? r.among : years[0], group = among === "all" ? all : of(among);
+  const traits = visible(), rows = weirdness(group, traits);
+  const info = `<details class="wzinfo" id="wzinfo"${S.weirdInfo ? " open" : ""}><summary><span class="q">?</span>How do we measure weirdness?<small>${S.weirdInfo ? "Hide" : "Show"} the explanation</small></summary>
+    <div class="wzbody">
+      ${weirdExplain(traits)}
     </div></details>`;
   return `<div><p class="crumb"><a href="#page=models" data-back>← Models overview</a></p><h1>Weirdness</h1>
       <p class="lead" style="margin-top:8px">Which models have the most unusual personality?</p></div>
@@ -2360,10 +2433,10 @@ function weirdView(r) {
     ${info}
     <div class="controls">
       <label>Compare among <span class="seg">${[...years.map(y => [y, `${y} releases (${of(y).length})`]), ["all", `All models (${all.length})`]].map(([k, l]) => `<button data-among="${k === years[0] ? "" : k}" aria-pressed="${among === k}">${l}</button>`).join("")}</span></label>
-      <span class="wzkey" style="margin-left:auto"><span class="wzchip up">↑ shows it far more</span><span class="wzchip down">↓ shows it far less</span></span>
+      <span class="wzkey" style="margin-left:auto"><span class="wzchip up">↑ shows the trait much more</span><span class="wzchip down">↓ shows the trait much less</span></span>
     </div>
     ${weirdTable(group, traits)}
-    <p class="muted small">Each model’s chips name the traits where it is furthest from the others; click one to compare all models on that trait.</p>`;
+    <p class="muted small">The labels next to each model show the traits on which the model is furthest from the other models. Click a label to compare all models on that trait.</p>`;
 }
 
 // the AI annotator, drawn as a small smiling robot
@@ -2440,7 +2513,7 @@ function howView() {
       ${step(2, "Data preparation", `We put the model’s response next to a reference model’s, to form response pairs.${fn(2)}`, fig2)}
       ${step(3, "Annotation", `We ask our AI annotator (LLM-as-a-Judge) to label each <a href="#page=traits">trait we test</a>. In addition to the user prompt and responses, the AI annotator also receives counts of certain response properties (e.g. formatting items). With each label, the annotator also returns its reasoning and markers: the passages of a response that show the trait. <a href="#page=annotator">Annotator details</a>`, fig3)}
       ${step(4, "Metric computation", `Given the annotations, we compute the strength of each trait in each model.`, fig4)}
-      ${step(5, "Ranking", `<i>This step is new in v0.6.0 and not covered in the paper.</i><br><br>On each trait we order the models by strength. Every strength has a 95% interval. When two models’ intervals overlap, we can’t tell which one shows the trait more. Then we treat a model’s rank as a range: its best feasible ranking is 1 + the number of models clearly above it, its worst feasible ranking is the last place minus the number of models clearly below it. “Clearly” always means that the two 95% intervals do not overlap. “Top 8%” means the model is in the top 8% even at the worst place feasibly in its range.<br><br>The <a href="#page=weirdness">weirdness</a> score measures how far a model sits from the median model, averaged over all traits. On each trait, we take the share of the other models it is clearly above, minus the share that are clearly above it, and ignore the sign: 100% means it is alone at one end, 0% means it is at the median, with as many models clearly above it as clearly below. A score near 0% can also mean the model’s intervals are too wide to tell it apart from most models.`, fig5, true)}
+      ${step(5, "Ranking", `<i>This step is new in v0.6.0 and not covered in the paper.</i><br><br>On each trait we order the models by strength. Every strength has a 95% interval. When two models’ intervals overlap, we can’t tell which one shows the trait more. Then we treat a model’s rank as a range: its best feasible ranking is 1 + the number of models clearly above it, its worst feasible ranking is the last place minus the number of models clearly below it. “Clearly” always means that the two 95% intervals do not overlap. “Top 8%” means the model is in the top 8% even at the worst place feasibly in its range.<br><br>The <a href="#page=faq&q=weirdness">weirdness</a> and <a href="#page=faq&q=similarity">similarity</a> scores use the same comparison of intervals. The <a href="#page=faq">FAQ</a> explains them.`, fig5, true)}
       <ol class="hnotes">${NOTES.map(n => `<li>${n}</li>`).join("")}</ol>
     </div>
     <div class="hfb"><h2>How we measure which traits a human feedback dataset encourages</h2>
@@ -2453,10 +2526,48 @@ function howView() {
         <li><b>One reference model.</b> Each model is compared only with ${REF}. A ranking between two models is inferred from how each compares with ${REF}. Where ${REF} already shows a trait strongly, there is little room above it, so models crowd together at the top. ${REF} itself has no interval: its strength is exactly 0 on every trait by definition, so its rank looks more certain than it is.</li>
         <li><b>Length is only partly controlled.</b> The annotator is told to compare amounts relative to length (per 100 words) and gets these rates for the counts it is shown. But some rules use absolute minimums, such as “at least two”. On traits without counts, it is up to the annotator to judge relative to length.</li>
         <li><b>One AI annotator.</b> Every pair is judged by the same <a href="#page=annotator">AI annotator</a>. Its judgements can be wrong, and possibly more often for some models’ styles than for others. We check its agreement on a sample, and by default hide traits where agreement is low. Each pair is judged in both orders, and a vote counts only if the two judgements agree.</li>
-        <li><b>Relative to the models on this site.</b> Ranks, positions and weirdness compare a model only with the models listed here. Adding or removing models changes them. A family with many models pulls the middle toward itself.</li>
-        <li><b>API settings.</b> Models answer through their API at temperature 0, with up to 10,000 output tokens. The chat apps add their own system prompts and settings, so models may behave differently there.</li>
+        <li><b>Relative to the models on this site.</b> Ranks, positions, weirdness and similarity compare a model only with the models listed here. Adding or removing models changes them. A family with many models pulls the middle toward itself.</li>
+        <li><b>API settings.</b> We send each request to a model’s API with temperature 0 and up to 10,000 output tokens. If an API rejects the temperature setting, we resend the request without a temperature parameter. The page of each such model states this. If a model reaches the output limit before its answer ends, or returns no answer, we skip that prompt for that model. The page of each model states how many answers we skipped. The chat apps add their own system prompts and settings, so models may behave differently there.</li>
         <li><b>Fixed prompt distribution.</b> The prompts are single-turn questions written by Chatbot Arena users in mid-2024. Newer models may be used differently and may have seen these prompts in training. Keeping the prompts fixed is necessary for long-term comparisons: models that are no longer available can’t be re-run on newer prompts.</li>
       </ul></div>`;
+}
+
+// ---- FAQ: the smaller measures, each with a short text and a small picture -----------------------------------
+function faqView() {
+  const N = M.length, low = T.filter(t => t.low), min = D.agreement.min_side_agreement;
+  const card = (svg, big, cap) => `<figure>${svg}<b class="num">${big}</b><figcaption>${cap}</figcaption></figure>`;
+  // two models' intervals on one trait
+  const iv = (a, b) => `<svg viewBox="0 0 200 44" aria-hidden="true"><g class="me"><line x1="${a[0]}" x2="${a[1]}" y1="14" y2="14" stroke-width="3" stroke-linecap="round"/><circle cx="${(a[0] + a[1]) / 2}" cy="14" r="5.5" stroke="none"/></g>
+    <g class="you"><line x1="${b[0]}" x2="${b[1]}" y1="32" y2="32" stroke-width="3" stroke-linecap="round"/><circle cx="${(b[0] + b[1]) / 2}" cy="32" r="5.5" stroke="none"/></g></svg>`;
+  // a model's range of places on a trait: 1 model clearly above it, so its best place is 2nd, and its worst is 4th
+  const worst = 4, top = Math.ceil(worst / N * 100), x = k => 14 + (k - 1) / (N - 1) * 372;
+  const places = `<svg viewBox="0 0 400 58" aria-hidden="true">${M.map((_, k) => `<line class="tick" x1="${x(k + 1)}" x2="${x(k + 1)}" y1="26" y2="34"/>`).join("")}
+    <rect class="band" x="${x(2) - 4}" y="22" width="${x(worst) - x(2) + 8}" height="16" rx="5"/><text x="${x(2) - 4}" y="14">Possible places: 2nd to ${ord(worst)}</text>
+    <text x="${x(1)}" y="54">1st: shows it most</text><text x="${x(N)}" y="54" text-anchor="end">${ord(N)}: shows it least</text></svg>`;
+  // two models' positions on one trait, from -1 to +1
+  const px = v => 100 + v * 82, posn = (a, b) => `<svg viewBox="0 0 200 46" aria-hidden="true"><line class="ax" x1="${px(-1)}" x2="${px(1)}" y1="16" y2="16"/>${[-1, 0, 1].map(v => `<line class="ax" x1="${px(v)}" x2="${px(v)}" y1="11" y2="21"/><text x="${px(v)}" y="40" text-anchor="middle">${v > 0 ? "+1" : v < 0 ? "−1" : "0"}</text>`).join("")}
+    <line class="gap" x1="${px(a)}" x2="${px(b)}" y1="16" y2="16"/><circle class="me" cx="${px(a) - (a === b ? 5 : 0)}" cy="16" r="6" stroke="none"/><circle class="you" cx="${px(b) + (a === b ? 5 : 0)}" cy="16" r="6" stroke="none"/></svg>`;
+  // ten pairs of responses: in four the trait tells the two apart, in three of those the first response shows it more
+  const side = ["a", "", "b", "", "a", "", "", "a", "", ""];
+  const pairs = byside => `<svg viewBox="0 0 400 50" aria-hidden="true">${side.map((v, k) => { const x0 = 8 + k * 39.5, fade = byside && !v ? ' opacity=".3"' : "";
+    return `<g${fade}><rect class="pr${v === "a" ? (byside ? " me" : " on") : ""}" x="${x0}" y="6" width="13" height="38" rx="3"/><rect class="pr${v === "b" ? (byside ? " you" : " on") : ""}" x="${x0 + 16}" y="6" width="13" height="38" rx="3"/></g>`; }).join("")}</svg>`;
+  const entry = (id, q, text, fig) => `<section class="fq" id="faq-${id}"><h2>${q}</h2>${text}${fig ? `<div class="fqfig">${fig}</div>` : ""}</section>`;
+  const bars = [...low].sort((a, b) => a.side.agreement - b.side.agreement).map(t => `<span>${esc(t.name)}</span><span class="fqbar"><i style="width:${(t.side.agreement * 100).toFixed(1)}%"></i><u style="left:${min * 100}%"></u></span><b class="num">${pct(t.side.agreement)}</b>`).join("");
+  return `<div class="faq"><div class="fqtop"><h1>FAQ</h1><p class="muted">This page explains the smaller measures on this site. Each explanation is short. For the main measure, strength, see <a href="#page=how">Method</a>.</p></div>
+    ${entry("clear", "When is a difference “clear”?", `<p>Each strength has a 95% confidence interval. One model shows a trait <b>clearly more</b> than a second model when their intervals do not overlap. When the intervals overlap, we cannot tell the two models apart. Ranks, weirdness and similarity all use this rule.</p>`,
+      `<div class="wzdemo two">${card(iv([20, 78], [118, 180]), "Clearly apart", "The intervals do not overlap. The blue model shows the trait clearly more.")}${card(iv([42, 112], [88, 158]), "Too close to tell", "The intervals overlap.")}</div>`)}
+    ${entry("ranks", `What do rank ranges and “top ${top}%” mean?`, `<p>For each trait, we put the models in order of strength. Some models are too close to tell apart, so a rank is a range of places. The best possible place is 1 + the number of models that are clearly above. The worst possible place is the last place minus the number of models that are clearly below.</p><p><b>“Top ${top}%”</b> means: the model is in the top ${top}% even at its worst possible place.</p>`,
+      `<div class="wzdemo one">${card(places, `Top ${top}%`, `1 model is clearly above this model and ${N - worst} models are clearly below it. At its worst place, ${ord(worst)} of ${N}, it is still in the top ${top}%.`)}</div>`)}
+    <section class="fq" id="faq-weirdness"><h2>What is the weirdness score?</h2><div class="wzbody">${weirdExplain(visible())}</div><p>For the scores, see the <a href="#page=weirdness">weirdness ranking</a>.</p></section>
+    ${entry("similarity", "What is the similarity score?", `<p><b>Similarity shows how close two models are on all traits.</b> For each trait, a model has a position between −1 and +1. The position is the share of other models that show the trait clearly less, minus the share that show it clearly more. For each trait, we measure the distance between the positions of the two models. Similarity is 100% minus the average distance.</p><p>100% does not mean that the answers are identical. It means that the two models have the same position on each trait. Similarity compares a model only with the models on this site.</p>`,
+      `<div class="wzdemo">${card(posn(.45, .45), "100%", "The two models have the same position.")}${card(posn(1, 0), "50%", "One model is at an end and one is in the middle.")}${card(posn(1, -1), "0%", "The two models are at opposite ends.")}</div>`)}
+    ${entry("relevance", "What is relevance?", `<p><b>Relevance shows how frequently a trait occurs.</b> It is the share of response pairs in which one response shows the trait more than the other response. Relevance does not tell you which response shows the trait.</p>`,
+      `<div class="wzdemo one">${card(pairs(false), "40%", "There are ten pairs of responses. In 4 pairs, one response shows the trait more than the other response.")}</div>`)}
+    ${entry("kappa", "What is Cohen’s kappa?", `<p><b>Cohen’s kappa shows which side has the trait.</b> It uses only the relevant pairs. The value is +1 when the response of the model always shows the trait more. The value is −1 when the other response always shows the trait more. The value is 0 when the two sides show it equally frequently. On the human preference pages, the two sides are the preferred response and the rejected response.</p><p>As a formula: Cohen’s kappa = 2 × p − 1. Here, p is the share of relevant pairs in which the response of the model (or the preferred response) shows the trait more. The formula fixes chance agreement at 50%.</p><p>Strength is relevance × Cohen’s kappa. In this example: 40% × 0.50 = +0.20.</p>`,
+      `<div class="wzdemo one">${card(pairs(true), "+0.50", `There are 4 relevant pairs. The model shows the trait more in 3 pairs (orange) and ${REF} in 1 pair (blue): (3 − 1) / 4.`)}</div>`)}
+    ${entry("low", "What are low-agreement traits?", `<p>We compare the annotator with a second AI annotator: ${esc(D.agreement.note)} For each trait, we look at the pairs that the two annotators found relevant. A trait has <b>low agreement</b> when the annotators selected the same response in less than ${pct(min)} of these pairs. ${low.length ? `The site hides these ${low.length} traits by default. To show them, use the settings menu at the top right.` : "At this time, no trait has low agreement."}</p>`,
+      low.length ? `<div class="fqbars"><span class="fqcap">Share of pairs in which the two annotators selected the same response. The line shows ${pct(min)}.</span>${bars}</div>` : "")}
+    </div>`;
 }
 
 // ---- annotator: the default annotator's settings and its prompt (v2, filled in for the example pair; v1 for comparison)
@@ -2660,7 +2771,7 @@ function lbLoad() {
   if (!lbOn()) return;
   G.lbfail = false;
   fetch(LB.sheet + (LB.sheet.includes("?") ? "&" : "?") + "t=" + Date.now()).then(r => { if (!r.ok) throw 0; return r.text(); })
-    .then(t => { G.lb = lbRows(t); gameDraw(); }, () => { G.lbfail = true; gameDraw(); });
+    .then(t => { G.lb = lbRows(t); gameLater(); }, () => { G.lbfail = true; gameLater(); });
 }
 // the finished run can be added once, under a name
 const lbCan = () => lbOn() && G.phase === "over" && !G.vs && G.streak >= 1 && !G.sent;
@@ -2673,7 +2784,7 @@ function lbSend() {
   G.sent = true; G.lbmsg = ""; G.lbname = name; G.lbmine = run; G.lbmodel = "";
   try { localStorage.setItem("ff-game-name", name); } catch (e) {}
   // the form's reply cannot be read from another site, so the run is shown at once and the sheet is read again a little later
-  fetch(LB.form, { method: "POST", mode: "no-cors", body }).then(() => setTimeout(lbLoad, 4000), () => { G.sent = false; G.lbmine = null; G.lbmsg = "That did not go through. Check your connection and try again."; gameDraw(); });
+  fetch(LB.form, { method: "POST", mode: "no-cors", body }).then(() => setTimeout(lbLoad, 4000), () => { G.sent = false; G.lbmine = null; G.lbmsg = "That did not go through. Check your connection and try again."; gameLater(); });
   gameDraw();
 }
 function gBoard() {
@@ -2700,7 +2811,7 @@ function gFromLink(r) {
   if (key === G.link) return;
   G.link = key;
   const fams = gFamilies(), of = id => fams.find(f => f.models.some(x => x.id === id)), fam = of(r.find), ofam = r.vs && r.vs !== r.find ? of(r.vs) : null;
-  if (fam) Object.assign(G, { phase: "setup", fam: fam.id, model: r.find, ofam: ofam ? ofam.id : null, vs: ofam ? r.vs : null, step: 3, shared: true, help: false, how: false });
+  if (fam) Object.assign(G, { phase: "setup", fam: fam.id, model: r.find, ofam: ofam ? ofam.id : null, vs: ofam ? r.vs : null, spec: !!ofam, step: 3, shared: true, help: false, how: false });
 }
 function gSync() {
   const h = link({ page: "game", find: G.model, vs: G.model && G.vs });
@@ -2731,7 +2842,7 @@ const gTitle = n => n >= 16 ? "ghostwriter" : n >= 12 ? "forensic examiner" : n 
 const GLOADED = {};
 function gLoad(ids) {
   let ready = !!window.FF_GAME_PROMPTS && !!window.FF_GAME_CLF;
-  const get = (key, src) => { if (GLOADED[key]) return; GLOADED[key] = true; const s = document.createElement("script"); s.src = (BASE || "") + src; s.onload = () => gameDraw(); s.onerror = () => { GLOADED[key] = false; G.failed = true; gameDraw(); }; document.head.append(s); };
+  const get = (key, src) => { if (GLOADED[key]) return; GLOADED[key] = true; const s = document.createElement("script"); s.src = (BASE || "") + src; s.onload = () => { if ($(".gload") || $("#ghow")) gameLater(); }; s.onerror = () => { GLOADED[key] = false; G.failed = true; gameLater(); }; document.head.append(s); };
   get("prompts", "game/prompts.js"); get("clf", "game/classifier.js");
   for (const id of ids) if (!(window.FF_GAME || {})[id]) { ready = false; get(id, `game/${id}.js`); }
   return ready;
@@ -2796,11 +2907,20 @@ function gGuess(r) {
   const side = per.reduce((x, y) => x + y, 0) >= 0 ? 0 : 1;
   return { side, ok: r.order[side] === G.model, top: per.map((v, j) => [side ? -v : v, T[C.traits[j]].name]).filter(x => x[0] > 0.15).sort((x, y) => y[0] - x[0]).slice(0, 2).map(x => x[1]) };
 }
+// The positions of marks count characters as the dataset does (an emoji is one); a string here counts most emoji as
+// two. Gives the function that turns a position of the first kind into one of the second.
+function cpAt(text) {
+  if (!/[\uD800-\uDBFF]/.test(text)) return x => x;
+  const at = [0]; for (const ch of text) at.push(at[at.length - 1] + ch.length);
+  return x => at[Math.min(x, at.length - 1)];
+}
 // an answer with the marks of the given traits ([trait index, highlighter number]) painted in; where marks overlap the first trait wins
 function gMarked(text, marks, hues) {
-  const spans = hues.flatMap(([i, h]) => Array.isArray(marks[i]) ? marks[i].map(([a, b]) => [a, b, h]) : []);
-  if (!spans.length) return esc(text);
-  const cuts = [...new Set([0, text.length, ...spans.flatMap(s => [s[0], s[1]])])].filter(x => x >= 0 && x <= text.length).sort((a, b) => a - b);
+  const at = cpAt(text), spans = hues.flatMap(([i, h]) => Array.isArray(marks[i]) ? marks[i].map(([a, b]) => [at(a), at(b), h]) : []);
+  // blank space before and after an answer is left out: an answer that opens with a blank line would give its model away at a glance
+  const from = text.length - text.trimStart().length, to = Math.max(from, text.trimEnd().length);
+  if (!spans.length) return esc(text.slice(from, to));
+  const cuts = [...new Set([from, to, ...spans.flatMap(s => [s[0], s[1]])])].filter(x => x >= from && x <= to).sort((a, b) => a - b);
   let out = "", open = null;
   for (let j = 0; j + 1 < cuts.length; j++) {
     const a = cuts[j], b = cuts[j + 1], hit = spans.find(s => s[0] <= a && s[1] >= b), h = hit ? hit[2] : null;
@@ -2853,6 +2973,8 @@ function gSetup() {
   const fams = gFamilies(), fam = fams.find(f => f.id === G.fam), m = fam?.models.find(x => x.id === G.model) || null;
   const ofam = m ? fams.find(f => f.id === G.ofam) : null, vs = ofam?.models.find(x => x.id === G.vs && x !== m) || null;
   G.model = m ? m.id : null; G.ofam = ofam ? ofam.id : null; G.vs = vs ? vs.id : null;
+  if (ofam && !vs) { const x = ofam.models.find(x => x !== m); G.vs = x ? x.id : null; if (!x) G.ofam = null; return gSetup(); }  // the model picked first is now the opponent: the family's newest other model takes its place
+  const spec = !!(m && (G.spec || ofam));  // the opponent: random (the main game), or one model picked by family
   const count = n => `${n} model${n > 1 ? "s" : ""}`;
   const tile = (f, act, on) => `<button class="gopt" data-g="${act}" data-id="${esc(f.id)}" aria-pressed="${on}">${logo(f.models[0])}<span>${esc(f.name)}<small>${count(f.models.length)}</small></span></button>`;
   const model = (x, act, on, best) => `<button class="gopt" data-g="${act}" data-id="${esc(x.id)}" aria-pressed="${on}"><span>${esc(x.name)}<small>${x.released ? fmtDate(x.released) : ""}</small></span>${best ? `<i class="gbest num" style="font-style:normal" data-tip="Your longest streak with ${esc(x.name)}">best ${best}</i>` : ""}</button>`;
@@ -2870,9 +2992,10 @@ function gSetup() {
       <div class="gmodels">${fam.models.map(x => model(x, "model", x === m, G.best[x.id])).join("")}</div></section>` : ""}
       ${m ? `<section class="gsec${step === 3 ? " on" : ""}"><div class="gcuesm"><p class="plabel" style="margin:0 0 6px">Playing as ${esc(m.name)}: what to look for</p><div class="ghelp flat">${gCueList(m)}</div></div>
       <h2 id="gstep3"><span class="gstep">3</span>Pick the opponent model <small>optional</small></h2>
-      <div class="gfams"><button class="gopt" data-g="ofam" data-id="" aria-pressed="${!ofam}"><i class="gpip now" style="--d:.55;width:30px;flex:none"></i><span>Random<small>Sampled each round, increasing difficulty</small></span></button>${fams.filter(f => f.models.some(x => x !== m)).map(f => tile(f, "ofam", f === ofam)).join("")}</div>
+      <div class="gmode"><button class="gopt" data-g="omode" data-id="" aria-pressed="${!spec}"><i class="gpip now" style="--d:.55;width:30px;flex:none"></i><span><span class="gmodet">Random <em class="grec">Recommended</em></span><small>Sampled each round, increasing difficulty</small></span></button><button class="gopt" data-g="omode" data-id="spec" aria-pressed="${spec}" aria-expanded="${spec}"><span>Specific model<small>The same opponent every round</small></span></button></div>
+      ${spec ? `<div class="gfams" id="gofams">${fams.filter(f => f.models.some(x => x !== m)).map(f => tile(f, "ofam", f === ofam)).join("")}</div>` : ""}
       ${ofam ? `<div class="gmodels">${ofam.models.filter(x => x !== m).map(x => model(x, "vs", x === vs, G.best[m.id + "|" + x.id])).join("")}</div>` : ""}</section>
-      <div class="gstartrow"><button class="gbtn primary gstart" data-g="start" id="gstart">Play</button><button class="ghowbtn gshare" data-g="share" data-tip="Copy a link that opens the game on this setting"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.500l1.200-1.200a3 3 0 0 1 4.300 4.300L11.300 8.800M9 11.500l-1.200 1.200a3 3 0 0 1-4.300-4.300L4.700 7.200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${G.linked ? "Copied" : "Copy link"}</button></div>` : ""}
+      <div class="gstartrow"><button class="gbtn primary gstart" data-g="start" id="gstart"${spec && !vs ? " disabled" : ""}>${spec && !vs ? "Pick a family" : "Play"}</button><button class="ghowbtn gshare" data-g="share" data-tip="Copy a link that opens the game on this setting"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.500l1.200-1.200a3 3 0 0 1 4.300 4.300L11.300 8.800M9 11.500l-1.200 1.200a3 3 0 0 1-4.300-4.300L4.700 7.200" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${G.linked ? "Copied" : "Copy link"}</button></div>` : ""}
     </div>
     ${m ? `<aside class="gbrief"><p class="plabel" style="margin:0">What to look for</p>${m.card ? modelCard(m, true) : ""}
       <div class="ghelp flat">${gCueList(m)}</div></aside>` : ""}</div>${G.how ? gHow() : ""}${G.board ? gBoard() : ""}</div>`;
@@ -2968,10 +3091,23 @@ function gameDraw(after) {
   el.innerHTML = gameBody();
   if (BASE) for (const a of el.querySelectorAll('a[href^="#"]')) a.setAttribute("href", toUrl(a.getAttribute("href")));
   if (k !== null && k === gameDraw.k) el.querySelectorAll(".gtext").forEach((x, j) => (x.scrollTop = keep[j] || 0));
+  const pair = G.phase === "play" && G.round ? G.round.k + "|" + G.round.opp + "|" + G.streak : null;  // a new pair is dealt once, also when its answers arrive after the round is drawn
+  el.dataset.anim = (G.anim || "") + (pair && pair !== gameDraw.pair && el.querySelector(".gpanes.deal") ? " deal" : ""); G.anim = "";
+  if (el.dataset.anim.trim()) gameDraw.t = performance.now();
+  // the pulses that never stop (the ring of the button to press, the dots of the round) go on where they were, not from the start
+  const now = performance.now(); el.style.setProperty("--gt2", -(now % 2000) + "ms"); el.style.setProperty("--gt16", -(now % 1600) + "ms");
+  if (el.querySelector(".gpanes")) gameDraw.pair = pair;
   gameDraw.k = G.round?.k ?? null; G.bump = false;
   gameFrame();
   const panes = $("#gpanes"); if (panes && panes.scrollWidth > panes.clientWidth + 4) panes.scrollLeft = panes.children[G.pane]?.offsetLeft - panes.offsetLeft || 0;
   after?.(el);
+}
+// A draw that no press caused (a file or the leaderboard arrived) waits until the entrance in progress has finished:
+// drawing the game again in the middle of one would cut it short.
+function gameLater() {
+  clearTimeout(gameLater.id);
+  const wait = 420 - (performance.now() - (gameDraw.t || -1e9));
+  if (wait > 0) gameLater.id = setTimeout(() => gameDraw(), wait); else gameDraw();
 }
 function gameAct(act, b) {
   const m = byId[G.model], r = G.round, save = () => { try { localStorage.setItem("ff-game-best", JSON.stringify(G.best)); } catch (e) {} };
@@ -2981,31 +3117,37 @@ function gameAct(act, b) {
   if (act === "fam") { G.fam = b.dataset.id; G.model = null; G.step = 2; gSync(); return gameDraw(show(".gmodels")); }
   if (act === "model") { G.model = b.dataset.id; G.step = 3; gSync(); return gameDraw(show("#gstart")); }
   if (act === "howmore") { G.howmore = !G.howmore; const y = $("#ghow")?.scrollTop || 0; return gameDraw(el => { const box = el.querySelector("#ghow"); box.scrollTop = y; if (G.howmore) box.scrollTo({ top: Math.max(0, el.querySelector(".ghowtoggle").offsetTop - 64), behavior: "smooth" }); }); }  // the button moves up under the box's title, the details follow it
-  if (act === "how") { G.how = !G.how; const at = b.dataset.at; G.howmore = !!at; return gameDraw(el => { if (G.how) { const box = el.querySelector("#ghow"); box.scrollTop = at ? el.querySelector("#" + at).offsetTop - 12 : 0; } }); }
+  if (act === "how") { G.how = !G.how; G.anim = "how"; const at = b.dataset.at; G.howmore = !!at; return gameDraw(el => { if (G.how) { const box = el.querySelector("#ghow"); box.scrollTop = at ? el.querySelector("#" + at).offsetTop - 12 : 0; } }); }
   if (act === "back") { G.step = Math.max(1, G.step - 1); return gameDraw(); }
+  if (act === "omode") {  // random, or one model: the families show only for the second
+    G.spec = !!b.dataset.id; if (!G.spec) G.ofam = G.vs = null; gSync();
+    return gameDraw(show(G.spec ? "#gofams" : "#gstart"));
+  }
   if (act === "ofam") {  // the other model's family; its newest model is taken until the visitor picks one
     G.ofam = b.dataset.id || null; G.vs = gFamilies().find(f => f.id === G.ofam)?.models.find(x => x.id !== G.model)?.id || null; gSync();
-    return gameDraw(show("#gstart"));
+    return gameDraw(el => { const sec = el.querySelector(".gsec.on"), on = el.querySelector('#gofams [aria-pressed="true"]');  // on one screen the list scrolls to the family, so its models show below it (further, if they would be out of view)
+      if (getComputedStyle(el.querySelector(".gset")).position === "fixed" && sec && on) { const list = el.querySelector(".gsec.on .gmodels"), y = x => x.getBoundingClientRect().top - sec.getBoundingClientRect().top + sec.scrollTop;
+        sec.scrollTo({ top: Math.max(y(on) - 8, list ? y(list) - sec.clientHeight + 150 : 0), behavior: "smooth" }); } else show("#gstart")(el); });
   }
   if (act === "vs") { G.vs = b.dataset.id; gSync(); return gameDraw(show("#gstart")); }
-  if (act === "board") { G.board = !G.board; G.lbmsg = ""; if (G.board) lbLoad(); return gameDraw(el => { if (G.board && lbCan() && matchMedia("(hover:hover)").matches) el.querySelector("#glbname")?.focus(); }); }
+  if (act === "board") { G.board = !G.board; G.anim = "how"; G.lbmsg = ""; if (G.board) lbLoad(); return gameDraw(el => { if (G.board && lbCan() && matchMedia("(hover:hover)").matches) el.querySelector("#glbname")?.focus(); }); }
   if (act === "lbadd") return lbSend();
   if (act === "lbretry") { lbLoad(); return gameDraw(); }
   if (act === "other") { G.shared = false; G.step = 1; return gameDraw(); }
-  if (act === "share") return navigator.clipboard?.writeText(gShareUrl()).then(() => { G.linked = true; gameDraw(); }, () => {});
+  if (act === "share") return navigator.clipboard?.writeText(gShareUrl()).then(() => { G.linked = true; gameLater(); }, () => {});
   if (act === "quit") { G.phase = "setup"; G.help = false; G.step = 3; return gameDraw(() => scrollTo(0, 0)); }
   if (act === "help") { G.help = !G.help; return gameDraw(); }
   if (act === "pane") { const x = $("#gpanes")?.children[+b.dataset.i]; return x?.scrollIntoView({ inline: "start", block: "nearest", behavior: "smooth" }); }
   if (act === "retry") { G.failed = false; return gameDraw(); }
   if (act === "start") { Object.assign(G, { phase: "play", streak: 0, bonus: 0, trail: [], record: false, copied: false, failed: false, sent: false, board: false, lbmsg: "", prev: G.best[gKey()] || 0 }); G.pane = 0; G.round = gNewRound(); return gameDraw(top); }
   if (act === "next" && G.phase === "reveal") { G.phase = "play"; G.pane = 0; G.round = G.next || gNewRound(); G.next = null; G.record = false; return gameDraw(top); }
-  if (act === "why" && r && r.pick !== null) { G.why = !G.why; return gameDraw(el => { if (G.why) el.querySelector("#gwhy")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); }
+  if (act === "why" && r && r.pick !== null) { G.why = !G.why; G.anim = "why"; return gameDraw(el => { if (G.why) el.querySelector("#gwhy")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); }
   if (act === "copy") {
     const text = `I told ${m.name} from ${G.vs ? byId[G.vs].name : "other AI models"} ${G.streak} time${G.streak === 1 ? "" : "s"} in a row${G.bonus ? ` and beat its trait classifier ${G.bonus} time${G.bonus > 1 ? "s" : ""}` : ""}. Can you? ${gShareUrl()}`;
-    return navigator.clipboard?.writeText(text).then(() => { G.copied = true; gameDraw(); }, () => {});
+    return navigator.clipboard?.writeText(text).then(() => { G.copied = true; gameLater(); }, () => {});
   }
   if (act === "pick" && G.phase === "play" && r && r.k !== null && r.pick === null) {
-    r.pick = +b.dataset.side;
+    r.pick = +b.dataset.side; G.anim = "pick";
     const ok = r.order[r.pick] === G.model;
     r.clf = gGuess(r);
     G.trail.push({ opp: r.opp, ok, clf: r.clf ? r.clf.ok : null });
@@ -3020,7 +3162,8 @@ function gameAct(act, b) {
   }
 }
 document.addEventListener("keydown", e => {
-  if (!$("#game") || G.phase === "setup" || e.metaKey || e.ctrlKey || e.altKey || /^(input|textarea|select)$/.test(e.target.localName)) return;
+  if (e.key === "Escape" && $("#game") && G.how && $("#ghow")) return gameAct("how", $("#ghow"));
+  if (!$("#game") || G.phase === "setup" || G.how || G.board || e.metaKey || e.ctrlKey || e.altKey || /^(input|textarea|select)$/.test(e.target.localName)) return;
   const k = e.key.toLowerCase(), side = { a: 0, 1: 0, arrowleft: 0, b: 1, 2: 1, arrowright: 1 }[k];
   if (G.phase === "play" && side !== undefined) { const b = $(`[data-g="pick"][data-side="${side}"]`); if (b) { e.preventDefault(); gameAct("pick", b); } }
   else if (G.phase !== "play" && k === "w") gameAct("why");
@@ -3039,11 +3182,12 @@ function pageMeta(page, r) {
   return ({
     models: [`Model personalities overview | ${site}`, `Overview of differences in style, tone and character across AI models.`],
     time: [`AI model personalities over time | ${site}`, `How the style, tone and character of AI model families changed from release to release.`],
-    weirdness: [`Most unusual AI personalities | ${site}`, `A ranking of AI models by how far their personality traits sit from those of other models, i.e. how "weird" their personality is.`],
+    weirdness: [`Most unusual AI personalities | ${site}`, `A ranking of AI models by weirdness: how far the personality traits of a model are from the traits of the other models.`],
     how: [`How model personality is measured | ${site}`, `The method behind Feedback Forensics: the same prompts for every model, and an AI annotator that compares each answer with ${REF}'s on personality traits.`],
+    faq: [`FAQ: the measures explained | ${site}`, `Short explanations of the measures on Feedback Forensics: clear differences, rank ranges, weirdness, similarity, relevance, Cohen's kappa and low-agreement traits.`],
     annotator: [`The AI annotator | ${site}`, `The settings and the prompt of the AI annotator that compares two model answers on personality traits.`],
     traits: [`Personality traits of AI models | ${site}`, `The traits of style, tone and character that Feedback Forensics measures in AI model answers, each with its definition.`],
-    game: [`Which model wrote this? A guessing game | ${site}`, `Pick an AI model, then tell its answers from those of other models. The other model gets more similar with every right answer.`],
+    game: [`Game: Identify models by style, tone & character | ${site}`, `Test your ability to identify an AI model by its style, tone & character.`],
     feedback: [`Human preference | ${site}`, `Which personality traits human feedback datasets (Chatbot Arena, MultiPref, PRISM) encourage in AI models.`],
   })[page] || [`${site}: Style, tone & character of AI models`, `Feedback Forensics is a toolkit to measure non-capability personality traits of AI models (style, tone & character). Presented at NeurIPS 2026.`];
 }
@@ -3053,7 +3197,7 @@ if (BASE) window.FF_CARD = () => {
   const r = route(), lc = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
   const facet = (s, k) => `<b class="ogf" style="--c:var(--f${k});--t:var(--f${k}-bg)">${s}</b>`;
   const tagline = `The ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`;
-  const card = (kicker, title, body = "", sub = "", foot = tagline) => `<div class="ogtop">${$(".brand .logo").outerHTML}<span class="wordmark"><b>Feedback</b><b>Forensics</b></span><span class="ptype">${kicker}</span></div>
+  const card = (kicker, title, body = "", sub = "", foot = tagline) => `<div class="ogtop">${$(".brand .logo").outerHTML}<span class="wordmark"><b>Feedback</b><b>Forensics</b></span>${kicker ? `<span class="ptype">${kicker}</span>` : ""}</div>
     <div class="ogbody">${sub}<h1>${title}</h1>${body}</div><div class="ogfoot"><span>${foot}</span><span class="ogurl">feedbackforensics.com</span></div>`;
   const line = s => `<p class="ogline">${s}</p>`;
   const labs = [...new Map(M.filter(m => D.logos[m.provider]).map(m => [D.logos[m.provider][0], m])).values()].map(logo).join("");
@@ -3075,14 +3219,16 @@ if (BASE) window.FF_CARD = () => {
     weirdness: ["Weirdness ranking", "The most unusual AI models", `<div class="oglogos">${labs}</div>`],
     how: ["How it works", "How model personality is measured"],
     annotator: ["How it works", "The AI annotator"],
+    faq: ["How it works", "The measures explained"],
     traits: ["How it works", "Personality traits", `<div class="ogchips">${D.categories.map(c => `<span class="ptype">${esc(c)}</span>`).join("")}</div>`],
     feedback: ["Human preference", "Which traits human feedback encourages"],
-  })[r.page] || ["NeurIPS 2026", `Measure the ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`, `<div class="oglogos">${labs}</div>`, "Open-source toolkit, introduced in our NeurIPS 2026 paper"];
+    game: ["Game", `Identify models by ${facet("style", 1)}, ${facet("tone", 2)} & ${facet("character", 3)}`, `<div class="oglogos">${labs}</div>`, "Which model wrote this? Test yourself"],
+  })[r.page] || ["", `Measure the ${facet("style", 1)}, ${facet("tone", 2)} and ${facet("character", 3)} of AI models`, `<div class="oglogos">${labs}</div>`, "Open-source toolkit, introduced in our NeurIPS 2026 paper"];
   const [kicker, title, extra, foot] = page;
   return { html: card(kicker, title, extra, "", foot), alt: `Feedback Forensics: ${title.replace(/<[^>]+>/g, "")}` };
 };
 // what build_site.py needs to write the static site: the pages there are, and the data as files
-if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, endpoint: m.endpoint, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, reference: !!m.ref })),
+if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, endpoint: m.endpoint, temperature: m.temp === "default" ? null : 0, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, skipped: m.skipped ? m.skipped[0] : 0, reference: !!m.ref })),
   traits: T.map(t => ({ id: t.id, name: t.name, category: t.category, definition: t.does, low_agreement: !!t.low })), reference: REF, csv: csvFor(M), feedback: FB ? [...FB.datasets.map(d => d.id), "compare"] : [] });
 // The page as Markdown, for language models: build_site.py writes it next to each page as index.md. Models, traits and the
 // lists are written from the data, with the numbers the page shows; prose (method, annotator, explanations) is converted
@@ -3131,18 +3277,19 @@ if (BASE) window.FF_MARKDOWN = root => {
   const stands = m => m.card.traits.map(x => `${x.more ? "more" : "less"} ${tname(T[x.i])} (${rankPct(x.best, x.worst, N, x.more ? "up" : "down")})`).join(", ") || "no trait clearly apart from the other models";
   const recent = [...M].sort((x, y) => (y.released || "").localeCompare(x.released || "") || y.version - x.version);
   const recentList = ms => ms.map(m => `- ${mname(m)} (${[m.lab || m.groupName, m.released && fmtDate(m.released)].filter(Boolean).join(", ")}): stands out for ${stands(m)}`).join("\n");
-  const wzTable = (rows, limit) => table(["Place", "Model", "Weirdness", "Furthest from the other models on"], (limit && rows.length > 2 * limit ? [...rows.slice(0, limit), null, ...rows.slice(-limit)] : rows)
-    .map(x => x ? [rows.indexOf(x) + 1, mname(x.m), pct(x.score), x.top.map(y => `${y.net > 0 ? "far more" : "far less"} ${y.t.name}`).join(", ") || "no trait where it clearly leaves the pack"] : ["…", `${rows.length - 2 * limit} models in between`, "", ""]));
+  const wzTable = (rows, limit) => table(["Place", "Model", "Weirdness", "Traits furthest from the other models"], (limit && rows.length > 2 * limit ? [...rows.slice(0, limit), null, ...rows.slice(-limit)] : rows)
+    .map(x => x ? [rows.indexOf(x) + 1, mname(x.m) + (x.m.ref ? " (reference)" : ""), pct(x.score), x.top.map(y => `${y.net > 0 ? "much more" : "much less"} ${y.t.name}`).join(", ") || "no trait on which the model is clearly different from most models"] : ["…", `${rows.length - 2 * limit} more models`, "", ""]));
   const cards = () => [...document.querySelectorAll("#view .wzcard")].map(c => `- **${c.querySelector(".k").textContent.trim()}:** ${md(c.querySelector("a"))}. ${md(c.querySelector("p"))}`).join("\n");
   const prose = () => md($("#view")).replace(/^# .*\n+/, "");  // without the page's own heading: the title above replaces it
   let body;
   if (page === "model") {
     const m = byId[r.model], low = T.length - traits.length;
-    body = [[m.lab && "Lab: " + m.lab, "Family: " + m.familyName, m.released && "Released: " + m.released, "Endpoint: `" + m.endpoint + "`",
+    body = [[m.lab && "Lab: " + m.lab, "Family: " + m.familyName, m.released && "Released: " + m.released, "Endpoint: " + endpointNote(m, true),
+      "Most similar models: " + similar(m, traits).slice(0, 3).map(x => `${mname(x.o)} (${pct(x.score)})`).join(", ") + " (similarity: 100% minus the average distance between two models’ positions on the traits, see " + a("how it is measured", link({ page: "faq", q: "similarity" })) + ")",
       m.ref ? `The reference model: every other model is measured against its answers, so its strength is 0 on every trait by definition. Its ranks come from which models are reliably above or below 0.`
-        : `${m.n} prompts, each answer compared with ${REF}’s answer to the same prompt by an AI annotator (${D.annotator})`].filter(Boolean).map(x => "- " + x).join("\n"),
+        : `${m.n} prompts, each answer compared with ${REF}’s answer to the same prompt by an AI annotator (${D.annotator})${skippedNote(m)}`].filter(Boolean).map(x => "- " + x).join("\n"),
       "## Where it differs from the other models",
-      `Strength: the share of prompts where the model showed the trait more than ${REF}, minus the share where ${REF} showed it more (−1 to +1, 0 = no difference; ${NS}). Rank: its place among all ${N} models (1st shows the trait most), a range where 95% intervals overlap. Position: “top 8%” means among the 8% of models that show the trait most, even at the lowest place the data allows; “bottom 8%” likewise from the other end.${low ? ` ${low} low-agreement traits are left out.` : ""}`,
+      `Strength: the share of prompts where the model showed the trait more than ${REF}, minus the share where ${REF} showed it more (−1 to +1, 0 = no difference; ${NS}). Rank: its place among all ${N} models (1st shows the trait most), a range where 95% intervals overlap. Position: “top 8%” means among the 8% of models that show the trait most, even at the lowest place the data allows; “bottom 8%” likewise from the other end.${low ? ` ${low} low-agreement traits are left out.` : ""} More in the ${a("FAQ", link({ page: "faq", q: "ranks" }))}.`,
       ...modelGroups(m).filter(g => g[2].length).map(([label, dir, list]) => `### ${label} (${list.length})\n\n` + table(["Trait", "Strength", "95% interval", `Rank of ${N}`, "Position"],
         list.map(({ t, st }) => [`${tname(t)}: ${t.does}`, strength(m, t.i), ci(m, t.i), st.best === st.worst ? ord(st.best) : `${ord(st.best)}–${ord(st.worst)}`, rankPct(st.best, st.worst, N, dir) || "–"]))),
       `See also: ${a("all models compared", "#page=models")}, ${a("the traits", "#page=traits")}, ${a("how strength is measured", "#page=how")}, [all numbers as CSV](${root}data/model-personalities.csv).`];
@@ -3153,7 +3300,7 @@ if (BASE) window.FF_MARKDOWN = root => {
       t.example && `## Example\n\nShows the trait:\n\n~~~\n${t.example.trait}\n~~~\n\nDoes not:\n\n~~~\n${t.example.not_trait}\n~~~`,
       t.sources.length && "## References\n\n" + t.sources.map(x => `- [${x.title}](${x.url})${x.venue ? " (" + x.venue + ")" : ""}`).join("\n"),
       "## How models rank",
-      `Each model’s answers were compared with ${REF}’s on the same prompts. Strength: the share of prompts where the model showed the trait more, minus the share where ${REF} did (−1 to +1; ${NS}). Ranks are ranges where the 95% intervals of two models overlap.`,
+      `Each model’s answers were compared with ${REF}’s on the same prompts. Strength: the share of prompts where the model showed the trait more, minus the share where ${REF} did (−1 to +1; ${NS}). Ranks are ranges where the 95% intervals of two models overlap. More in the ${a("FAQ", link({ page: "faq", q: "ranks" }))}.`,
       table([`Rank of ${N}`, "Model", "Strength", "95% interval"], [...M].sort((x, y) => y.s[t.i] - x.s[t.i]).map(m => [rankText(standing(m, t.i, M)) || "–", mname(m) + (m.ref ? " (reference)" : ""), strength(m, t.i), ci(m, t.i)])),
       `See also: ${a("all traits", "#page=traits")}, ${a("how strength is measured", "#page=how")}.`];
   } else if (page === "traits") {
@@ -3161,15 +3308,15 @@ if (BASE) window.FF_MARKDOWN = root => {
       ...D.categories.map(c => `## ${c}\n\n` + T.filter(t => t.category === c).map(t => `- ${tname(t)}: select the response that ${t.does}${t.low ? " (low agreement: hidden on the site by default)" : ""}`).join("\n"))];
   } else if (page === "models") {
     const { of, years } = weirdYears(), y = years[0];
-    body = [`## Weirdest models of ${y}`, `Which recent models have the most unusual personality? The score is the net percent of other ${y} models a model has more extreme traits than, averaged over all ${traits.length} traits.`,
+    body = [`## Weirdest models of ${y}`, `Which recent models have the most unusual personality? The weirdness score shows how far the traits of a model are from the traits of the other models from ${y}. It is the average for all ${traits.length} traits.`,
       cards(), wzTable(weirdness(of(y), traits), 3), `The full ranking: ${a("Weirdness", "#page=weirdness")}.`,
-      "## Recent models", `“Top 8%” means the model is among the 8% of models that show the trait most, even at the lowest place the data allows; “bottom 8%” likewise from the other end.`, recentList(recent.slice(0, 10)),
+      "## Recent models", `“Top 8%” means the model is among the 8% of models that show the trait most, even at the lowest place the data allows; “bottom 8%” likewise from the other end. More in the ${a("FAQ", link({ page: "faq", q: "ranks" }))}.`, recentList(recent.slice(0, 10)),
       "## All models", ...labs.map(g => `### ${g.name}\n\n` + g.families.map(f => `- ${f.name}: ` + [...f.models].sort((x, y) => (y.released || "").localeCompare(x.released || "") || y.version - x.version).map(mname).join(", ")).join("\n")),
       `See also: ${a("models over time", "#page=time")}, ${a("the traits", "#page=traits")}, [all numbers as CSV](${root}data/model-personalities.csv).`];
   } else if (page === "weirdness") {
     const { all, of, years } = weirdYears();
     body = [cards(), "## How weirdness is measured", md($("#wzinfo .wzbody")),
-      `The tables below rank the models among those released in the same year, then among all models. “Furthest from the other models on” names up to three traits where the model shows the trait far more or far less than most of the others.`,
+      `The tables below rank the models from the same year, then all models. The column “Traits furthest from the other models” gives a maximum of three traits that the model shows much more or much less than most of the other models.`,
       ...[...years, "all"].map(y => `## ${y === "all" ? `All models (${all.length})` : `${y} releases (${of(y).length})`}\n\n` + wzTable(weirdness(y === "all" ? all : of(y), traits)))];
   } else if (page === "time") {
     const sc = scope({ ...r, metric: "rank" }), rows = traits.map(t => {
@@ -3186,7 +3333,7 @@ if (BASE) window.FF_MARKDOWN = root => {
     const val = (c, i, k, tests) => { const sig = k === "rel" || fbSig(c, i, tests); return fbFmt(k, fbVal(c, i, k), sig) + (sig ? "" : " (n.s.)"); }, civ = (c, i, k) => `${FBM[k].fmt(c.ci[k][i][0])} to ${FBM[k].fmt(c.ci[k][i][1])}`;
     const full = (cols, rows, tests = N * cols.length) => cols.length === 1 ? table(["Response that …", "Strength", "95% interval", "Relevance", "Cohen’s kappa"], rows.map(i => [tr(i), val(cols[0], i, "s", tests), civ(cols[0], i, "s"), ...["rel", "kappa"].map(k => val(cols[0], i, k, tests))]))
       : table(["Response that …", ...cols.map(c => c.name), "Clear gap"], rows.map(i => [tr(i), ...cols.map(c => `${val(c, i, "s", tests)} (${civ(c, i, "s")})`), fbGapText(cols, i, "s")]));
-    const metrics = Object.values(FBM).map(m => "- " + m.about.replace(/<b>(.*?)<\/b>/, "**$1**")).join("\n"), src = md($(".msrc") || $("#fbnote"));
+    const metrics = Object.values(FBM).map(m => "- " + m.about.replace(/<b>(.*?)<\/b>/, "**$1**") + (m.faq ? ` ${a("More in the FAQ", link({ page: "faq", q: m.faq }))}.` : "")).join("\n"), src = md($(".msrc") || $("#fbnote"));
     const NSF = t => `n.s. = not significant (one-tailed binomial test, direction chosen from the data, p < 0.05 after Bonferroni correction for ${t} tests).`;
     if (d) { const cols = fbCols(d);
       body = [md($("#fbabout")), `${fbPairs(d)} pairs${cols.length > 1 && !d.compare ? " per annotator" : ""}. ${src}`, "## Metrics", metrics,
@@ -3199,7 +3346,7 @@ if (BASE) window.FF_MARKDOWN = root => {
         "## Differences across datasets", md($("#fbcompare")), full(all.cols, fbOrder(all.cols, "s").slice(0, 5)),
         "## Mapping from the paper", md($("#fbrepro")), [...FB.datasets, all].flatMap(x => FBFIG[x.id].map(([f, what]) => `- ${f}: ${a(what, link({ page: "feedback", data: x.id }))}`)).join("\n")];
     }
-  } else if (page === "annotator") body = [prose()];
+  } else if (page === "annotator" || page === "faq") body = [prose()];
   else if (page === "how") {  // the formula is drawn as a picture: in words here, with the example the picture uses
     const m = recent[0], top = [...traits].sort((x, y) => m.s[y.i] - m.s[x.i])[0], c = m.counts[top.i];
     body = [prose().replace(/(## Metric computation\n\n.*\n)/, `$1\nStrength = relevance × Cohen’s kappa = (A − B) / all pairs, where A is the number of pairs in which the model’s response shows the trait more and B the number in which ${REF}’s does; relevance = (A + B) / all pairs, and Cohen’s kappa = (A − B) / (A + B). It runs from −1 to +1. For example, ${top.name} in ${m.name}: A = ${c[0]}, B = ${c[1]}, of ${m.n} pairs, so strength = ${f2(m.s[top.i])}.\n`)];
@@ -3209,7 +3356,7 @@ if (BASE) window.FF_MARKDOWN = root => {
     body = [`A toolkit for measuring non-capability personality traits in AI models: their style (how an answer is written and laid out), tone (how it sounds) and character (how it engages the user). Introduced in our [NeurIPS 2026 paper](https://arxiv.org/abs/2509.26305).`,
       "Helpful AI models need the right style, tone and character, not just capabilities. But getting these traits right has proven surprisingly hard:\n\n" + NEWS.map(([, who, when, head, , u]) => `- ${who}, ${when}: [${head}](${u})`).join("\n"),
       "## Results", [door("Model personalities", "#page=models", "how each model’s style, tone and character compare"), door("Models over time", "#page=time", "how they changed between releases"),
-        door("Weirdness ranking", "#page=weirdness", "which models’ traits sit furthest from other models’"), door("Human preference", "#page=feedback", "which personality traits human feedback datasets encourage")].join("\n"),
+        door("Weirdness ranking", "#page=weirdness", "which models have the most unusual traits"), door("Human preference", "#page=feedback", "which personality traits human feedback datasets encourage")].join("\n"),
       "## Recent models", recentList(recent.slice(0, 3)),
       "## Learn more", [door("How it works", "#page=how", "the method"), door("The AI annotator", "#page=annotator", "its settings and prompt"), door("Traits", "#page=traits", `the ${T.length} traits and their definitions`),
         "- [GitHub](https://github.com/rdnfn/feedback-forensics): the open-source toolkit, to run the analysis on your own models and data", "- [Paper](https://arxiv.org/abs/2509.26305): the method, its validation and the full results",
@@ -3226,23 +3373,23 @@ function render() {
   const page = r.model ? "model" : r.page === "models" ? "models" : r.page === "trait" ? ((r.set === "v1" ? V1.traits : T).some(x => x.id === r.trait) ? "trait" : "traits") : r.page || "home";
   const y = scrollY, xs = $("#xscroll"), xkeep = xs && render.xkey === page + "/" + r.trait ? xs.scrollLeft : null;
   if (page !== "game") document.documentElement.classList.remove("gpage", "gplaying", "gsetting"); else gFromLink(r);
-  view.innerHTML = page === "model" ? modelView(r) : page === "time" ? timeView(r) : page === "trait" ? (r.set === "v1" ? traitViewV1(r) : traitView(r)) : page === "traits" ? (r.set === "v1" ? traitsViewV1() : traitsView(r)) : page === "how" ? howView() : page === "annotator" ? annotatorView() : page === "feedback" ? feedbackView(r) : page === "weirdness" ? weirdView(r) : page === "game" ? gameView() : page === "models" ? homeView() : landingView();
+  view.innerHTML = page === "model" ? modelView(r) : page === "time" ? timeView(r) : page === "trait" ? (r.set === "v1" ? traitViewV1(r) : traitView(r)) : page === "traits" ? (r.set === "v1" ? traitsViewV1() : traitsView(r)) : page === "how" ? howView() : page === "annotator" ? annotatorView() : page === "faq" ? faqView() : page === "feedback" ? feedbackView(r) : page === "weirdness" ? weirdView(r) : page === "game" ? gameView() : page === "models" ? homeView() : landingView();
   watchScenes();
   if (page === "game") requestAnimationFrame(gameFrame);
   const latest = M.at(-1);
   if (page === "game") $("#nav").innerHTML = `<a href="#" class="navback"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Main site</a>`;  // the game stands apart: no menu, only the way back
   else $("#nav").innerHTML = [["Home", "#", page === "home"], ["Models", "#page=models", page === "models" || page === "model" || page === "time" || page === "weirdness"], ["Human preference", "#page=feedback", page === "feedback"],
-    ["How it works", link({ page: "how" }), page === "how" || page === "annotator" || page === "traits" || page === "trait"]]
+    ["How it works", link({ page: "how" }), page === "how" || page === "annotator" || page === "faq" || page === "traits" || page === "trait"]]
     .map(([l, h, on]) => `<a href="${h}"${on ? ' class="on"' : ""}>${esc(l)}</a>`).join("")
     + `<a href="#page=game" class="navgame${page === "game" ? " on" : ""}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>Game</a>`;  // the game is not a section like the others: a button of its own
-  const inModels = page === "models" || page === "time" || page === "model" || page === "weirdness", inTraits = page === "how" || page === "annotator" || page === "traits" || page === "trait";
+  const inModels = page === "models" || page === "time" || page === "model" || page === "weirdness", inTraits = page === "how" || page === "annotator" || page === "faq" || page === "traits" || page === "trait";
   if (page === "trait") S[r.set === "v1" ? "lastTraitV1" : "lastTrait"] = r.trait;
   const inFeedback = page === "feedback" && !!FB;
   $("#subnav").classList.toggle("open", inModels || inTraits || inFeedback);
   if (inModels || inTraits || inFeedback) $("#subnav").innerHTML = (inFeedback ? [["Overview", "#page=feedback", !fbData(r)], ...FB.datasets.map(d => [esc(d.name), link({ page: "feedback", data: d.id }), d.id === r.data]), ["Compare", "#page=feedback&data=compare", r.data === "compare"]] : inModels ? [["Overview", "#page=models", page === "models"],
     ["Inspector", link({ model: r.model || (byId[S.lastModel] ? S.lastModel : [...M].sort((a, b) => (b.released || "").localeCompare(a.released || ""))[0].id) }), page === "model"],
     ["Over time", "#page=time", page === "time"], ["Weirdness", "#page=weirdness", page === "weirdness"]]
-    : [["Method", "#page=how", page === "how"], ["Annotator", "#page=annotator", page === "annotator"], ["Traits", r.set === "v1" ? "#page=traits&set=v1" : "#page=traits", page === "traits"], ["Trait inspector", r.set === "v1" ? link({ page: "trait", set: "v1", trait: page === "trait" ? r.trait : S.lastTraitV1 || V1.traits[0].id }) : link({ page: "trait", trait: page === "trait" ? r.trait : S.lastTrait || visible()[0].id }), page === "trait"]])
+    : [["Method", "#page=how", page === "how"], ["Annotator", "#page=annotator", page === "annotator"], ["Traits", r.set === "v1" ? "#page=traits&set=v1" : "#page=traits", page === "traits"], ["Trait inspector", r.set === "v1" ? link({ page: "trait", set: "v1", trait: page === "trait" ? r.trait : S.lastTraitV1 || V1.traits[0].id }) : link({ page: "trait", trait: page === "trait" ? r.trait : S.lastTrait || visible()[0].id }), page === "trait"], ["FAQ", "#page=faq", page === "faq"]])
     .map(([l, h, on]) => `<a href="${h}"${on ? ' class="on" aria-current="page"' : ""}>${l}</a>`).join("");
   const onNav = $("#nav a.on"), x0 = onNav && onNav.offsetParent ? onNav.getBoundingClientRect().left - $(".top").getBoundingClientRect().left + 11 : 0;
   $("#subnav").style.paddingLeft = x0 + "px";
@@ -3252,6 +3399,7 @@ function render() {
   document.title = meta[0]; $('meta[name="description"]')?.setAttribute("content", meta[1]);
   if (BASE) for (const a of document.querySelectorAll('a[href^="#"]')) { const h = a.getAttribute("href"); if (h === "#" || h.includes("=")) a.setAttribute("href", toUrl(h)); }
   if (render.keep) scrollTo(0, y); else if (render.last !== page + (r.model || (page === "trait" ? r.trait : "") || "") + (r.set || "")) scrollTo(0, 0);
+  if (page === "faq" && r.q && !render.keep) document.getElementById("faq-" + r.q)?.scrollIntoView();  // a link to one entry
   render.last = page + (r.model || (page === "trait" ? r.trait : "") || "") + (r.set || ""); render.keep = false;
   applyCopy(); deckSetup(); drawArrows(); placeKey();
   if (!S.introDone && $(".hero.intro")) setTimeout(() => { S.introDone = true; $(".hero.intro")?.classList.remove("intro"); }, 2400);
@@ -3273,9 +3421,17 @@ if (BASE) {
     if (route) { e.preventDefault(); history.pushState(null, "", toUrl(h)); render(); }
   });
 }
-// the conference banner stays away once dismissed (remembered per browser; shown again if storage is unavailable)
-{ const b = $("#fair"); let off = false; try { off = localStorage.getItem("ff-fair-neurips26") === "off"; } catch (e) {}
-  b.hidden = off; $("#fairx").onclick = () => { b.hidden = true; try { localStorage.setItem("ff-fair-neurips26", "off"); } catch (e) {} }; }
+// The new-model banner names the most recently released model(s) for two months after release, and is hidden when
+// no model came out in the last two months. It is decided in the visitor's browser from today's date, so it ends on
+// time without a rebuild. Dismissing it hides it until a newer model is added (remembered per browser; shown again
+// if storage is unavailable). It is filled in here only: the build keeps the hidden, empty banner in every page.
+{ const b = $("#fair"), latest = M.reduce((d, m) => (m.released || "") > d ? m.released : d, ""), news = M.filter(m => latest && m.released === latest);
+  const until = latest ? new Date(latest + "T00:00:00Z") : null; until?.setUTCMonth(until.getUTCMonth() + 2);
+  const key = "ff-fair-new-" + news.map(m => m.id).join("+"); let off = false; try { off = localStorage.getItem(key) === "off"; } catch (e) {}
+  const href = m => toUrl(link({ model: m.id })), and = xs => xs.length > 1 ? xs.slice(0, -1).join(", ") + " and " + xs.at(-1) : xs[0];
+  if (news.length && Date.now() < until) b.querySelector("span").innerHTML = `New model${news.length > 1 ? "s" : ""} added: ${and(news.map(m => `<a href="${href(m)}">${esc(m.name)}</a>`))}`;
+  b.hidden = off || !news.length || !(Date.now() < until);
+  $("#fairx").onclick = () => { b.hidden = true; try { localStorage.setItem(key, "off"); } catch (e) {} }; }
 addEventListener("toggle", e => { if (e.target.id === "tminfo") { S.timeInfo = e.target.open; e.target.querySelector("summary small").textContent = (S.timeInfo ? "Hide" : "Show") + " the explanation"; }
   if (e.target.id === "wzinfo") { S.weirdInfo = e.target.open; e.target.querySelector("summary small").textContent = (S.weirdInfo ? "Hide" : "Show") + " the explanation"; } }, true);
 const touch = matchMedia("(hover: none)");
@@ -3347,6 +3503,7 @@ document.addEventListener("click", e => {
   if ((b = el("[data-famdir]"))) { S.famDir = b.dataset.famdir; render.keep = true; return render(); }
   if ((b = el("[data-famsort]"))) { S.famSort = b.dataset.famsort; render.keep = true; return render(); }
   if (el("[data-vsall]")) { S.vsAll = !S.vsAll; render.keep = true; return render(); }
+  if (el("[data-simall]")) { S.simAll = !S.simAll; render.keep = true; return render(); }
   if (el("[data-famall]")) { S.famAll = !S.famAll; render.keep = true; return render(); }
   if ((b = el("[data-more]"))) { S.shown[b.dataset.more] = (S.shown[b.dataset.more] || 3) + 6; render.keep = true; return render(); }
   if ((b = el("[data-side]"))) { const r = route(); S.side[r.model + "/" + r.trait] = b.dataset.side; render.keep = true; return render(); }

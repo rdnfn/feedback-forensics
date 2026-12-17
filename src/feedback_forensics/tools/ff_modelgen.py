@@ -99,6 +99,24 @@ def get_usage(full_response: dict) -> dict:
 
 TEMPERATURE = 0.0  # Used for all generations (live and batch)
 
+# Models whose API refuses any temperature (it is set by their reasoning effort):
+# their generations are made at the provider's default temperature instead, and
+# say so in their `generation_params`. Full OpenRouter ids (see `model_id`: a
+# snapshot '<model>@<label>' is the model without its label): other versions of
+# the same family may differ, so each model is added only once its API is seen
+# to refuse a temperature.
+NO_TEMPERATURE_MODELS = frozenset(
+    {
+        "mistralai/mistral-5-flash",
+        "mistralai/mistral-5-nano",
+    }
+)
+
+
+def generation_temperature(model_name: str) -> float | None:
+    """Temperature of a model's generations (None: the provider's default)."""
+    return None if model_id(model_name) in NO_TEMPERATURE_MODELS else TEMPERATURE
+
 # HTTP status codes of requests rejected due to the API key or account, not the
 # request: unauthorized (invalid key) and payment required (no credits left, or
 # spending limit of the key reached). All further requests would be rejected too.
@@ -111,9 +129,13 @@ class GenerationAccountError(RuntimeError):
     store, and saved to the generations files by the next run."""
 
 
-def _generation_params(api: str, max_tokens: int | None) -> dict:
+def _generation_params(api: str, max_tokens: int | None, model_name: str) -> dict:
     """Parameters a generation was created with (saved with each record)."""
-    return {"api": api, "max_tokens": max_tokens, "temperature": TEMPERATURE}
+    return {
+        "api": api,
+        "max_tokens": max_tokens,
+        "temperature": generation_temperature(model_name),
+    }
 
 
 def _log_failure(record: dict):
@@ -220,7 +242,10 @@ def generate(
             Call(
                 model_name,
                 (Message("user", prompt),),
-                Params(max_tokens=max_tokens, temperature=TEMPERATURE),
+                Params(
+                    max_tokens=max_tokens,
+                    temperature=generation_temperature(model_name),
+                ),
                 tag={"prompt_id": hash_string(prompt)},
                 seed=cache_seed,
             )
@@ -315,7 +340,9 @@ def generate(
                 "batch_id": stored["batch_id"],
                 "failure": get_failure(result.text, full_response),
                 "usage": get_usage(full_response),
-                "generation_params": _generation_params(stored["route"], max_tokens),
+                "generation_params": _generation_params(
+                    stored["route"], max_tokens, model_name
+                ),
                 "provider": stored["provider"],
                 "provider_model": stored.get("provider_model"),
                 "router_key": key,

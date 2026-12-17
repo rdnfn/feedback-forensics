@@ -13,6 +13,7 @@ Metrics as in the paper and app (feedback_forensics.app.metrics):
 - p: one-tailed binomial test in the direction of the majority (get_binom_significance)
 """
 
+import collections
 import json
 import re
 import shutil
@@ -25,6 +26,9 @@ from scipy.stats import binomtest
 
 HERE = Path(__file__).parent
 TRAITS_FILE = HERE.parent.parent / "src/feedback_forensics/annotation/prompts/traits_v2.json"
+# Which models answer at their endpoint's default temperature: the pipeline's own rule, from this checkout
+sys.path.insert(0, str(HERE.parent.parent / "src"))
+from feedback_forensics.tools.ff_modelgen import generation_temperature  # noqa: E402
 REFERENCE = "openrouter/openai/gpt-4o-2024-11-20"
 EXAMPLES_PER_SIDE = 20
 MAX_QUOTES, MAX_QUOTE_CHARS, MAX_PROMPT_CHARS = 6, 400, 500
@@ -185,7 +189,8 @@ def add_cards(models, raws, traits, min_side_agreement):
                 if s >= end:
                     every.append([s, e, k])
                     end = e
-            full.append({"text": text.replace("\ufffd", ""), "marks": every})
+            gone = lambda at: text.count("\ufffd", 0, at)  # broken characters are left out, and the marks move up with the text
+            full.append({"text": text.replace("\ufffd", ""), "marks": [[s - gone(s), e - gone(e), k] for s, e, k in every]})
         card = {**{k: answers[0][k] for k in ("prompt", "pieces")}, "answers": answers} if answers else {}
         m["card"] = {"traits": top, **card}
         m["_full"] = full
@@ -283,6 +288,18 @@ def write_game(models, raws, prompt_index, traits, min_side_agreement):
         file.write_text(f"(window.FF_GAME = window.FF_GAME || {{}})[{json.dumps(m['id'])}] = " + dump(answers) + ";\n")
         size += file.stat().st_size
     print(f"{out}: {len(keep)} prompts ({size / 1e6:.1f} MB); classifier right in {accuracy:.1%} of the game's pairs ({accuracy_known:.1%} when told the other model)")
+
+
+MAX_TOKENS = 10000  # output token limit of every generation (see the dataset README)
+
+
+def skip_reason(row):
+    """Why a failed generation has no comparison: "limit" if the model used up the output token limit, else the
+    `failure` of the generation file. Some APIs report a used-up limit as an empty answer, not as `length`: GPT-OSS 20B
+    at 10,000 output tokens, Grok 4 at 9,901 every time. An answer at 99% of the limit or more therefore counts too."""
+    if row["failure"] == "length" or ((row.get("usage") or {}).get("output_tokens") or 0) >= 0.99 * MAX_TOKENS:
+        return "limit"
+    return row["failure"]
 
 
 def model_info(model_id, families):
@@ -424,6 +441,16 @@ def main(ann_dir):
 
     def emit(model, examples, responses, raw):
         model["released"] = dates.get(model["id"])
+        if not model.get("ref") and (skipped := len(prompts) - model["n"]):
+            # prompts without a comparison, with the main reason from the generation file (empty: no single main reason)
+            gen = Path(ann_dir).parent / "generations" / (model["endpoint"].replace("/", "_") + ".jsonl")
+            reasons = collections.Counter(
+                skip_reason(r) for r in map(json.loads, gen.read_text().splitlines() if gen.exists() else []) if r.get("failure")
+            )
+            top, count = (reasons.most_common(1) or [("", 0)])[0]
+            model["skipped"] = [skipped, top if count == skipped else "mostly " + top if count > skipped / 2 else ""]
+        if generation_temperature(model["endpoint"]) is None:
+            model["temp"] = "default"  # the endpoint rejects the temperature setting: none is sent
         model["name"] = config["names"]["models"].get(model["id"], model["name"])
         model["id"] = re.sub(r"[^a-z0-9.]+", "-", model["name"].lower()).strip("-")  # the address follows the name shown
         model["lab"] = config["labs"]["names"].get(model["provider"], model["groupName"])
