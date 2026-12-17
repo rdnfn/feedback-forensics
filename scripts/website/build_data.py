@@ -25,6 +25,9 @@ from scipy.stats import binomtest
 
 HERE = Path(__file__).parent
 TRAITS_FILE = HERE.parent.parent / "src/feedback_forensics/annotation/prompts/traits_v2.json"
+# Which models answer at their endpoint's default temperature: the pipeline's own rule, from this checkout
+sys.path.insert(0, str(HERE.parent.parent / "src"))
+from feedback_forensics.tools.ff_modelgen import generation_temperature  # noqa: E402
 REFERENCE = "openrouter/openai/gpt-4o-2024-11-20"
 EXAMPLES_PER_SIDE = 20
 MAX_QUOTES, MAX_QUOTE_CHARS, MAX_PROMPT_CHARS = 6, 400, 500
@@ -425,6 +428,8 @@ def main(ann_dir):
 
     def emit(model, examples, responses, raw):
         model["released"] = dates.get(model["id"])
+        if generation_temperature(model["endpoint"]) is None:
+            model["temp"] = "default"  # the endpoint accepts no temperature setting
         model["name"] = config["names"]["models"].get(model["id"], model["name"])
         model["id"] = re.sub(r"[^a-z0-9.]+", "-", model["name"].lower()).strip("-")  # the address follows the name shown
         model["lab"] = config["labs"]["names"].get(model["provider"], model["groupName"])

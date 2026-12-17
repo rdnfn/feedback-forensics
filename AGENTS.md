@@ -1,5 +1,11 @@
 # Notes for developers and coding agents
 
+## Branches
+
+Never push to `main` of `rdnfn/feedback-forensics`, and never open a pull request to it unless the user asks:
+push to `staging` only. The user merges `staging` into `main` (`main` accepts changes only through pull requests).
+A pipeline change is therefore in `main` only once the user has merged it.
+
 ## Website
 
 The public website, https://feedbackforensics.com, is a static site on GitHub Pages, served from the repository

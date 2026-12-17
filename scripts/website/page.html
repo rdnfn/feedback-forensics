@@ -1584,7 +1584,7 @@ function modelView(r) {
       <section class="sec"><h2>${title}</h2><p class="muted" style="max-width:76ch">${note} Click a trait for an example.</p>${legend}
         <div class="mrows${other ? " vs" : ""}">${rows || `<p class="note">Nothing to show.</p>`}</div>
         ${more ? `<div>${more}</div>` : ""}</section>
-      <p class="msrc small muted">${[m, other].filter(Boolean).map(x => `${other ? esc(x.name) + ": answers" : "Answers"} generated through the endpoint <code>${esc(x.endpoint)}</code>${x.ref ? " (the reference model)" : ` · ${x.n} prompts, each compared with ${REF}’s answer`}`).join("<br>")}${m.ref && !other ? `<br>As the reference model, ${esc(m.name)} has no uncertainty of its own: its strength is exactly 0 on every trait by definition. Its standing on these traits therefore looks more certain than it is, compared with other models.` : ` · annotated by ${esc(D.annotator)}`}</p>
+      <p class="msrc small muted">${[m, other].filter(Boolean).map(x => `${other ? esc(x.name) + ": answers" : "Answers"} generated through the endpoint ${endpointNote(x)}${x.ref ? " (the reference model)" : ` · ${x.n} prompts, each compared with ${REF}’s answer`}`).join("<br>")}${m.ref && !other ? `<br>As the reference model, ${esc(m.name)} has no uncertainty of its own: its strength is exactly 0 on every trait by definition. Its standing on these traits therefore looks more certain than it is, compared with other models.` : ` · annotated by ${esc(D.annotator)}`}</p>
     </article>`;
 }
 // landing: the two pictures further down play when they first scroll into view
@@ -1913,6 +1913,14 @@ const labOf = m => m.lab || m.groupName;
 const labs = [...new Set(M.map(labOf))].map(name => ({ name, models: M.filter(m => labOf(m) === name), families: families.filter(f => labOf(f.models[0]) === name) })).sort((a, b) => b.models.length - a.models.length);
 const byDate = l => l.filter(m => m.released).sort((a, b) => a.released.localeCompare(b.released));
 const fmtDate = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+// A model's endpoint in fine print. A snapshot model ("<endpoint>@<date>") names the date of its answers. A model
+// whose endpoint accepts no temperature setting says so: its answers use the endpoint's default temperature.
+function endpointNote(m, md = false) {
+  const [endpoint, label] = m.endpoint.split("@");
+  const day = label && /^\d{4}-\d{2}-\d{2}$/.test(label) ? new Date(label + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : label;
+  return (md ? "`" + endpoint + "`" : `<code>${esc(endpoint)}</code>`) + (day ? " on " + (md ? day : esc(day)) : "")
+    + (m.temp === "default" ? " · Temperature: the endpoint’s default, because the endpoint accepts no temperature setting" : "");
+}
 // place of one model among all models on one trait: v = place by strength (1 = most), lo to hi = the places it could hold
 const rankMemo = new Map();
 function rankOf(m, i, rel) {
@@ -2511,7 +2519,7 @@ function howView() {
         <li><b>Length is only partly controlled.</b> The annotator is told to compare amounts relative to length (per 100 words) and gets these rates for the counts it is shown. But some rules use absolute minimums, such as “at least two”. On traits without counts, it is up to the annotator to judge relative to length.</li>
         <li><b>One AI annotator.</b> Every pair is judged by the same <a href="#page=annotator">AI annotator</a>. Its judgements can be wrong, and possibly more often for some models’ styles than for others. We check its agreement on a sample, and by default hide traits where agreement is low. Each pair is judged in both orders, and a vote counts only if the two judgements agree.</li>
         <li><b>Relative to the models on this site.</b> Ranks, positions, weirdness and similarity compare a model only with the models listed here. Adding or removing models changes them. A family with many models pulls the middle toward itself.</li>
-        <li><b>API settings.</b> Models answer through their API at temperature 0, with up to 10,000 output tokens. Mistral 5 Flash and Mistral 5 Nano are the exception: their API accepts no temperature setting, so they answer at its default. The chat apps add their own system prompts and settings, so models may behave differently there.</li>
+        <li><b>API settings.</b> Models answer through their API at temperature 0, with up to 10,000 output tokens. The APIs of a small number of models accept no temperature setting. These models answer at the default temperature of their API, and the page of each such model says so. The chat apps add their own system prompts and settings, so models may behave differently there.</li>
         <li><b>Fixed prompt distribution.</b> The prompts are single-turn questions written by Chatbot Arena users in mid-2024. Newer models may be used differently and may have seen these prompts in training. Keeping the prompts fixed is necessary for long-term comparisons: models that are no longer available can’t be re-run on newer prompts.</li>
       </ul></div>`;
 }
@@ -3212,7 +3220,7 @@ if (BASE) window.FF_CARD = () => {
   return { html: card(kicker, title, extra, "", foot), alt: `Feedback Forensics: ${title.replace(/<[^>]+>/g, "")}` };
 };
 // what build_site.py needs to write the static site: the pages there are, and the data as files
-if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, endpoint: m.endpoint, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, reference: !!m.ref })),
+if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, endpoint: m.endpoint, temperature: m.temp === "default" ? null : 0, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, reference: !!m.ref })),
   traits: T.map(t => ({ id: t.id, name: t.name, category: t.category, definition: t.does, low_agreement: !!t.low })), reference: REF, csv: csvFor(M), feedback: FB ? [...FB.datasets.map(d => d.id), "compare"] : [] });
 // The page as Markdown, for language models: build_site.py writes it next to each page as index.md. Models, traits and the
 // lists are written from the data, with the numbers the page shows; prose (method, annotator, explanations) is converted
@@ -3268,7 +3276,7 @@ if (BASE) window.FF_MARKDOWN = root => {
   let body;
   if (page === "model") {
     const m = byId[r.model], low = T.length - traits.length;
-    body = [[m.lab && "Lab: " + m.lab, "Family: " + m.familyName, m.released && "Released: " + m.released, "Endpoint: `" + m.endpoint + "`",
+    body = [[m.lab && "Lab: " + m.lab, "Family: " + m.familyName, m.released && "Released: " + m.released, "Endpoint: " + endpointNote(m, true),
       "Most similar models: " + similar(m, traits).slice(0, 3).map(x => `${mname(x.o)} (${pct(x.score)})`).join(", ") + " (similarity: 100% minus the average distance between two models’ positions on the traits, see " + a("how it is measured", link({ page: "faq", q: "similarity" })) + ")",
       m.ref ? `The reference model: every other model is measured against its answers, so its strength is 0 on every trait by definition. Its ranks come from which models are reliably above or below 0.`
         : `${m.n} prompts, each answer compared with ${REF}’s answer to the same prompt by an AI annotator (${D.annotator})`].filter(Boolean).map(x => "- " + x).join("\n"),
