@@ -243,3 +243,20 @@ def test_other_errors_are_legible(monkeypatch, status_code, text, expected):
     assert str(exc_info.value).startswith(expected)
     if status_code in (400, 403):
         assert str(exc_info.value) == expected
+
+
+@pytest.mark.parametrize(
+    "model_name, expected",
+    [
+        ("openrouter/openai/gpt-4o-2024-11-20", 0.0),
+        ("openrouter/mistralai/mistral-large-4-0", 0.0),
+        # Mistral 5 models refuse any temperature: the provider's default is used
+        ("openrouter/mistralai/mistral-5-flash", None),
+        ("openrouter/mistralai/mistral-5-nano", None),
+        ("mistralai/mistral-5-nano", None),
+    ],
+)
+def test_generation_temperature(model_name, expected):
+    assert modelgen.generation_temperature(model_name) == expected
+    params = modelgen._generation_params("live", 10000, model_name)
+    assert params == {"api": "live", "max_tokens": 10000, "temperature": expected}
