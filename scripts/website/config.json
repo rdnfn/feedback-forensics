@@ -674,6 +674,8 @@
       "meta/muse-wonder": "2026-10-12",
       "openai/gpt-6.2-astra": "2026-11-17",
       "openai/gpt-6.3-astra": "2026-12-11",
+      "mistralai/mistral-5-flash": "2026-12-17",
+      "mistralai/mistral-5-nano": "2026-12-17",
       "openai/gpt-6-astra": "2026-09-04",
       "x-ai/grok-4.7": "2026-09-21",
       "anthropic/claude-3.7-sonnet": "2025-02-24",
