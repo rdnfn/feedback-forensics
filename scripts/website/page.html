@@ -1914,12 +1914,12 @@ const labs = [...new Set(M.map(labOf))].map(name => ({ name, models: M.filter(m 
 const byDate = l => l.filter(m => m.released).sort((a, b) => a.released.localeCompare(b.released));
 const fmtDate = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
 // A model's endpoint in fine print. A snapshot model ("<endpoint>@<date>") names the date of its answers. A model
-// whose endpoint accepts no temperature setting says so: its answers use the endpoint's default temperature.
+// whose endpoint rejects the temperature setting says so: its requests have no temperature.
 function endpointNote(m, md = false) {
   const [endpoint, label] = m.endpoint.split("@");
   const day = label && /^\d{4}-\d{2}-\d{2}$/.test(label) ? new Date(label + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : label;
   return (md ? "`" + endpoint + "`" : `<code>${esc(endpoint)}</code>`) + (day ? " on " + (md ? day : esc(day)) : "")
-    + (m.temp === "default" ? " · Temperature: the endpoint’s default, because the endpoint accepts no temperature setting" : "");
+    + (m.temp === "default" ? " · No temperature sent, because the endpoint rejects the temperature setting" : "");
 }
 // place of one model among all models on one trait: v = place by strength (1 = most), lo to hi = the places it could hold
 const rankMemo = new Map();
@@ -2519,7 +2519,7 @@ function howView() {
         <li><b>Length is only partly controlled.</b> The annotator is told to compare amounts relative to length (per 100 words) and gets these rates for the counts it is shown. But some rules use absolute minimums, such as “at least two”. On traits without counts, it is up to the annotator to judge relative to length.</li>
         <li><b>One AI annotator.</b> Every pair is judged by the same <a href="#page=annotator">AI annotator</a>. Its judgements can be wrong, and possibly more often for some models’ styles than for others. We check its agreement on a sample, and by default hide traits where agreement is low. Each pair is judged in both orders, and a vote counts only if the two judgements agree.</li>
         <li><b>Relative to the models on this site.</b> Ranks, positions, weirdness and similarity compare a model only with the models listed here. Adding or removing models changes them. A family with many models pulls the middle toward itself.</li>
-        <li><b>API settings.</b> Models answer through their API at temperature 0, with up to 10,000 output tokens. The APIs of a small number of models accept no temperature setting. These models answer at the default temperature of their API, and the page of each such model says so. The chat apps add their own system prompts and settings, so models may behave differently there.</li>
+        <li><b>API settings.</b> We send each request to a model’s API with temperature 0 and up to 10,000 output tokens. If an API rejects the temperature setting, we send the requests without it. The page of each such model says so. The chat apps add their own system prompts and settings, so models may behave differently there.</li>
         <li><b>Fixed prompt distribution.</b> The prompts are single-turn questions written by Chatbot Arena users in mid-2024. Newer models may be used differently and may have seen these prompts in training. Keeping the prompts fixed is necessary for long-term comparisons: models that are no longer available can’t be re-run on newer prompts.</li>
       </ul></div>`;
 }

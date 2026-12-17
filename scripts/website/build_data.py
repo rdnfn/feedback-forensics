@@ -429,7 +429,7 @@ def main(ann_dir):
     def emit(model, examples, responses, raw):
         model["released"] = dates.get(model["id"])
         if generation_temperature(model["endpoint"]) is None:
-            model["temp"] = "default"  # the endpoint accepts no temperature setting
+            model["temp"] = "default"  # the endpoint rejects the temperature setting: none is sent
         model["name"] = config["names"]["models"].get(model["id"], model["name"])
         model["id"] = re.sub(r"[^a-z0-9.]+", "-", model["name"].lower()).strip("-")  # the address follows the name shown
         model["lab"] = config["labs"]["names"].get(model["provider"], model["groupName"])
