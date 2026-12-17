@@ -13,6 +13,7 @@ Metrics as in the paper and app (feedback_forensics.app.metrics):
 - p: one-tailed binomial test in the direction of the majority (get_binom_significance)
 """
 
+import collections
 import json
 import re
 import shutil
@@ -428,6 +429,14 @@ def main(ann_dir):
 
     def emit(model, examples, responses, raw):
         model["released"] = dates.get(model["id"])
+        if not model.get("ref") and (skipped := len(prompts) - model["n"]):
+            # prompts without a comparison, with the main reason from the generation file (empty: no single main reason)
+            gen = Path(ann_dir).parent / "generations" / (model["endpoint"].replace("/", "_") + ".jsonl")
+            reasons = collections.Counter(
+                r["failure"] for r in map(json.loads, gen.read_text().splitlines() if gen.exists() else []) if r.get("failure")
+            )
+            top, count = (reasons.most_common(1) or [("", 0)])[0]
+            model["skipped"] = [skipped, top if count == skipped else "mostly " + top if count > skipped / 2 else ""]
         if generation_temperature(model["endpoint"]) is None:
             model["temp"] = "default"  # the endpoint rejects the temperature setting: none is sent
         model["name"] = config["names"]["models"].get(model["id"], model["name"])

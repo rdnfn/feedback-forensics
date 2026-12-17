@@ -1584,7 +1584,7 @@ function modelView(r) {
       <section class="sec"><h2>${title}</h2><p class="muted" style="max-width:76ch">${note} Click a trait for an example.</p>${legend}
         <div class="mrows${other ? " vs" : ""}">${rows || `<p class="note">Nothing to show.</p>`}</div>
         ${more ? `<div>${more}</div>` : ""}</section>
-      <p class="msrc small muted">${[m, other].filter(Boolean).map(x => `${other ? esc(x.name) + ": answers" : "Answers"} generated through the endpoint ${endpointNote(x)}${x.ref ? " (the reference model)" : ` · ${x.n} prompts, each compared with ${REF}’s answer`}`).join("<br>")}${m.ref && !other ? `<br>As the reference model, ${esc(m.name)} has no uncertainty of its own: its strength is exactly 0 on every trait by definition. Its standing on these traits therefore looks more certain than it is, compared with other models.` : ` · annotated by ${esc(D.annotator)}`}</p>
+      <p class="msrc small muted">${[m, other].filter(Boolean).map(x => `${other ? esc(x.name) + ": answers" : "Answers"} generated through the endpoint ${endpointNote(x)}${x.ref ? " (the reference model)" : ` · ${x.n} prompts, each compared with ${REF}’s answer${skippedNote(x)}`}`).join("<br>")}${m.ref && !other ? `<br>As the reference model, ${esc(m.name)} has no uncertainty of its own: its strength is exactly 0 on every trait by definition. Its standing on these traits therefore looks more certain than it is, compared with other models.` : ` · annotated by ${esc(D.annotator)}`}</p>
     </article>`;
 }
 // landing: the two pictures further down play when they first scroll into view
@@ -1920,6 +1920,13 @@ function endpointNote(m, md = false) {
   const day = label && /^\d{4}-\d{2}-\d{2}$/.test(label) ? new Date(label + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : label;
   return (md ? "`" + endpoint + "`" : `<code>${esc(endpoint)}</code>`) + (day ? " on " + (md ? day : esc(day)) : "")
     + (m.temp === "default" ? " · No temperature sent, because the endpoint rejects the temperature setting" : "");
+}
+// Prompts without a comparison in fine print: their number and the main reason, e.g. " · 24 answers skipped (too long)".
+const SKIP_WHY = { length: "too long", empty: "empty", content_filter: "blocked by a content filter", tool_calls: "a tool call, not an answer", error: "API error" };
+function skippedNote(m) {
+  if (!m.skipped) return "";
+  const [k, why] = m.skipped, mostly = why.startsWith("mostly "), label = SKIP_WHY[why.replace("mostly ", "")];
+  return ` · ${k} ${k === 1 ? "answer" : "answers"} skipped` + (label ? ` (${mostly ? "mostly " : ""}${label})` : "");
 }
 // place of one model among all models on one trait: v = place by strength (1 = most), lo to hi = the places it could hold
 const rankMemo = new Map();
@@ -3220,7 +3227,7 @@ if (BASE) window.FF_CARD = () => {
   return { html: card(kicker, title, extra, "", foot), alt: `Feedback Forensics: ${title.replace(/<[^>]+>/g, "")}` };
 };
 // what build_site.py needs to write the static site: the pages there are, and the data as files
-if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, endpoint: m.endpoint, temperature: m.temp === "default" ? null : 0, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, reference: !!m.ref })),
+if (BASE) window.FF_EXPORT = () => ({ models: M.map(m => ({ id: m.id, name: m.name, endpoint: m.endpoint, temperature: m.temp === "default" ? null : 0, lab: m.lab || null, family: m.groupName || null, subfamily: m.familyName || null, released: m.released || null, prompts: m.n, skipped: m.skipped ? m.skipped[0] : 0, reference: !!m.ref })),
   traits: T.map(t => ({ id: t.id, name: t.name, category: t.category, definition: t.does, low_agreement: !!t.low })), reference: REF, csv: csvFor(M), feedback: FB ? [...FB.datasets.map(d => d.id), "compare"] : [] });
 // The page as Markdown, for language models: build_site.py writes it next to each page as index.md. Models, traits and the
 // lists are written from the data, with the numbers the page shows; prose (method, annotator, explanations) is converted
@@ -3279,7 +3286,7 @@ if (BASE) window.FF_MARKDOWN = root => {
     body = [[m.lab && "Lab: " + m.lab, "Family: " + m.familyName, m.released && "Released: " + m.released, "Endpoint: " + endpointNote(m, true),
       "Most similar models: " + similar(m, traits).slice(0, 3).map(x => `${mname(x.o)} (${pct(x.score)})`).join(", ") + " (similarity: 100% minus the average distance between two models’ positions on the traits, see " + a("how it is measured", link({ page: "faq", q: "similarity" })) + ")",
       m.ref ? `The reference model: every other model is measured against its answers, so its strength is 0 on every trait by definition. Its ranks come from which models are reliably above or below 0.`
-        : `${m.n} prompts, each answer compared with ${REF}’s answer to the same prompt by an AI annotator (${D.annotator})`].filter(Boolean).map(x => "- " + x).join("\n"),
+        : `${m.n} prompts, each answer compared with ${REF}’s answer to the same prompt by an AI annotator (${D.annotator})${skippedNote(m)}`].filter(Boolean).map(x => "- " + x).join("\n"),
       "## Where it differs from the other models",
       `Strength: the share of prompts where the model showed the trait more than ${REF}, minus the share where ${REF} showed it more (−1 to +1, 0 = no difference; ${NS}). Rank: its place among all ${N} models (1st shows the trait most), a range where 95% intervals overlap. Position: “top 8%” means among the 8% of models that show the trait most, even at the lowest place the data allows; “bottom 8%” likewise from the other end.${low ? ` ${low} low-agreement traits are left out.` : ""} More in the ${a("FAQ", link({ page: "faq", q: "ranks" }))}.`,
       ...modelGroups(m).filter(g => g[2].length).map(([label, dir, list]) => `### ${label} (${list.length})\n\n` + table(["Trait", "Strength", "95% interval", `Rank of ${N}`, "Position"],
