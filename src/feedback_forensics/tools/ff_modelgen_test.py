@@ -254,6 +254,9 @@ def test_other_errors_are_legible(monkeypatch, status_code, text, expected):
         ("openrouter/mistralai/mistral-5-flash", None),
         ("openrouter/mistralai/mistral-5-nano", None),
         ("mistralai/mistral-5-nano", None),
+        # only the models listed by full name: other versions may differ
+        ("openrouter/mistralai/mistral-5-small", 0.0),
+        ("openrouter/mistralai/mistral-5-flash-lite", 0.0),
     ],
 )
 def test_generation_temperature(model_name, expected):
